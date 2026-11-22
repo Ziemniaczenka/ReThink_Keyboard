@@ -26,7 +26,7 @@ Slight differences between generations
 
 |  Pin   |    T60     |      T420      |      T430       |                  Type                  | AdapterBoard |
 | :----: | :--------: | :------------: | :-------------: | :------------------------------------: | :----------: |
-|   1    |   HOTKEY   |     HOTKEY     |     HOTKEY      |            Fn key (to GND)             |    HOTKEY    |
+|   1    |   HOTKEY   |     HOTKEY     |     HOTKEY      |    Fn key (to GND; T60: to pin 36)     |    HOTKEY    |
 |   2    |    DRV4    |      DRV4      |      DRV4       |                                        |     DRV4     |
 |   3    |   SENSE5   |     SENSE5     |     SENSE5      |                                        |    SENSE5    |
 |   4    |    DRV5    |      DRV5      |      DRV5       |                                        |     DRV5     |
@@ -61,7 +61,7 @@ Slight differences between generations
 | **33** |   **NC**   |  **LED_MUTE**  |  **LED_MUTE**   |          3.9k series resistor          |   LEDMUTE    |
 |   34   |    GND     |      GND       |       GND       |          HOTKEY/PWRSWITCH GND          |     GND      |
 | **35** |   **NC**   |   **VCC3M**    |    **VCC3M**    |                                        |   LED_3V3    |
-| **36** |  **GND**   | **LEDMICMUTE** | **LEDMICMUTE**  |          3.9k series resistor          |  LEDMICMUTE  |
+| **36** |**GND (Fn)**| **LEDMICMUTE** | **LEDMICMUTE**  |          3.9k series resistor          |  LEDMICMUTE  |
 |   37   |  TP4DATA   |    TP4DATA     |     TP4DATA     |  TrackPoint Data line, pullup 4.7k@5V  |   TP1_DAT    |
 |   38   |   VCC5B    |     VCC5B      |      VCC5B      |  TrackPoint Power 5V, 10nF decoupling  |   TP1_PWR    |
 |   39   |   TP4CLK   |     TP4CLK     |     TP4CLK      | TrackPoint Clock line, pullup 4.7k@5V  |   TP1_CLK    |

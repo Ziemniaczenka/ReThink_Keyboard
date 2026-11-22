@@ -44,7 +44,7 @@ Connector columns give the keyboard cable pin numbers used in the connector page
 Notes:
 - "Open-drain": the pin either sinks or is left as an input. The output latch stays low and the firmware switches only the pin's direction, one 1-byte register write. Unlit LED pins rest on U1's internal pull-up.
 - U1 keeps its registers across Control Board resets (LED_3V3 stays on). The firmware rewrites all of them at boot, inputs first.
-- Pins nothing drives must not float: a floating input draws up to 80 µA (datasheet ΔIDD) from LED_3V3, which stays on in System OFF. The firmware puts every idle pin except the enables on U1's internal pull-up (`idle-gpios`), or on the pull-down where the keyboard grounds the pin (T60 Mezzanine 36). TP1/TP2_RST get the pull-down: R14/R22 go to TP1/TP2_PWR, which float while off (TP2_RST drew about 100 µA in System OFF without it). It costs 30-45 µA through R14/R22 only while the pointing stick is powered. The enables have no pull, since JP1/JP2 may tie them to a supply.
+- Pins nothing drives must not float: a floating input draws up to 80 µA (datasheet ΔIDD) from LED_3V3, which stays on in System OFF. The firmware puts every idle pin except the enables on U1's internal pull-up (`idle-gpios`), or on the pull-down where the keyboard grounds the pin. T60-class keyboards return Fn through Mezzanine 36 (LEDMICMUTE), which their mainboard grounds: the firmware drives it low (`gnd-gpios`). TP1/TP2_RST get the pull-down: R14/R22 go to TP1/TP2_PWR, which float while off (TP2_RST drew about 100 µA in System OFF without it). It costs 30-45 µA through R14/R22 only while the pointing stick is powered. The enables have no pull, since JP1/JP2 may tie them to a supply.
 - TP2_RST with R23 (pull-down) instead of R22: reset is asserted by driving P1_1 high (push-pull), and only while TP2_PWR is on, so the pin does not back-power the pointing stick.
 - The LED pins are shared between connectors: LEDPWR drives Mezzanine 23 and FFC2 26 at the same time, and so on.
 - After power-up or reset all pins are inputs, so PUMP_EN (R25) and TP1/TP2_RST (pull-ups) start in their safe states. BOOST_EN has no pull resistor on the adapter.
@@ -53,7 +53,7 @@ Notes:
 
 | Keyboard  |  Connector  |            Status LEDs             |  KBD_BL_DTCT  | Expander drive lines |    Direct keys    |  Reset  |
 | :-------: | :---------: | :--------------------------------: | :-----------: | :------------------: | :---------------: | :-----: |
-|    T60    |  Mezzanine  |         - (pin 36 is GND)          |       -       |        DRV15         | HOTKEY, PWRSWITCH | TP1_RST |
+|    T60    |  Mezzanine  | - (P1_4 driven low: Fn's ground)   |       -       |        DRV15         | HOTKEY, PWRSWITCH | TP1_RST |
 |   T420    |  Mezzanine  |   PWR, Caps Lock, Mute, Mic mute   |       -       |        DRV15         | HOTKEY, PWRSWITCH | TP1_RST |
 |   T430    |  Mezzanine  |        PWR, Mute, Mic mute         | P1_5 (pin 21) |        DRV15         | HOTKEY, PWRSWITCH | TP1_RST |
 |   L420    |    FFC1     |                 -                  |       -       |        DRV15         |         -         | TP1_RST |

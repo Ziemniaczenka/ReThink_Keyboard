@@ -1,13 +1,19 @@
  ![ReThink Keyboard logo](docs/assets/ReThink_keyboard_logo.svg)
 
-### Adapting older ThinkPad laptop keyboard modules into standalone keyboards using Framework Control Board.
+### Adapting older ThinkPad laptop keyboard modules into standalone BT+wired keyboards using Framework Control Board.
+**Keeping full functionality of keyboards:**
+- **All keys**, including most Fn combinations
+- **Pointing Stick** with its buttons, middle-button scrolling and press-to-select
+- **Backlight** with two brightness levels on Fn+Space
+- **Status LEDs**
+
 
 ## Hardware overview
 - **Framework Control Board** - nRF54LM20A, Bluetooth/dongle/USB-C connection, nPM1300 power management IC.
 - **ReThink Adapter Board** - bridge between Control Board and ThinkPad keyboards.
-- **3D Printed case** - housing for components, different for each keyboard type.
-- **ThinkPad keyboard modules** - 6 and 7row, classic and chiclet, with or without backlight, with integrated Pointing Stick (nub) and mouse keys. Full list TBD.
-- **ZMK Firmware** - based on Zephyr RTOS, provides customizability. Each keyboard type will be different shield. See [rethink-zmk-config](https://github.com/Ziemniaczenka/rethink-zmk-config).
+- **3D-Printed case** - housing for components, different for each keyboard type.
+- **ThinkPad keyboard modules** - 6- and 7-row, classic and chiclet, with or without backlight, with integrated Pointing Stick (nub) and navigation keys. Full list TBD.
+- **ZMK Firmware** - based on Zephyr RTOS, provides customizability. Each keyboard type type is its own shield. See [rethink-zmk-config](https://github.com/Ziemniaczenka/rethink-zmk-config).
 
 > Note: This is preliminary information. Everything is subject to change and more information will follow.
 
@@ -16,9 +22,9 @@
 
 ## Status
 
-- [x] Adapter Board:    V1.0 designed, parts arrived, first board assembled.
-- [ ] Firmware:         first keyboard configurations WIP.
-- [ ] Case:             WIP for T420, not yet started for others.
+- [x] **Adapter Board**:    V1.0 designed, parts arrived, first board assembled and tested.
+- [ ] **Firmware**:         keys working on T60, T420, L420, T480 and E580; TrackPoint on T420, T480 and E580; backlight on E580; battery life WIP.
+- [ ] **Case**:             WIP for T420, not yet started for others.
 
 ## Reference pinouts
 
@@ -37,19 +43,19 @@ First case prototype (T420), 3D printed:
 <img src="docs/assets/photos/ReThink-5.jpg" width="50%" alt="T420 keyboard in the first ReThink case prototype"> <img src="docs/assets/photos/ReThink-20.jpg" width="45%" align="right" alt="T420 keyboard lifted out of the case: battery, Framework Control Board, FFC cables and adapter board inside">
 
 
-##  <img src="docs/assets/ReThink_adapter_logo.svg" width="50%">
+##  <img src="docs/assets/ReThink_adapter_logo.svg" width="50%" alt="ReThink adapter">
 
-Adapter board connects to Control Board using FFC cables, has connectors for different generations of ThinkPad keyboards, boost converters (for pointing stick, backlight) and I2C IO expander (required to keep all keyboard buttons and diodes functional).
+Adapter board connects to Control Board using FFC cables, has connectors for different generations of ThinkPad keyboards, boost converters (for pointing stick, backlight) and I2C IO expander (the Control Board has too few pins for every key and LED).
 
 <img src="docs/assets/photos/ReThink-19.jpg" width="50%" alt="Assembled ReThink adapter board v1.0">
 
 Variants:
-| Variant        | Connectors       | Backlight |
-| -------------- | ---------------- | :-------: |
-| Full (Default) | Mezz, FFC1, FFC2 |     ✅     |
-| Mezz_no_BL     | Mezz             |     ❌     |
-| FFC1           | FFC1             |     ❌     |
-| FFC2           | FFC2             |     ✅     |
+| Variant        | Connectors       | Backlight |        Pointing stick voltage         |
+| -------------- | ---------------- | :-------: | :-----------------------------------: |
+| Full (Default) | Mezz, FFC1, FFC2 |     ✅     |               3V3 or 5V               |
+| Mezz_no_BL     | Mezz             |     ❌     |               3V3 or 5V               |
+| FFC1           | FFC1             |     ❌     |               3V3 or 5V               |
+| FFC2           | FFC2             |     ✅     | 3V3 or 5V (to be changed to 3V3 only) |
 
 Solder jumpers change the defaults if needed:
 - Pointing Stick supply 5V or 3V3, separately for Mezzanine/FFC1 and FFC2 (with level shifter bypass).
@@ -62,16 +68,16 @@ Defaults, jumper positions and the matching firmware options are in [IO expander
 - [Schematic](circuit/ReThink_adapter_Schematic.pdf)
 - [PCB](circuit/ReThink_adapter_PCB.pdf)
 - [BOM](circuit/ReThink_adapter/bom/ReThink_adapter_default.csv)
-- [Adapter bring-up](docs/adapter_bringup.md).
-- [Adapter v1.0 notes](docs/adapter_notes.md): measurements, troubleshooting, next revision.
+- [Adapter bring-up](docs/adapter_bringup.md): checks for a freshly assembled board (WIP)
+- [Adapter v1.0 notes](docs/adapter_notes.md): measurements, troubleshooting, next revision (WIP)
 
 ### Known Issues
-- Pointing stick not working on low battery/poor(high ISR) cell. <br>
+- Pointing stick not working on low battery/poor (high ISR) cell. <br>
   The issue stems from high inrush current when switching on the pointing stick <br>
   Possible solutions:
   - use high quality high capacity cell (1000mAh INC503450 works fine)
   - reduce capacitance of TP_3V3 line - remove C3 if charge pump unused (untested)
-  - add capacitor parallel to the battery (value not determined, 100uF should help)
+  - add capacitor parallel to the battery (value not determined, 100uF electrolytic should help)
   - future revision: add soft-start load switch to adapter board
 
 ## Battery
@@ -92,16 +98,16 @@ Defaults, jumper positions and the matching firmware options are in [IO expander
 
 | Keyboards                                                                                               | Connector | Backlight <br> (optional) | Pointing Stick supply <br> (**default**) | Board support (tested) | Firmware config | Case |
 | ------------------------------------------------------------------------------------------------------- | --------- | ------------------------- | ---------------------------------------- | ---------------------- | --------------- | ---- |
-| T60, T61, T400, R60, R61, R400, R500, W500, W700                                                        | Mezzanine | ❌                         | 5V                                       |                        |                 |      |
-| T410, T420, T510, T520, W510, W520, X220                                                                | Mezzanine | ❌                         | 5V                                       | ✅                      | WIP             | WIP  |
-| T430, T530, W530, X230                                                                                  | Mezzanine | ✅                         | 5V                                       |                        |                 |      |
-| L410, L412, L420, L421, L510, L512,<br>L520, SL300, SL410, SL510                                        | FFC1      | ❌                         | 5V                                       | ✅                      | WIP             |      |
-| T470, T480, A475, A485                                                                                  | FFC2      | ✅                         | 3V3                                      | ✅                      | WIP             |      |
+| T60, T61, T400, R60, R61, R400, R500, W500, W700                                                        | Mezzanine | ❌                         | 5V                                       | ✅                      | rethink_t60     |      |
+| T410, T420, T510, T520, W510, W520, X220                                                                | Mezzanine | ❌                         | 5V                                       | ✅                      | rethink_t420    | WIP  |
+| T430, T530, W530, X230                                                                                  | Mezzanine | ✅                         | 5V                                       | ✅                      | rethink_t430    |      |
+| L410, L412, L420, L421, L510, L512,<br>L520, SL300, SL410, SL510                                        | FFC1      | ❌                         | 5V                                       | ✅                      | rethink_l420    |      |
+| T470, T480, A475, A485                                                                                  | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_t480    |      |
 | T570, T580, P51s, P52s                                                                                  | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
 | L14g1, L14g2                                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
 | L15g1, L15g2                                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
 | E480, E485, E490, E495, L380, L390, L480, L490, T480s,<br>T490, T14g1, T14g2, P43, P43s, P14sG1, P14sG2 | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
-| E580, E585, E590, E595, L580, L590,<br>T590, P52, P53, P53s, P72, P73                                   | FFC2      | ✅                         | 3V3                                      | ✅                      | WIP             |      |  |
+| E580, E585, E590, E595, L580, L590,<br>T590, P52, P53, P53s, P72, P73                                   | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_e580    |      |
 | T15g1, T15g2, P15sG1, P15sG2                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
 | P15g1, P15g2, P17g1, P17g2                                                                              | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
 
