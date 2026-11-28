@@ -1,0 +1,12 @@
+{
+    "python-envs.pythonProjects": [
+        {
+            "path": ".",
+            "envManager": "ms-python.python:venv",
+            "packageManager": "ms-python.python:pip",
+            "OcpCadViewer.view.orbit_control": true,
+		    "jupyter.interactiveWindow.creationMode": "single",
+		    "files.autoSave": "afterDelay"
+        }
+    ]
+}

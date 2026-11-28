@@ -1,0 +1,18 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Reference files
+reference/
+
+# OCP CAD Viewer local state
+.ocp_vscode
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp

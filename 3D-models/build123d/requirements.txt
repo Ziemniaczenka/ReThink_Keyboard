@@ -1,0 +1,9 @@
+# build123d 0.13.0 needs Python 3.11–3.14 (3.12 or 3.13 recommended)
+build123d[ocp-vscode]==0.13.0   # CAD library + the ocp_vscode viewer package
+ipykernel                       # lets VS Code run "# %%" cells in the Interactive Window
+bd_warehouse==0.4.0             # parts library: screws, nuts, inserts, threads, bearings (lesson 12)
+
+# After the first successful install, freeze exact versions:
+#   pip freeze > requirements.lock.txt
+# and reinstall later with:
+#   pip install -r requirements.lock.txt
