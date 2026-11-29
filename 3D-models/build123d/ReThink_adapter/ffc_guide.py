@@ -144,6 +144,15 @@ class FfcGuide(BasePartObject):
         guide = Pos(0, 0, hook_bot) * extrude(top_sketch, amount=top - hook_bot)
         guide &= extrude(Plane.YZ * side_sketch, amount=width / 2, both=True)
 
+        # remove sharp corners from the lip
+        bottom = guide.faces().filter_by(Axis.Z).sort_by(Axis.Z)[1] 
+        front = bottom.vertices().sort_by(Axis.Y)[:2]
+        x0, x1 = sorted(v.X for v in front)
+        bb = bottom.bounding_box()
+        keep = Pos((x0 + x1) / 2, bb.center().Y, bb.min.Z) * Rectangle(x1 - x0, bb.size.Y)
+        corners = bottom - keep
+        guide -= extrude(corners,-hook_h)
+
         # pocket under the back part: as wide as the window's back edge, open at the back
         pocket_w = win_w - 2 * window_chamfers[1]
         guide -= Pos(0, (win_back + back_y) / 2, t) * Box(pocket_w, back_y - win_back + 1, pocket_h, align=(Align.CENTER, Align.CENTER, Align.MIN))
@@ -193,23 +202,35 @@ class FfcGuide(BasePartObject):
 # %% Reference: runs only when you run THIS file. Loads once per console
 if __name__ == "__main__":
     REPO = Path(__file__).resolve().parents[3]  # ...\ReThink_keyboard
-    if "pcb_ref" not in globals():  # already loaded in this console? skip it. (Changed this cell? del pcb_ref)
+    if "pcb_raw" not in globals():  # the slow part (~10 s): only once per console
         pcb_raw = import_step(REPO / "circuit" / "ReThink_adapter" / "ReThink_adapter.step")
         v3_raw = import_step(REPO / "3D-models" / "ReThink_adapter" / "Connector_guideV3.step")
 
-        # MOUNT = where the guide's origin is on the PCB, measured, not typed
-        board = next(c for c in pcb_raw.children if c.label == "ReThink_adapter_PCB")
-        conn = next(c for c in pcb_raw.children if c.label.startswith("XF3M_1_1415"))
-        holes = board.faces().sort_by(Axis.Z).first.inner_wires()  # holes = inner loops of the bottom face
-        holes = holes.filter_by(lambda w: abs(w.bounding_box().size.X - 2.2) < 0.01)  # the 4 Ø2.2 ones
-        near = sorted(holes, key=lambda w: (w.bounding_box().center() - conn.bounding_box().center()).length)[:2]
-        c1, c2 = sorted((w.bounding_box().center() for w in near), key=lambda v: v.X)  # left, right
-        MOUNT = Pos((c1 + c2) / 2)  # (47, -40, 0)
+    # MOUNT = where the guide's origin is on the PCB, measured, not typed. Cheap: reruns every time
+    board = next(c for c in pcb_raw.children if c.label == "ReThink_adapter_PCB")
+    conn = next(c for c in pcb_raw.children if c.label.startswith("XF3M_1_1415"))
+    holes = board.faces().sort_by(Axis.Z).first.inner_wires()  # holes = inner loops of the bottom face
+    holes = holes.filter_by(lambda w: abs(w.bounding_box().size.X - 2.2) < 0.01)  # the 4 Ø2.2 ones
+    near = sorted(holes, key=lambda w: (w.bounding_box().center() - conn.bounding_box().center()).length)[:2]
+    c1, c2 = sorted((w.bounding_box().center() for w in near), key=lambda v: v.X)  # left, right
+    MOUNT = Pos((c1 + c2) / 2)  # (47, -40, 0)
+    TO_GUIDE = MOUNT.inverse()  # moves things so that MOUNT lands on the origin
 
-        TO_GUIDE = MOUNT.inverse()  # moves things so that MOUNT lands on the origin
-        pcb_ref = TO_GUIDE * pcb_raw  # ~3 s: copies the whole board once
-        v3_ref = TO_GUIDE * Rot(X=90) * v3_raw  # the Fusion export is Y-up
-        print("MOUNT", MOUNT.position, "| hole pitch", (c2 - c1).length, "| board", board.bounding_box().size.Z)
+    if "pcb_ref" not in globals():  # the whole board moved to the guide, for the Preview (~3 s, once)
+        pcb_ref = TO_GUIDE * pcb_raw  # (changed how MOUNT is measured? del pcb_ref, then rerun)
+    v3_ref = TO_GUIDE * Rot(X=90) * v3_raw  # the Fusion export is Y-up
+
+    # For the Check: the parts around the guide as PLAIN solids, in guide coordinates.
+    # Plain = not children of the imported assembly: a boolean on a child copies the WHOLE board
+    # through child.parent (2.7 s each, even for a resistor). Compound(c.solids()) has no parent.
+    zone = (MOUNT * FfcGuide().keepout(gap=3)).bounding_box()  # around the guide, in board coordinates
+    near_parts = []
+    for c in pcb_raw.children:
+        if c.bounding_box().intersects(zone):  # filter first: only move what's needed
+            part = TO_GUIDE * Compound(c.solids())
+            part.label = c.label
+            near_parts.append(part)
+    print("MOUNT", MOUNT.position, "| hole pitch", (c2 - c1).length, "|", len(near_parts), "parts near the guide")
 
 
 # %% Preview: the new guide at the origin, the board and V3 (ghost) moved to it
@@ -217,22 +238,19 @@ if __name__ == "__main__":
     from ocp_vscode import show
 
     guide = FfcGuide()
-    show(pcb_ref, v3_ref, guide, names=["pcb", "guide V3", "guide"], alphas=[1, 0.3, 1], render_joints=True)
+    guide_keepout = FfcGuide.keepout(guide)
+    show(pcb_ref, v3_ref, guide, guide_keepout, names=["pcb", "guide V3", "guide", "guide_keepout"], alphas=[1, 0.3, 1, 0.3], render_joints=True)
 
 
 # %% Check: what does the guide touch on the board?
 if __name__ == "__main__":
-    # On the UNMOVED board: its children have real coordinates there (pcb_ref's children don't,
-    # they stay relative to their parent). So: put the guide where it goes, MOUNT * guide.
-    placed = MOUNT * guide
+    # near_parts were picked with intersects(), NOT overlaps(): overlaps() is False when one box
+    # is completely INSIDE the other, and the socket's box is inside the guide's.
     hits = {}
-    for part in pcb_raw.children:
-        # cheap test first. intersects(), NOT overlaps(): overlaps() is False when one box is
-        # completely INSIDE the other, and the connector's box is inside the guide's.
-        if part.bounding_box().intersects(placed.bounding_box()):
-            common = part & placed
-            if common and common.volume > 1e-6:
-                hits[part.label] = hits.get(part.label, 0) + round(common.volume, 3)
+    for part in near_parts:  # already in guide coordinates: no MOUNT * guide needed
+        common = part & guide
+        if common and common.volume > 1e-6:
+            hits[part.label] = hits.get(part.label, 0) + round(common.volume, 3)
     print("collisions:", hits or "none")
 
 # %%
