@@ -36,7 +36,8 @@
 
 ## Mechanical CAD
 
-- TBD
+- [build123d CAD](docs/build123d.md): parametric parts in Python, setup and workflow (WIP)
+- [3D-models/ReThink_adapter](3D-models/ReThink_adapter/): exported STEP and STL files of FFC guide
 
 First case prototype (T420), 3D printed:
 

@@ -1,0 +1,80 @@
+# build123d CAD
+
+The 3D-printed parts are written in Python with [build123d](https://github.com/gumyr/build123d). Every dimension is a parameter: change a number, rerun the file, and it exports a new STEP file.
+
+The exported parts are in [3D-models/ReThink_adapter](../3D-models/ReThink_adapter/). You only need the steps below to change a part.
+
+## Files
+
+| Path | What |
+| --- | --- |
+| `3D-models/build123d/` | Python sources: split into folders, one file per part |
+| `3D-models/build123d/ReThink_adapter/ffc_guide.py` | FFC cable guide, snaps onto the adapter board |
+| `3D-models/build123d/cad_tools.py` | helpers shared by the part files (export) |
+| `3D-models/build123d/requirements.txt` | packages to install |
+| `3D-models/build123d/requirements.lock.txt` | the exact versions the parts were made with |
+| `3D-models/ReThink_adapter/` | exported STEP files (for CAD and for slicers) |
+
+The board the parts are fitted to is the KiCad STEP export in `circuit/ReThink_adapter/`.
+
+## Setup (once)
+
+You need Python 3.11–3.14 (the parts were made with 3.13) and VS Code.
+
+1. Create a virtual environment (venv) in `3D-models/build123d` and install the packages into it:
+
+   Windows (PowerShell):
+   ```powershell
+   cd 3D-models/build123d
+   py -3.13 -m venv .venv
+   .venv\Scripts\python -m pip install -r requirements.lock.txt
+   ```
+   Linux / macOS:
+   ```sh
+   cd 3D-models/build123d
+   python3.13 -m venv .venv
+   .venv/bin/python -m pip install -r requirements.lock.txt
+   ```
+   If the lock file fails on your system, install `requirements.txt` instead. It lists the same packages, without pinning every dependency.
+   `.venv/` is in `.gitignore`: every clone makes its own.
+2. Install the VS Code extensions **Python**, **Jupyter** and **OCP CAD Viewer**.
+3. Open the repository folder in VS Code. Run `Ctrl+Shift+P` → **Python: Select Interpreter** → `3D-models/build123d/.venv`.
+
+The repository's `.vscode/settings.json` already makes all files share one Interactive Window, so a loaded PCB stays loaded when you switch files.
+
+## Running a part
+
+A part file is split into cells by `# %%` lines:
+
+| Cell | Does |
+| --- | --- |
+| Setup | imports |
+| The component | the part as a class, its parameters with their default values |
+| Reference | loads the PCB STEP (~10 s the first time, then kept in the console) |
+| Preview | shows the part on the board in the OCP CAD Viewer |
+| Check | lists the board components the part collides with |
+| Export | writes the STEP file |
+
+- **Run Cell** (`Ctrl+Enter`, or the link above a `# %%` line) runs one cell in the Interactive Window. `Shift+Enter` runs it and moves to the next one. **Run Below** runs the rest of the file.
+- The viewer opens by itself when you open a file that imports `ocp_vscode`. If it doesn't, use the OCP CAD Viewer icon in the sidebar → **Open viewer**.
+- After you change a part's code, rerun **The component** and the cells below it. The PCB stays loaded.
+- Strange results? Restart the Interactive Window (button at its top) and run the whole file again.
+- Without VS Code: `.venv\Scripts\python ReThink_adapter\ffc_guide.py` runs every cell and exports. Without a viewer, the Preview only prints a warning.
+
+## Changing a part
+
+1. Change the **default values** of the class parameters, for example `width: float = 24.5`. The defaults are the released part: the Export cell builds it with them.
+2. Run the whole file and check that the Check cell prints `collisions: none`.
+3. With `EXPORT = True` in the Export cell, the files in `3D-models/ReThink_adapter/` are updated. A file is rewritten only when its geometry changed, so git shows only real changes. Set `EXPORT = False` while experimenting.
+4. Commit the `.py` file together with the exported files.
+
+## Printing
+
+Only STEP files are committed. They hold the exact geometry, and PrusaSlicer (2.5+), Bambu Studio and OrcaSlicer import them directly and turn them into a mesh. In Bambu Studio and OrcaSlicer, enable the STEP mesh settings dialog in the preferences to choose how fine that mesh is.
+
+If your slicer needs a mesh, export one: `export(FfcGuide(), OUT / "ffc_guide", formats=("step", "3mf"))`. 3MF is smaller than STL and stores the unit (mm). `export()` meshes to 0.01 mm by default, far finer than a printer can show.
+
+## Links
+
+- [build123d documentation](https://build123d.readthedocs.io/)
+- [OCP CAD Viewer](https://github.com/bernhard-42/vscode-ocp-cad-viewer)

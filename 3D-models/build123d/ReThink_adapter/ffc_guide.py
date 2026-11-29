@@ -4,16 +4,22 @@
 Snap fit into Adapter board,
 ensures aligment of 12-pin tabbed connector inside 14-pin socket.
 
-Cells: Setup → Snap leg → The component → Reference → Preview → Check.
-The last three run only when you run THIS file (not when a design file imports it).
+Cells: Setup → Snap leg → The component → Reference → Preview → Check → Export.
+The last four run only when you run THIS file (not when a design file imports it).
 """
 
 # %% Setup
+import sys
 from math import sqrt
 from types import SimpleNamespace
 from pathlib import Path
 
 from build123d import *
+
+LIB = Path(__file__).resolve().parents[1]  # ...\3D-models\build123d, the folder with cad_tools.py
+if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every rerun
+    sys.path.insert(0, str(LIB))
+from cad_tools import export  # noqa: E402
 
 
 # %% Snap leg: a sub-part with its own parameters
@@ -145,12 +151,12 @@ class FfcGuide(BasePartObject):
         guide &= extrude(Plane.YZ * side_sketch, amount=width / 2, both=True)
 
         # remove sharp corners from the lip
-        bottom = guide.faces().filter_by(Axis.Z).sort_by(Axis.Z)[1] 
-        front = bottom.vertices().sort_by(Axis.Y)[:2]
+        hook_top_face = guide.faces().filter_by(Axis.Z).sort_by(Axis.Z)[1] 
+        front = hook_top_face.vertices().sort_by(Axis.Y)[:2]
         x0, x1 = sorted(v.X for v in front)
-        bb = bottom.bounding_box()
+        bb = hook_top_face.bounding_box()
         keep = Pos((x0 + x1) / 2, bb.center().Y, bb.min.Z) * Rectangle(x1 - x0, bb.size.Y)
-        corners = bottom - keep
+        corners = hook_top_face - keep
         guide -= extrude(corners,-hook_h)
 
         # pocket under the back part: as wide as the window's back edge, open at the back
@@ -183,7 +189,7 @@ class FfcGuide(BasePartObject):
             board_t=board_t, hole_pitch=hole_pitch, edge_y=edge_y,
             width=width, back_y=back_y, chamfers=chamfers, notch=notch, window=window, window_chamfers=window_chamfers,
             height=height, lip_t=lip_t, lip_gap=lip_gap, hook=hook, hook_h=hook_h, hook_play=hook_play, pocket_h=pocket_h,
-            slot=slot, slot_x=slot_x, relief_r=relief_r, flare=flare,
+            slot=slot, slot_x=slot_x, relief_r=relief_r, flare=flare, flare_l=flare_l,
         )  # fmt: skip
         RigidJoint("pcb", self, Location())
 
@@ -201,9 +207,11 @@ class FfcGuide(BasePartObject):
 
 # %% Reference: runs only when you run THIS file. Loads once per console
 if __name__ == "__main__":
+    SHOW_V3 = False  # show old version of the guide
     REPO = Path(__file__).resolve().parents[3]  # ...\ReThink_keyboard
     if "pcb_raw" not in globals():  # the slow part (~10 s): only once per console
         pcb_raw = import_step(REPO / "circuit" / "ReThink_adapter" / "ReThink_adapter.step")
+    if SHOW_V3 and "v3_raw" not in globals():
         v3_raw = import_step(REPO / "3D-models" / "ReThink_adapter" / "Connector_guideV3.step")
 
     # MOUNT = where the guide's origin is on the PCB, measured, not typed. Cheap: reruns every time
@@ -218,7 +226,8 @@ if __name__ == "__main__":
 
     if "pcb_ref" not in globals():  # the whole board moved to the guide, for the Preview (~3 s, once)
         pcb_ref = TO_GUIDE * pcb_raw  # (changed how MOUNT is measured? del pcb_ref, then rerun)
-    v3_ref = TO_GUIDE * Rot(X=90) * v3_raw  # the Fusion export is Y-up
+    if SHOW_V3:
+        v3_ref = TO_GUIDE * Rot(X=90) * v3_raw  # the Fusion export is Y-up
 
     # For the Check: the parts around the guide as PLAIN solids, in guide coordinates.
     # Plain = not children of the imported assembly: a boolean on a child copies the WHOLE board
@@ -238,8 +247,12 @@ if __name__ == "__main__":
     from ocp_vscode import show
 
     guide = FfcGuide()
-    guide_keepout = FfcGuide.keepout(guide)
-    show(pcb_ref, v3_ref, guide, guide_keepout, names=["pcb", "guide V3", "guide", "guide_keepout"], alphas=[1, 0.3, 1, 0.3], render_joints=True)
+    guide_keepout = guide.keepout()
+    rows = [(pcb_ref, "pcb", 1), (guide, "guide", 1), (guide_keepout, "guide_keepout", 0.3)]  # object, name, alpha
+    if SHOW_V3:
+        rows.append((v3_ref, "guide V3", 0.3))
+    objs, names, alphas = zip(*rows)  # rows → columns: all objects, all names, all alphas
+    show(*objs, names=list(names), alphas=list(alphas), render_joints=True)
 
 
 # %% Check: what does the guide touch on the board?
@@ -252,5 +265,16 @@ if __name__ == "__main__":
         if common and common.volume > 1e-6:
             hits[part.label] = hits.get(part.label, 0) + round(common.volume, 3)
     print("collisions:", hits or "none")
+
+
+# %% Export: STEP into 3D-models/ReThink_adapter (for printing add a mesh: formats=("step", "3mf"))
+if __name__ == "__main__":
+    EXPORT = True  # True: export on every run (a file changes only when the geometry did)
+    OUT = Path(__file__).resolve().parents[2] / "ReThink_adapter"  # ...\3D-models\ReThink_adapter
+    if EXPORT:
+        export(FfcGuide(), OUT / "ffc_guide")  # the DEFAULT parameters are the released part
+        # a variant, parameters overridden: export(FfcGuide(board_t=1.2), OUT / "ffc_guide_board1.2")
+    else:
+        print("export skipped: EXPORT = False")
 
 # %%

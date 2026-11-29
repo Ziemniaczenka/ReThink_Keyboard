@@ -8,5 +8,6 @@
     ],
     "OcpCadViewer.view.orbit_control": true,
     "jupyter.interactiveWindow.creationMode": "single",
+    "python.analysis.extraPaths": ["3D-models/build123d"],
     "files.autoSave": "afterDelay"
 }
