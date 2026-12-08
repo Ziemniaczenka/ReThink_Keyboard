@@ -6,27 +6,54 @@ The BOARD FRAME, set by the board's BoardSpec:
     X, Y    in the board's plane. Each spec says which way they point (Y: towards the case's rear)
 Everything below is in this frame. The variant places the frame in the case (keyboard frame K).
 
-THE KEEPOUT (semi-automatic, the user's way): not the components themselves, but
-    1. the board's outline, grown by `gap`, as thick as the board plus `gap` above and below
-    2. on each side, the components' footprints (their bounding boxes seen from above, grown by
-       `gap`), merged into a few simple polygons where they are closer than `merge`; each polygon
-       is as high as its highest component, plus `gap`
-Prisms only, every face flat and level or upright (the slab keeps the board's rounded corners):
-simple for printing, fast and safe for solidsweep. Sweeping every component would give ugly
-overhangs and too tight a fit.
+THE KEEPOUT (semi-automatic, the user's way):
+    slab   the board's outline grown by the side gap, from the gap under the board to the gap over it
+    sides  on each side ONE polygon around the components' footprints (their bounding boxes seen from
+           above) and the spec's hand-drawn extras (parts the STEP file doesn't have): their convex
+           hull, grown by the gaps, cut back to the slab's outline. As high as the highest of them, plus
+           the gap. One level per side, few points: the case over the board prints as one bridge, not
+           many steps. Parts that stick out past the board's edge (the switch knob) are added as they are.
+    own    components the spec names, and extras marked own, get a block of their own: a tall part (the
+           battery connector, the button) doesn't lift the whole side.
+Prisms only (level tops, upright walls): simple for printing, fast and safe for solidsweep.
 
-DATUMS: a Location for each connector (and LED, button...), on the middle of the component's
-face where the mating part comes from. Its Z points that way: out of the connector, towards the
-cable or plug. Its X is the board's X, or the board's Y when Z points along X.
+THE GAPS: see clearance.py. By default 0.1 around the board's edges, 0.3 above and below (board flat
+in the printer).
+
+DATUMS: a Location for each connector (and LED, button...), on the middle of the component's face where
+the mating part comes from. Its Z points that way: out of the connector, towards the cable or plug. Its X
+is the board's X, or the board's Y when Z points along X.
 """
 
 from dataclasses import dataclass, field
 
-from build123d import Axis, Compound, Face, Kind, Location, Part, Plane, Pos, Rectangle, Vector, extrude, offset
+from build123d import Axis, Box, Compound, Face, Kind, Location, Part, Plane, Pos, Shape, Vector, Wire, extrude, offset
 
+from rethink_case import cache
+from rethink_case.clearance import Clearance, Gaps
 from rethink_case.sources import StepItem
 
 DIRECTIONS = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
+SIDES = ("top", "bottom")
+EPS = 1e-6
+
+
+# --- Specs
+@dataclass(frozen=True)
+class Extra:
+    """A keepout drawn by hand, in the board frame: parts the STEP file doesn't have, room for a plug...
+
+    side    "top" or "bottom"
+    points  its outline (its convex hull is used)
+    height  from the board's face, without the gap
+    own     False: joins the side's polygon. True: a block of its own
+    """
+
+    name: str
+    side: str
+    points: tuple[tuple[float, float], ...]
+    height: float
+    own: bool = False
 
 
 @dataclass(frozen=True)
@@ -39,7 +66,10 @@ class BoardSpec:
     datums       name -> (label, direction): every item whose label path has an entry starting with
                  `label` belongs to it; direction is one of +x, -x, +y, -y, +z, -z (board frame).
                  A name with "{i}" gives one datum per item, numbered 1, 2, ... from the lowest x.
-    merge        footprints closer than this (mm) become one polygon
+    own          labels of components that get a block of their own (taller than the rest of their side)
+    extras       hand-drawn keepouts (Extra)
+    moves        label -> the other places the component goes to, as moves from where the file has it
+                 (a slide switch's knob): its footprint covers all of them
     """
 
     name: str
@@ -47,7 +77,20 @@ class BoardSpec:
     x_dir: tuple[float, float, float]
     z_dir: tuple[float, float, float]
     datums: dict[str, tuple[str, str]] = field(default_factory=dict)
-    merge: float = 2.0
+    own: tuple[str, ...] = ()
+    extras: tuple[Extra, ...] = ()
+    moves: dict[str, tuple[tuple[float, float, float], ...]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Footprint:
+    """What one component (or extra) needs on one side of the board, without gaps."""
+
+    label: str
+    side: str  # "top" or "bottom"
+    points: tuple[tuple[float, float], ...]  # outline seen from above (a component: its bounding box)
+    reach: float  # how far it sticks out of the board's face
+    own: bool
 
 
 @dataclass
@@ -55,15 +98,16 @@ class Region:
     """One polygon of the keepout on one side of the board."""
 
     side: str  # "top" or "bottom"
-    face: Face  # in the board's plane (z = 0), the footprint grown by gap
+    area: Shape  # in the board's plane (z = 0), gaps included: a Face (or a Sketch of several)
     height: float  # how far it reaches from the board's face, gap included
-    labels: list[str]  # the components in it
+    labels: list[str]  # the components and extras in it
 
 
 def _matches(item: StepItem, label: str) -> bool:
     return any(part.startswith(label) for part in item.path)
 
 
+# --- The board
 class Board:
     """A board from its STEP items, moved into its own frame (see the module docstring).
 
@@ -84,14 +128,13 @@ class Board:
         z = Vector(spec.z_dir).normalized()
         raw = boards[0].shape
         bb = raw.bounding_box()
-        center = bb.center()
         half = abs(Vector(*bb.size).dot(z)) / 2  # half the thickness along z (the box is aligned with the file's axes)
-        origin = center + z * half
-        plane = Plane(origin, x_dir=spec.x_dir, z_dir=spec.z_dir)
+        plane = Plane(bb.center() + z * half, x_dir=spec.x_dir, z_dir=spec.z_dir)
         self.from_file = plane.location.inverse()  # file coordinates -> board frame
 
         self.board = self.from_file * raw
         self.components = [StepItem(i.path, self.from_file * i.shape) for i in items if i is not boards[0]]
+        self._footprints = None  # found on first use
         board_bb = self.board.bounding_box()
         self.thickness = board_bb.size.Z
         if abs(board_bb.max.Z) > 1e-3:
@@ -99,8 +142,19 @@ class Board:
         top = self.board.faces().filter_by(Axis.Z).sort_by(Axis.Z)[-1]
         self.outline = Face(top.outer_wire())
         self.datums = self._datums()
+        for label in (*spec.own, *spec.moves):  # a typo would quietly do nothing
+            if not any(_matches(c, label) for c in self.components):
+                raise ValueError(f"{spec.name}: no component labelled {label}...")
+        for extra in spec.extras:
+            if extra.side not in SIDES:
+                raise ValueError(f"{spec.name}: extra {extra.name!r}: side {extra.side!r}, not top or bottom")
 
-    # %% Datums
+    def add(self, label: str, shape: Shape):
+        """A part of ours that sits on the board (the FFC guide), already in the board frame."""
+        self.components.append(StepItem((label,), shape))
+        self._footprints = None
+
+    # --- Datums
     def _datums(self) -> dict[str, Location]:
         found = {}
         for name, (label, direction) in self.spec.datums.items():
@@ -128,53 +182,117 @@ class Board:
         x_dir = (0, 1, 0) if abs(d.X) > 0.5 else (1, 0, 0)
         return Plane(point, x_dir=x_dir, z_dir=d).location
 
-    # %% Keepout
-    def regions(self, gap: float = 0.3, merge: float | None = None) -> list[Region]:
-        """The keepout's polygons on both sides (see the module docstring)."""
-        merge = self.spec.merge if merge is None else merge
+    # --- Keepout
+    def footprints(self) -> list[Footprint]:
+        """Every component's footprint on each side it sticks out of, and the spec's extras. Side "edge":
+        a part beside the board's edge, between its faces (the FFC guide's lip): it widens the slab."""
+        if self._footprints is None:
+            self._footprints = self._find_footprints()
+        return self._footprints
+
+    def _find_footprints(self) -> list[Footprint]:
+        t = self.thickness
         found = []
-        for side in ("top", "bottom"):
-            # footprints that stick out of this side, grown by gap: (x0, y0, x1, y1, height, label)
-            rects = []
-            for c in self.components:
-                b = c.shape.bounding_box()
-                reach = b.max.Z if side == "top" else -self.thickness - b.min.Z  # beyond the board's face
-                if reach > 1e-3:
-                    rects.append((b.min.X - gap, b.min.Y - gap, b.max.X + gap, b.max.Y + gap, reach + gap, c.label))
-            for cluster in _clusters(rects, merge):
-                found.append(self._region(side, cluster, merge))
+        for c in self.components:
+            own = any(_matches(c, label) for label in self.spec.own)
+            moves = [(0, 0, 0)] + [v for label, vs in self.spec.moves.items() if _matches(c, label) for v in vs]
+            for side, b in self._boxes(c).items():
+                x0 = min(b.min.X + v[0] for v in moves)
+                x1 = max(b.max.X + v[0] for v in moves)
+                y0 = min(b.min.Y + v[1] for v in moves)
+                y1 = max(b.max.Y + v[1] for v in moves)
+                if side == "top":
+                    reach = max(b.max.Z + v[2] for v in moves)
+                elif side == "bottom":
+                    reach = max(-t - b.min.Z - v[2] for v in moves)
+                else:  # "edge": the slab's height
+                    reach = 0.0
+                found.append(Footprint(c.label, side, ((x0, y0), (x1, y0), (x1, y1), (x0, y1)), reach, own))
+        found += [Footprint(e.name, e.side, tuple(e.points), e.height, e.own) for e in self.spec.extras]
         return found
 
-    @staticmethod
-    def _region(side: str, cluster: list[tuple], merge: float) -> Region:
-        """One polygon around the rectangles of a cluster: their union grown by merge/2, then shrunk back.
-        With Kind.INTERSECTION the corners stay square: a few straight edges, no arcs."""
-        r = merge / 2
-        grown = None
-        for x0, y0, x1, y1, *_ in cluster:
-            rect = Pos((x0 + x1) / 2, (y0 + y1) / 2) * Rectangle(x1 - x0 + 2 * r, y1 - y0 + 2 * r)
-            grown = rect if grown is None else grown + rect
-        faces = grown.faces()
-        if len(faces) != 1:
-            raise RuntimeError(f"a cluster gave {len(faces)} faces")  # the clustering makes them touch
-        try:
-            shrunk = offset(faces[0], -r, kind=Kind.INTERSECTION).faces()
-            face = shrunk[0] if len(shrunk) == 1 else faces[0]
-        except (ValueError, RuntimeError):  # OCCT can't always shrink: the grown face is bigger, still safe
-            face = faces[0]
-        height = max(c[4] for c in cluster)
-        return Region(side, face, height, sorted({c[5] for c in cluster}))
+    def _boxes(self, c: StepItem) -> dict:
+        """The component's bounding box on each side of the board it sticks out of, and on "edge" if it's
+        beside the board's edge between the board's faces. A part in more than one of them (the FFC guide:
+        on top, down the edge, hooked under) is cut at the board's faces: each gets its own box."""
+        t, b = self.thickness, c.shape.bounding_box()
+        beside = False
+        if b.max.Z > -t + 1e-3 and b.min.Z < -1e-3 and b.size.X > EPS and b.size.Y > EPS:
+            rest = _polygon([(b.min.X, b.min.Y), (b.max.X, b.min.Y), (b.max.X, b.max.Y), (b.min.X, b.max.Y)]) - self.outline
+            beside = rest is not None and rest.area > EPS
+        sides = [s for s, yes in (("top", b.max.Z > 1e-3), ("bottom", b.min.Z < -t - 1e-3), ("edge", beside)) if yes]
+        if len(sides) < 2 or not c.shape.solids():
+            return {side: b for side in sides}
+        big = 2 * (b.diagonal + t)
+        cutters = {
+            "top": Pos(0, 0, big / 2) * Box(big, big, big),
+            "bottom": Pos(0, 0, -t - big / 2) * Box(big, big, big),
+            "edge": Pos(0, 0, -t / 2) * Box(big, big, t),
+        }
+        found = {}
+        for side in sides:
+            part = c.shape & cutters[side]
+            # OCCT can't cut every model (Framework's USB-C gives nothing): then the whole box, on the safe side
+            found[side] = part.bounding_box() if part is not None and part.volume > EPS else b
+        return found
 
-    def keepout(self, gap: float = 0.3, merge: float | None = None) -> Part:
-        """The room the board needs: its outline (grown by gap) and the component polygons."""
+    def regions(self, clearance: Clearance = Clearance(), up=(0, 0, 1)) -> list[Region]:
+        """The keepout's polygons on both sides (see the module docstring)."""
+        gaps = clearance.gaps(up)
+        return self._regions(gaps, self._slab_face(gaps))
+
+    def _regions(self, gaps: Gaps, slab: Shape) -> list[Region]:
+        found = []
+        footprints = self.footprints()
+        for side in SIDES:
+            members = [f for f in footprints if f.side == side]
+            shared = [f for f in members if not f.own]
+            if shared:
+                area = _polygon(_grown(shared, gaps)) & slab
+                for f in shared:  # what sticks out past the board's edge stays whole
+                    grown = _polygon(_grown([f], gaps))
+                    rest = grown - slab
+                    if rest is not None and rest.area > EPS:
+                        area = area + grown
+                height = max(f.reach for f in shared) + gaps.beyond(side)
+                found.append(Region(side, area, height, sorted({f.label for f in shared})))
+            for f in members:
+                if f.own:
+                    found.append(Region(side, _polygon(_grown([f], gaps)), f.reach + gaps.beyond(side), [f.label]))
+        return found
+
+    def _slab_face(self, gaps: Gaps) -> Shape:
+        """The board's outline grown by the side gaps, and the "edge" footprints grown. Equal gaps: an offset.
+        Unequal ones (the case printed tilted): the offset by the smallest, then swept over the rest of the
+        gap rectangle (solidsweep)."""
+        g = min(gaps.x0, gaps.x1, gaps.y0, gaps.y1)
+        face = offset(self.outline, g, kind=Kind.INTERSECTION).faces()[0] if g > 0 else self.outline
+        rest = (gaps.x0 - g, gaps.x1 - g, gaps.y0 - g, gaps.y1 - g)
+        if max(rest) > EPS:
+            prism = Pos(-rest[0], -rest[2], 0) * extrude(face, amount=1, dir=(0, 0, 1))
+            if rest[0] + rest[1] > EPS:
+                prism = cache.solid_sweep(prism, (rest[0] + rest[1], 0, 0))
+            if rest[2] + rest[3] > EPS:
+                prism = cache.solid_sweep(prism, (0, rest[2] + rest[3], 0))
+            face = prism.faces().sort_by(Axis.Z)[0]  # its bottom face, at z = 0
+        for f in self.footprints():
+            if f.side == "edge":
+                face = face + _polygon(_grown([f], gaps))
+        return face
+
+    def keepout(self, clearance: Clearance = Clearance(), up=(0, 0, 1)) -> Part:
+        """The room the board needs: the slab and the regions, with the gaps for the printer's `up`
+        (in the board frame; the default: the board lies flat in the printer)."""
+        gaps = clearance.gaps(up)
+        slab_face = self._slab_face(gaps)
         t = self.thickness
-        slab = Pos(0, 0, -t - gap) * extrude(offset(self.outline, gap, kind=Kind.INTERSECTION), amount=t + 2 * gap)
+        slab = Pos(0, 0, -t - gaps.z0) * extrude(slab_face, amount=t + gaps.z0 + gaps.z1, dir=(0, 0, 1))
         blocks = []
-        for region in self.regions(gap, merge):
+        for region in self._regions(gaps, slab_face):
             if region.side == "top":
-                blocks.append(extrude(region.face, amount=region.height))
+                blocks.append(extrude(region.area, amount=region.height, dir=(0, 0, 1)))
             else:
-                blocks.append(Pos(0, 0, -t) * extrude(region.face, amount=region.height, dir=(0, 0, -1)))
+                blocks.append(Pos(0, 0, -t) * extrude(region.area, amount=region.height, dir=(0, 0, -1)))
         room = slab + blocks if blocks else slab
         return Part(room.clean().wrapped)
 
@@ -183,22 +301,33 @@ class Board:
         return Compound([self.board, *(c.shape for c in self.components)])
 
 
-def _clusters(rects: list[tuple], merge: float) -> list[list[tuple]]:
-    """Groups of rectangles that are closer than `merge` to each other (directly or through others)."""
-    parent = list(range(len(rects)))
+# --- Polygons
+def _grown(footprints: list[Footprint], gaps: Gaps) -> list[tuple[float, float]]:
+    """The footprints' points, each moved to every corner of the gap rectangle: their hull is the grown hull."""
+    return [(x + dx, y + dy) for f in footprints for x, y in f.points for dx, dy in gaps.corners]
 
-    def root(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
 
-    for i, a in enumerate(rects):
-        for j in range(i + 1, len(rects)):
-            b = rects[j]
-            if a[0] - merge < b[2] and b[0] - merge < a[2] and a[1] - merge < b[3] and b[1] - merge < a[3]:
-                parent[root(i)] = root(j)
-    groups: dict[int, list[tuple]] = {}
-    for i, rect in enumerate(rects):
-        groups.setdefault(root(i), []).append(rect)
-    return list(groups.values())
+def _hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The convex hull, counter-clockwise (Andrew's monotone chain)."""
+    pts = sorted({(round(x, 6), round(y, 6)) for x, y in points})
+    if len(pts) < 3:
+        raise ValueError(f"a hull needs 3 points, got {pts}")
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def _polygon(points: list[tuple[float, float]]) -> Face:
+    """The convex hull of the points as a face at z = 0."""
+    return Face(Wire.make_polygon([(x, y, 0) for x, y in _hull(points)], close=True))

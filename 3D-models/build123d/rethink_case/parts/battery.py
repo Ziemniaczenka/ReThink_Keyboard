@@ -4,37 +4,57 @@ Battery frame:
     origin  the middle of the bottom face (the face that lies on the floor or in a tray)
     Z       up, through the thickness
     X       along the length: the cable leaves at the +X end
+    Y       so that, with +X towards the Control Board, +Y is the case's rear (as in the user's photo)
 Datum "cable": on the +X end, `cable_y` from the middle, half way up; its Z points along +X.
+Turn the battery about its Z by 180 degrees to have the cable on the left, or about X to have it
+on the front side.
 
-The keepout leaves `swell` above the cell: pouch cells grow over their life. About 10 % of the
-thickness is a common allowance (0.6 for a 6.5 mm cell).
+The keepout: the cell, `margin` all round (cells aren't made exact), `swell` on top (pouch cells grow
+over their life; about 10 % of the thickness is a common allowance), then the gaps (clearance.py).
+
+Cells: Setup → Batteries → Preview. The last one runs only when you run THIS file.
 """
 
+# %% Setup
+import sys
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
-from build123d import Align, Box, Location, Part, Plane, Pos
+LIB = Path(__file__).resolve().parents[2]  # ...\3D-models\build123d, the folder with rethink_case
+if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every rerun
+    sys.path.insert(0, str(LIB))
 
-from rethink_case import sources
+from build123d import Align, Box, Location, Part, Plane, Pos  # noqa: E402
+
+from rethink_case import sources  # noqa: E402
+from rethink_case.clearance import Clearance  # noqa: E402
 
 BOTTOM = (Align.CENTER, Align.CENTER, Align.MIN)
 
 
+# %% Batteries
 @dataclass(frozen=True)
 class Battery:
     name: str
     length: float  # along X
     width: float  # along Y
     thickness: float  # along Z
-    cable_y: float = 0.0  # where on the +X end the cable leaves, from the middle (TO CONFIRM per cell)
-    swell: float = 0.6  # room above the cell for it to grow (mm)
+    cable_y: float = 0.0  # where on the +X end the cable leaves, from the middle
+    margin: float = 0.3  # room all round for a cell a little bigger than its nominal size
+    swell: float = 0.6  # room above the cell for it to grow (user: fine for now)
 
     def body(self) -> Part:
         return Box(self.length, self.width, self.thickness, align=BOTTOM)
 
-    def keepout(self, gap: float = 0.3) -> Part:
-        """The cell grown by gap all round, and by swell on top."""
-        return Pos(0, 0, -gap) * Box(self.length + 2 * gap, self.width + 2 * gap, self.thickness + self.swell + 2 * gap, align=BOTTOM)
+    def keepout(self, clearance: Clearance = Clearance(), up=(0, 0, 1)) -> Part:
+        """The room the cell needs: margin all round, swell on top, the gaps for the printer's `up`
+        (in the battery frame; the default: lying flat in the printer). Its bottom is the floor."""
+        g, m = clearance.gaps(up), self.margin
+        x0, x1 = -self.length / 2 - m - g.x0, self.length / 2 + m + g.x1
+        y0, y1 = -self.width / 2 - m - g.y0, self.width / 2 + m + g.y1
+        z0, z1 = -g.z0, self.thickness + m + self.swell + g.z1
+        return Pos((x0 + x1) / 2, (y0 + y1) / 2, z0) * Box(x1 - x0, y1 - y0, z1 - z0, align=BOTTOM)
 
     @property
     def datums(self) -> dict[str, Location]:
@@ -46,9 +66,21 @@ POUCH_503450 = Battery("503450 pouch cell (1000 mAh, the README's known good cel
 
 @lru_cache
 def framework_battery() -> Battery:
-    """Framework's battery: the size of the module in their STEP file (78.4 x 21.2 x 6.5).
-    Where its cable leaves isn't in the file: cable_y = 0 until it's measured."""
+    """Framework's battery: the size of the module in their STEP file (78.4 x 21.2 x 6.5). Its cable
+    leaves the +X end about 6 mm to the rear of the middle (from the user's photo, Dec 8: TO MEASURE)."""
     module = max(sources.battery(), key=lambda i: i.shape.volume)  # the module itself, not its parts
     size = module.shape.bounding_box().size
     thickness, width, length = sorted((size.X, size.Y, size.Z))
-    return Battery("Framework battery", round(length, 2), round(width, 2), round(thickness, 2))
+    return Battery("Framework battery", round(length, 2), round(width, 2), round(thickness, 2), cable_y=6.0)
+
+
+# %% Preview: both batteries side by side, their keepouts (see-through) and cable datums
+if __name__ == "__main__":
+    from ocp_vscode import show
+
+    rows = []
+    for k, bat in enumerate((framework_battery(), POUCH_503450)):
+        at = Pos(0, k * 45, 0)
+        rows += [(at * bat.body(), bat.name, 1), (at * bat.keepout(), f"{bat.name}: keepout", 0.3), (at * bat.datums["cable"], f"{bat.name}: cable", 1)]
+    objs, names, alphas = zip(*rows)
+    show(*objs, names=list(names), alphas=list(alphas))

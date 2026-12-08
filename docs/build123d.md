@@ -12,7 +12,7 @@ The exported parts are in [3D-models/ReThink_adapter](../3D-models/ReThink_adapt
 | `3D-models/build123d/ReThink_adapter/ffc_guide.py` | FFC cable guide, snaps onto the adapter board |
 | `3D-models/build123d/cad_tools.py` | helpers shared by the part files (export) |
 | `3D-models/build123d/templates/component.py` | template for a new part file: copy it and replace the TODOs |
-| `3D-models/build123d/rethink_case/` | the case generator (WIP): frames, models of existing parts, cache, checks, removal moves (`moves.py`) |
+| `3D-models/build123d/rethink_case/` | the case generator (WIP): frames, models of existing parts, cache, checks, removal moves (`moves.py`), gaps by print direction (`clearance.py`) |
 | `3D-models/build123d/rethink_case/parts/` | the parts that go into the case: Control Board, adapter board, batteries. Each board file shows the board, its keepout and datums when you run it |
 | `3D-models/build123d/tests/` | tests of the case generator: run `pytest` in `3D-models/build123d` |
 | `3D-models/build123d/.cache/` | not in git: STEP files read once, sweeps, downloads. Delete it to clear it |

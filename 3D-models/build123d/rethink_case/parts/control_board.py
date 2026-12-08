@@ -9,13 +9,15 @@ Underneath: USB-C (reaching 4.3 below the board's top face), the shield, the RGB
 
 Datums (Z points the way the plug, finger or light goes):
     usb_c         +y  the receptacle's front, 1 mm past the board's edge
-    slide_switch  +y  the knob's end (the knob only: 1.3 wide, 1.1 past the edge). It slides along X
+    slide_switch  +y  the knob's end (1.3 wide, 1.2 past the edge). It slides 3 mm along X (measured)
     rgb_led       +y  side-emitting: its lens looks to the rear (the recess in the model)
     led_1..led_4  +z  status LEDs, from the left
     button        +z  the tact switch, pressed from above
-    battery       +z  the battery connector, plugged from above (TO CONFIRM: Framework's model of it
-                      is symmetric, the direction is read from the old to-do "more room above it")
+    battery       -x  the battery connector: the plug goes in from the side, from the battery (user, Dec 8)
     ffc_34, ffc_6 -y  the FFC sockets: the cables come from the front (the lock bar is at their back)
+
+Framework's file has the big parts only. The small ones are hand-drawn extras, taken from the Fusion
+prototype's clearance (its 1.55 levels, less its gap): the areas where the board has small parts.
 
 Cells: Setup → The board → Preview → Check. The last two run only when you run THIS file.
 """
@@ -30,9 +32,18 @@ if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every r
     sys.path.insert(0, str(LIB))
 
 from rethink_case import sources  # noqa: E402
-from rethink_case.parts.board import Board, BoardSpec  # noqa: E402
+from rethink_case.parts.board import Board, BoardSpec, Extra  # noqa: E402
 
 # %% The board
+SWITCH_TRAVEL = 3.0  # mm along X (measured by the user). Which way from the file's position: TO CONFIRM, both for now
+
+# the areas with small parts (Framework's file doesn't have them), points in the board frame. Only their
+# convex hull counts: the points that matter for it, from the prototype's polygons
+SMALL_PARTS_TOP = ((-40.5, -10.25), (27.5, -13.75), (39.5, -13.75), (47.0, -7.25), (47.0, 7.75), (38.5, 10.75), (23.26, 10.75), (-27.5, 8.75), (-40.5, 8.75))
+SMALL_PARTS_BOTTOM = ((-40.5, -5.25), (-23.5, -11.75), (-11.5, -11.75), (41.5, -5.25), (41.5, 11.75), (-35.5, 11.75), (-40.5, 5.75))
+# room to plug the battery in: from the connector's face 9 mm towards the battery, a margin around it
+BATTERY_PLUG = ((-46.5, -2.35), (-37.5, -2.35), (-37.5, 7.65), (-46.5, 7.65))
+
 CONTROL_BOARD = BoardSpec(
     name="Framework Control Board",
     board_label="DAISY_KB_PCBA_B_32",
@@ -44,13 +55,18 @@ CONTROL_BOARD = BoardSpec(
         "rgb_led": ("4020RGB", "+y"),
         "led_{i}": ("DAISY_KB_TOP_LED", "+z"),
         "button": ("SKRPAK_TACT_SWITCH", "+z"),
-        "battery": ("GWF-125186", "+z"),
+        "battery": ("GWF-125186", "-x"),
         "ffc_34": ("FP243A-034", "-y"),
         "ffc_6": ("FP243A-006", "-y"),
     },
+    own=("SKRPAK_TACT_SWITCH", "GWF-125186", "UB227DH"),  # 2.5, 3.6 and 3.3 high: the rest is at most 1.9
+    extras=(
+        Extra("small parts (top)", "top", SMALL_PARTS_TOP, 1.25),
+        Extra("small parts (bottom)", "bottom", SMALL_PARTS_BOTTOM, 1.25),
+        Extra("battery plug", "top", BATTERY_PLUG, 3.6, own=True),
+    ),
+    moves={"MSBR-2": ((-SWITCH_TRAVEL, 0, 0), (SWITCH_TRAVEL, 0, 0))},
 )
-
-SWITCH_TRAVEL = 2.9  # mm along X, TO MEASURE: assumes the two positions lie symmetric about the switch's middle
 
 
 @lru_cache
@@ -63,13 +79,22 @@ def control_board() -> Board:
 if __name__ == "__main__":
     from ocp_vscode import show
 
+    SHOW_PROTOTYPE = False  # True: also the Fusion prototype's clearance (with its way in), for comparison
+
     cb = control_board()
     room = cb.keepout()
-    show(cb.shape(), room, *cb.datums.values(), names=["control board", "keepout", *cb.datums], alphas=[1, 0.3] + [1] * len(cb.datums))
+    rows = [(cb.shape(), "control board", 1), (room, "keepout", 0.3)] + [(loc, name, 1) for name, loc in cb.datums.items()]
+    if SHOW_PROTOTYPE:
+        items = sources.read_step(sources.FUSION_DIR / "ControlBoard_assembly.step")
+        fusion = Board(CONTROL_BOARD, [i for i in items if i.path[0] == "ControlBoard"])  # for its frame
+        for name in ("ControlBoard_clearance", "Controlboard_slider"):
+            rows.append((fusion.from_file * next(i for i in items if i.path[0] == name).shape, f"prototype: {name}", 0.15))
+    objs, names, alphas = zip(*rows)
+    show(*objs, names=list(names), alphas=list(alphas))
 
 # %% Check: every component inside the keepout, the regions it was made of
 if __name__ == "__main__":
     for region in cb.regions():
-        print(f"{region.side:6} {region.height:4.2f} high: {', '.join(region.labels)}")
+        print(f"{region.side:6} {region.height:4.2f} high, {len(region.area.edges()):2} edges: {', '.join(region.labels)}")
     outside = [c.label for c in cb.components if c.shape.solids() and (c.shape - room).volume > 1e-6]
     print("outside the keepout:", outside or "none")

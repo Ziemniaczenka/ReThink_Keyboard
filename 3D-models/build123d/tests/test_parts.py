@@ -1,18 +1,29 @@
 """The parts that go into the case: the boards (frame, keepout, datums) and the batteries."""
 
+import math
+
 import pytest
-from build123d import Vector
+from build123d import Pos, Vector
 
 from rethink_case.checks import problems
+from rethink_case.clearance import Clearance, Gaps
 from rethink_case.parts.adapter_board import adapter_board
 from rethink_case.parts.battery import POUCH_503450, framework_battery
-from rethink_case.parts.control_board import control_board
+from rethink_case.parts.control_board import SWITCH_TRAVEL, control_board
 
 BOARDS = {"control board": control_board, "adapter board": adapter_board}
+TILTED = (0, math.sin(math.radians(20)), math.cos(math.radians(20)))  # the printer's up, case tilted 20 degrees
 
 
 def z_of(location):
     return tuple(round(c, 6) + 0.0 for c in location.z_axis.direction)
+
+
+def holds(room, shape) -> bool:
+    """Is the shape inside the room? Solids by volume, the CB's slide switch (faces only) by its corners."""
+    if shape.solids():
+        return (shape - room).volume < 1e-6
+    return all(room.is_inside(Vector(v)) for v in shape.vertices())
 
 
 @pytest.fixture(scope="module", params=list(BOARDS))
@@ -21,6 +32,17 @@ def board(request):
     return b, b.keepout()
 
 
+# --- the gaps
+def test_gaps_follow_the_printers_up():
+    c = Clearance()
+    assert c.gaps((0, 0, 1)) == Gaps(0.1, 0.1, 0.1, 0.1, 0.3, 0.3)  # flat: tight at the sides, room above and below
+    assert c.gaps((0, -1, 0)) == Gaps(0.1, 0.1, 0.3, 0.3, 0.1, 0.1)  # on its back: front and rear get the room
+    tilted = c.gaps(TILTED)
+    assert tilted.x0 == 0.1 and 0.1 < tilted.y1 < tilted.z1 < 0.3
+    assert Clearance(floor=0.1).gaps((0, 0, 1)).z0 == 0.1  # floor and ceiling apart
+
+
+# --- every board
 def test_board_frame(board):
     b, _ = board
     bb = b.board.bounding_box()
@@ -33,11 +55,17 @@ def test_keepout_holds_every_component(board):
     b, room = board
     assert room.is_valid and not problems(room)
     for c in b.components:
-        if c.shape.solids():
-            assert (c.shape - room).volume < 1e-6, c.label
-        else:  # the slide switch on the CB has only faces
-            assert all(room.is_inside(Vector(v)) for v in c.shape.vertices()), c.label
-    assert (b.board - room).volume < 1e-6
+        assert holds(room, c.shape), c.label
+    assert holds(room, b.board)
+
+
+def test_keepout_gaps(board):
+    """0.1 past the board's ends (it mustn't rattle), 0.3 over its highest part."""
+    b, room = board
+    rb, bb = room.bounding_box(), b.board.bounding_box()
+    assert rb.min.X == pytest.approx(bb.min.X - 0.1) and rb.max.X == pytest.approx(bb.max.X + 0.1)
+    top = max(c.shape.bounding_box().max.Z for c in b.components)
+    assert rb.max.Z == pytest.approx(top + 0.3, abs=0.01)
 
 
 def test_keepout_is_prisms(board):
@@ -49,13 +77,32 @@ def test_keepout_is_prisms(board):
         assert level or abs(n.Z) < 1e-6, (face.geom_type, n)
 
 
-def test_regions_are_few_and_simple(board):
+def test_one_simple_polygon_per_side(board):
+    """Each side: one polygon with few points for everything that isn't `own`; own parts a block each."""
     b, _ = board
     regions = b.regions()
-    assert len(regions) <= 12
-    assert all(len(r.face.edges()) <= 40 for r in regions)
+    for side in ("top", "bottom"):
+        shared = [r for r in regions if r.side == side and not (len(r.labels) == 1 and _own(b, r.labels[0]))]
+        assert len(shared) <= 1
+        assert all(len(r.area.edges()) <= 16 for r in shared)
 
 
+def _own(b, label):
+    return any(label.startswith(o) for o in b.spec.own) or any(e.name == label and e.own for e in b.spec.extras)
+
+
+def test_tilted_print_holds_every_component(board):
+    """Printed tilted the side gaps differ (0.1 along X, 0.17 along Y): solidsweep grows the outline."""
+    b, _ = board
+    room = b.keepout(up=TILTED)
+    assert room.is_valid
+    for c in b.components:
+        assert holds(room, c.shape), c.label
+    bb = room.bounding_box()
+    assert bb.min.X == pytest.approx(b.board.bounding_box().min.X - 0.1)
+
+
+# --- the Control Board
 def test_control_board_datums():
     cb = control_board()
     rear = cb.board.bounding_box().max.Y
@@ -64,22 +111,46 @@ def test_control_board_datums():
     assert cb.datums["usb_c"].position.Z < -1  # under the board
     for name in ("slide_switch", "rgb_led"):
         assert z_of(cb.datums[name]) == (0, 1, 0) and cb.datums[name].position.Z < -1
-    for name in ("led_1", "led_2", "led_3", "led_4", "button", "battery"):
+    for name in ("led_1", "led_2", "led_3", "led_4", "button"):
         assert z_of(cb.datums[name]) == (0, 0, 1) and cb.datums[name].position.Z > 0
     xs = [cb.datums[f"led_{i}"].position.X for i in range(1, 5)]
     assert xs == sorted(xs) and xs[1] - xs[0] == pytest.approx(5.0, abs=0.01)  # numbered from the left, 5 mm apart
+    assert z_of(cb.datums["battery"]) == (-1, 0, 0)  # plugged from the side, from the battery
     assert cb.datums["battery"].position.X < 0 < cb.datums["usb_c"].position.X  # battery left, USB-C right
     for name in ("ffc_34", "ffc_6"):
         assert z_of(cb.datums[name]) == (0, -1, 0)
 
 
-def test_control_board_has_both_sides():
-    sides = {r.side for r in control_board().regions()}
-    assert sides == {"top", "bottom"}
+def test_control_board_levels():
+    """One level per side, the tall parts on their own: button, battery connector and its plug, USB-C."""
+    regions = control_board().regions()
+    own = {r.labels[0]: r.height for r in regions if len(r.labels) == 1}
+    assert any(k.startswith("SKRPAK") for k in own) and any(k.startswith("GWF") for k in own)
+    assert "battery plug" in own and any(k.startswith("UB227") for k in own)
+    shared = {r.side: r.height for r in regions if len(r.labels) > 1}
+    assert shared["top"] == pytest.approx(1.25 + 0.3)  # the small parts drawn by hand: the prototype's 1.55
+    assert shared["bottom"] == pytest.approx(1.9 + 0.3, abs=0.01)  # the RGB LED, the deepest after USB-C
 
 
+def test_room_to_plug_the_battery():
+    cb = control_board()
+    room = cb.keepout()
+    datum = cb.datums["battery"].position
+    for dx in (1, 5, 8.9):  # from the connector's face towards the battery, at mid height
+        assert room.is_inside(Vector(datum.X - dx, datum.Y, datum.Z))
+
+
+def test_switch_knob_has_room_both_ways():
+    cb = control_board()
+    room = cb.keepout()
+    knob = next(c for c in cb.components if c.label.startswith("MSBR-2")).shape
+    for dx in (-SWITCH_TRAVEL, SWITCH_TRAVEL):
+        assert holds(room, Pos(dx, 0, 0) * knob)
+
+
+# --- the adapter board
 def test_adapter_board_datums():
-    ab = adapter_board()
+    ab = adapter_board(guide=False)
     assert {r.side for r in ab.regions()} == {"top"}  # every component is on top
     left = ab.board.bounding_box().min.X
     for name in ("ffc1_matrix", "ffc1_pointer"):
@@ -92,16 +163,31 @@ def test_adapter_board_datums():
     assert z_of(ab.datums["mezzanine"]) == (0, 0, 1)
 
 
+def test_ffc_guide_on_the_adapter_board():
+    """The guide sits over the 12-pin socket, hooks under the front edge: the keepout goes under the board there."""
+    ab = adapter_board()
+    guide = next(c for c in ab.components if c.label == "FfcGuide").shape
+    socket = ab.datums["ffc2_pointer"].position
+    gb = guide.bounding_box()
+    assert gb.min.X < socket.X < gb.max.X
+    assert gb.min.Y < ab.board.bounding_box().min.Y  # down the front edge
+    assert gb.min.Z < -ab.thickness  # hooked under
+    assert {r.side for r in ab.regions()} == {"top", "bottom"}
+
+
+# --- batteries
 def test_framework_battery():
     bat = framework_battery()
     assert (bat.length, bat.width, bat.thickness) == pytest.approx((78.4, 21.2, 6.5), abs=0.05)
+    assert bat.datums["cable"].position.Y > 0  # towards the rear, as in the user's photo
 
 
 def test_battery_keepout():
     bat = POUCH_503450
-    bb = bat.keepout(gap=0.3).bounding_box()
-    assert tuple(bb.size) == pytest.approx((50.6, 34.6, 5.0 + 0.6 + 0.6))
-    assert bb.min.Z == pytest.approx(-0.3)
+    bb = bat.keepout().bounding_box()
+    margin, side, over, under = 0.3, 0.1, 0.3, 0.3
+    assert tuple(bb.size) == pytest.approx((50 + 2 * (margin + side), 34 + 2 * (margin + side), under + 5 + margin + 0.6 + over))
+    assert bb.min.Z == pytest.approx(-under)
     assert (bat.body() - bat.keepout()).volume < 1e-6
     cable = bat.datums["cable"]
     assert z_of(cable) == (1, 0, 0) and cable.position.X == pytest.approx(25.0)
