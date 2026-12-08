@@ -9,6 +9,9 @@ __pycache__/
 # Reference files
 reference/
 
+# Cache: STEP files read once, sweeps, downloads (rethink_case/cache.py, sources.py)
+.cache/
+
 # OCP CAD Viewer local state
 .ocp_vscode
 

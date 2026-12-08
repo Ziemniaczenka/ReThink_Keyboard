@@ -11,11 +11,18 @@ The exported parts are in [3D-models/ReThink_adapter](../3D-models/ReThink_adapt
 | `3D-models/build123d/` | Python sources: split into folders, one file per part |
 | `3D-models/build123d/ReThink_adapter/ffc_guide.py` | FFC cable guide, snaps onto the adapter board |
 | `3D-models/build123d/cad_tools.py` | helpers shared by the part files (export) |
+| `3D-models/build123d/rethink_case/` | the case generator (WIP): frames, models of existing parts, cache, checks |
+| `3D-models/build123d/tests/` | tests of the case generator: run `pytest` in `3D-models/build123d` |
+| `3D-models/build123d/.cache/` | not in git: STEP files read once, sweeps, downloads. Delete it to clear it |
 | `3D-models/build123d/requirements.txt` | packages to install |
 | `3D-models/build123d/requirements.lock.txt` | the exact versions the parts were made with |
 | `3D-models/ReThink_adapter/` | exported STEP files (for CAD and for slicers) |
 
 The board the parts are fitted to is the KiCad STEP export in `circuit/ReThink_adapter/`.
+
+### External models
+
+The Framework Control Board and battery models are Framework's CAD: "Framework Wireless Touchpad Keyboard © 2026 by Framework Computer Inc, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)", from [FrameworkComputer/Framework-Wireless-Touchpad-Keyboard](https://github.com/FrameworkComputer/Framework-Wireless-Touchpad-Keyboard). They are not stored in this repository. The case code downloads them on first use, from a fixed commit, and checks each file's SHA-256 (`rethink_case/sources.py`). After that it works offline.
 
 ## Setup (once)
 

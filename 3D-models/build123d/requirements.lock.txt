@@ -35,9 +35,9 @@ narwhals==2.29.0
 nest-asyncio2==1.7.4
 numpy==2.5.5
 ocp-tessellate==3.7.0
-ocp-viewer-core==1.2.0
+ocp-viewer-core==1.3.0
 ocp_gordon==0.3.1
-ocp_vscode==4.3.0
+ocp_vscode==4.4.0
 ocpsvg==0.7.0
 orjson==3.13.0
 packaging==26.4
