@@ -72,15 +72,22 @@ PARTS = Clearance(side=0.15, ceiling=0.25, floor=0.15)  # the parts on a board, 
 KEYBOARD = Clearance(side=0.15, ceiling=0.3, floor=0.05)  # under the case's lips: it tilts in
 
 
+GAP_TOLERANCE = 0.05  # mm: side gaps closer to each other than this are all made the largest
+
+
 def grow(face, gaps: Gaps):
     """A flat face at z = 0 grown by the side gaps (towards -X by x0, +X by x1, -Y by y0, +Y by y1): its
     Minkowski sum with the gap rectangle. Equal gaps: an offset with square corners. Unequal ones (printed
-    tilted): the offset by the smallest, then swept over the rest of the rectangle (solidsweep, cached)."""
+    tilted): the offset by the smallest, then swept over the rest of the rectangle (solidsweep, cached).
+    Gaps that differ by less than GAP_TOLERANCE: all the largest. The difference doesn't print, and the edges
+    of a hundredth of a mm the sweeps would make upset OCCT: two valid sweeps of the T420's adapter board at
+    kb_angle 6 (gaps 0.1395, 0.1448, 0.15) fused into an invalid solid."""
     from build123d import Axis, Circle, Kind, Pos, extrude, offset
 
     from rethink_case import cache
 
-    g = min(gaps.x0, gaps.x1, gaps.y0, gaps.y1)
+    sides = (gaps.x0, gaps.x1, gaps.y0, gaps.y1)
+    g = max(sides) if max(sides) - min(sides) < GAP_TOLERANCE else min(sides)
     edges = face.edges()
     if g <= 0:
         grown = face
@@ -89,7 +96,7 @@ def grow(face, gaps: Gaps):
         grown = Pos(circle.arc_center) * Circle(circle.radius + g).faces()[0]
     else:
         grown = offset(face, g, kind=Kind.INTERSECTION).faces()[0]
-    rest = (gaps.x0 - g, gaps.x1 - g, gaps.y0 - g, gaps.y1 - g)
+    rest = tuple(max(side - g, 0.0) for side in sides)
     if max(rest) < 1e-6:
         return grown
     prism = Pos(-rest[0], -rest[2], 0) * extrude(grown, amount=1, dir=(0, 0, 1))

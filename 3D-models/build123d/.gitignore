@@ -19,3 +19,6 @@ reference/
 .DS_Store
 Thumbs.db
 *.swp
+
+# visualisations, not part of the generator
+showcase/

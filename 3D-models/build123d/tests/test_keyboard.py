@@ -64,6 +64,8 @@ def test_grow_keeps_a_circle_round(tmp_cache):
     lopsided = grow(post, Gaps(0.15, 0.3, 0.15, 0.15, 0, 0))  # 0.15 more to the right: swept
     bb = lopsided.bounding_box()
     assert (bb.min.X, bb.max.X) == pytest.approx((3 - 2.15, 3 + 2.3)) and lopsided.area > grown.area
+    nearly = grow(post, Gaps(0.15, 0.15, 0.1395, 0.1448, 0, 0))  # closer than GAP_TOLERANCE: all 0.15, no sweep
+    assert len(nearly.edges()) == 1 and nearly.edges()[0].radius == pytest.approx(2.15)
 
 
 def test_spec_is_checked():

@@ -13,6 +13,7 @@ from rethink_case.parts.control_board import SWITCH_TRAVEL, control_board
 
 BOARDS = {"control board": control_board, "adapter board": adapter_board}
 TILTED = (0, math.sin(math.radians(20)), math.cos(math.radians(20)))  # the printer's up, case tilted 20 degrees
+STEEP = (0, math.sin(math.radians(60)), math.cos(math.radians(60)))
 
 
 def z_of(location):
@@ -92,9 +93,10 @@ def _own(b, label):
 
 
 def test_tilted_print_holds_every_component(board):
-    """Printed tilted the side gaps differ (0.15 along X, less along Y): solidsweep grows the outline."""
+    """Printed tilted the side gaps differ (0.15 along X, less along Y): solidsweep grows the outline. At 60
+    degrees, so they differ by more than clearance.GAP_TOLERANCE (at 20 they're all made 0.15)."""
     b, _ = board
-    room = b.keepout(up=TILTED)
+    room = b.keepout(up=STEEP)
     assert room.is_valid
     for c in b.components:
         assert holds(room, c.shape), c.label

@@ -48,6 +48,10 @@ class Battery:
     def body(self) -> Part:
         return Box(self.length, self.width, self.thickness, align=BOTTOM)
 
+    def shape(self) -> Part:
+        """The cell, as Board.shape(): for the viewer and for checks."""
+        return self.body()
+
     def keepout(self, clearance: Clearance = PARTS, up=(0, 0, 1)) -> Part:
         """The room the cell needs: margin all round, swell on top, the gaps for the printer's `up`
         (in the battery frame; the default: lying flat in the printer). Its bottom is the floor."""

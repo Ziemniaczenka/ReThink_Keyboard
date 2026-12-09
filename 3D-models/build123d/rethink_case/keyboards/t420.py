@@ -200,6 +200,8 @@ if __name__ == "__main__":
 if __name__ == "__main__":
     from cad_tools import export
 
+    from rethink_case import EXPORTS
+
     EXPORT = True  # True: export on every run (a file changes only when the geometry did)
     gauge = kb.fit_gauge()
     print(f"fit gauge: {gauge.bounding_box().size}, {gauge.volume / 1000:.1f} cm3, fits the {H2D.name}: {fits(gauge, Pos(), H2D)}")
@@ -211,7 +213,7 @@ if __name__ == "__main__":
     objs, names, alphas = zip(*rows)
     show(*objs, names=list(names), alphas=list(alphas))
     if EXPORT:
-        export(gauge, LIB.parent / "ReThink_case" / "T420_fit_gauge", formats=("step", "3mf"))
+        export(gauge, EXPORTS / "T420_fit_gauge", formats=("step", "3mf"))
 
 # %% The way in: the keyboard at each stage over the fit gauge, and (ANIMATE) as a movie in the viewer
 if __name__ == "__main__":
