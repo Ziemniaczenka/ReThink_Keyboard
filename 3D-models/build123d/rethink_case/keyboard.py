@@ -10,9 +10,11 @@ keepout()    the pocket in the case: every block grown by the gaps (clearance.py
              along the keyboard's way out (moves.py), and the room that stays free in the case (open over
              the keys, cable channels), grown but not swept.
 fit_gauge()  a quick print to check the pocket on the real keyboard, put in as into the case: a wall and a
-             ledge all round, the case's lips (over the tabs, over the rear strip) up to lip_top, the
-             screw holes on islands tied to the wall by ribs. Printed flat, as it lies. The wall is as
-             thick everywhere: its outline is grown along the slides of the way out too.
+             ledge all round, the case's lips (over the tabs, over the rear strip) up to lip_top, a boss
+             under each screwed post with the screw's hole and head pocket (parts/screws.py), tied to the
+             wall by a rib. Printed flat, as it lies: its underside is where the screw heads sink in. The
+             wall is as thick everywhere: its outline is grown along the slides of the way out too.
+screws()     the screws in place, from below into the posts; screw_negatives(): their holes.
 datums       "mezzanine": where the adapter board plugs in (see Keyboard._datums).
 """
 
@@ -23,6 +25,7 @@ from build123d import Align, Axis, Box, Circle, Cylinder, Face, Kind, Location, 
 from rethink_case import cache
 from rethink_case.clearance import KEYBOARD, Clearance, grow
 from rethink_case.moves import Move, Slide, swept
+from rethink_case.parts.screws import Screw
 
 BOTTOM = (Align.CENTER, Align.CENTER, Align.MIN)
 
@@ -77,7 +80,7 @@ class KeyboardSpec:
     room       room in the case that stays free and doesn't move: open over the keys, cable channels
                (grown, not swept)
     connector  the block the adapter board plugs into from below: the "mezzanine" datum is on its underside
-    screws     where screws go in from below (M2, into the posts)
+    screws     the posts a screw goes into from below, `engage` mm deep (the rest of it is the case's boss)
     removal    its way out of the case, from where it sits: moves (moves.py), the first one first
     source     where the numbers come from
     """
@@ -88,7 +91,9 @@ class KeyboardSpec:
     extras: tuple[Block, ...] = ()
     room: tuple[Block, ...] = ()
     connector: str = ""
-    screws: tuple[tuple[float, float], ...] = ()
+    screws: tuple[str, ...] = ()
+    screw: Screw | None = None
+    engage: float = 2.0
     removal: tuple[Move, ...] = ()
     source: str = ""
 
@@ -116,6 +121,12 @@ class Keyboard:
             raise ValueError(f"{spec.name}: two blocks with one name")
         if spec.connector and spec.connector not in [b.name for b in spec.blocks]:
             raise ValueError(f"{spec.name}: connector {spec.connector!r} isn't one of its blocks")
+        posts = {b.name: b for b in spec.blocks if isinstance(b, Post)}
+        if any(name not in posts for name in spec.screws):
+            raise ValueError(f"{spec.name}: screws {spec.screws}: each must be one of its posts {list(posts)}")
+        if spec.screws and spec.screw is None:
+            raise ValueError(f"{spec.name}: screws without a screw: which one?")
+        self.posts = [posts[name] for name in spec.screws]  # the screwed posts
         self.datums = self._datums()
 
     def _datums(self) -> dict[str, Location]:
@@ -127,6 +138,18 @@ class Keyboard:
         block = next(b for b in self.spec.blocks if b.name == self.spec.connector)
         c = block.face().center()
         return {"mezzanine": Plane((c.X, c.Y, block.z0), x_dir=(1, 0, 0), z_dir=(0, 0, -1)).location}
+
+    def screw_places(self) -> list[Location]:
+        """Where each screw is: its head's bearing face under the post, Z up into the post."""
+        reach = self.spec.screw.length - self.spec.engage if self.spec.screw else 0
+        return [Location((p.x, p.y, p.z0 - reach)) for p in self.posts]
+
+    def screws(self) -> list[Part]:
+        return [loc * self.spec.screw.body() for loc in self.screw_places()]
+
+    def screw_negatives(self, depth: float = 20.0) -> list[Part]:
+        """The holes for the screws: through the boss under each post, the head's pocket `depth` mm down."""
+        return [loc * self.spec.screw.negative(depth) for loc in self.screw_places()]
 
     def body(self) -> Part:
         """The keyboard as its blocks: for the viewer and for checks."""
@@ -163,15 +186,16 @@ class Keyboard:
         clearance: Clearance = KEYBOARD,
         wall: float = 2.4,  # around the pocket
         ledge: float = 3.0,  # under the plate's edge, inwards
-        floor: float = 1.2,  # under the posts
-        island: float = 10.0,  # the round pads under the posts
-        rib: float = 4.0,  # from the pads to the wall
-        screw_hole: float = 2.4,  # M2 goes through
+        floor: float = 1.2,  # under the lowest thing under the keyboard; the ribs' height
+        boss: float = 10.0,  # the round bosses under the screwed posts
+        rib: float = 4.0,  # from the bosses to the wall
     ) -> Part:
         """A quick print to check the pocket (see the module docstring), in K: its underside is the bed."""
         room = self.keepout(clearance)
         g = clearance.gaps()
-        bottom = room.bounding_box().min.Z - floor  # the lowest thing under the keyboard stands on the islands
+        bottom = room.bounding_box().min.Z - floor  # the lowest thing under the keyboard
+        if self.posts:  # the screw heads sink into the underside
+            bottom = min([bottom] + [loc.position.Z - self.spec.screw.under for loc in self.screw_places()])
         top = self.spec.lip_top
         foot = self.footprint()
         dx = sum(m.vector[0] for m in self.spec.removal if isinstance(m, Slide))  # the way out, seen from above
@@ -181,12 +205,12 @@ class Keyboard:
         outer_prism = Pos(0, 0, bottom) * extrude(outer, amount=top - bottom, dir=(0, 0, 1))
         gauge = Pos(0, 0, bottom) * extrude(outer - inner, amount=top - bottom, dir=(0, 0, 1))
         ob = outer.bounding_box()
-        for x, y in self.spec.screws:
-            pad = Pos(x, y, bottom) * Cylinder(island / 2, floor, align=BOTTOM)
-            to = ob.min.Y if y - ob.min.Y < ob.max.Y - y else ob.max.Y  # the nearer of front and rear
-            bar = Pos(x, (y + to) / 2, bottom) * Box(rib, abs(to - y), floor, align=BOTTOM)
+        for p in self.posts:  # a boss up to the post's underside (less the gap), a rib to the nearer wall
+            pad = Pos(p.x, p.y, bottom) * Cylinder(boss / 2, p.z0 - g.z0 - bottom, align=BOTTOM)
+            to = ob.min.Y if p.y - ob.min.Y < ob.max.Y - p.y else ob.max.Y  # the nearer of front and rear
+            bar = Pos(p.x, (p.y + to) / 2, bottom) * Box(rib, abs(to - p.y), floor, align=BOTTOM)
             gauge = gauge + pad + (bar & outer_prism)
         gauge = gauge - room
-        for x, y in self.spec.screws:
-            gauge = gauge - Pos(x, y, bottom) * Cylinder(screw_hole / 2, floor, align=BOTTOM)
+        for negative in self.screw_negatives():
+            gauge = gauge - negative
         return Part(gauge.clean().wrapped)

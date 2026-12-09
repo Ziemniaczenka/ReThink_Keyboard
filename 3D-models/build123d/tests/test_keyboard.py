@@ -8,8 +8,9 @@ from build123d import Box, Circle, Pos, Vector
 from rethink_case import cache
 from rethink_case.checks import fits, problems
 from rethink_case.clearance import BOARD, Gaps, grow
-from rethink_case.keyboard import Keyboard, KeyboardSpec, Prism, box
+from rethink_case.keyboard import Keyboard, KeyboardSpec, Post, Prism, box
 from rethink_case.keyboards.t420 import OPEN, POSTS, T420, TILT, WIDTH, prototype, t420
+from rethink_case.parts.screws import M2X5
 
 LEFT = -WIDTH / 2  # the plate's left edge
 
@@ -71,6 +72,17 @@ def test_spec_is_checked():
         Keyboard(KeyboardSpec("k", (a, a), lip_top=1))
     with pytest.raises(ValueError, match="connector"):
         Keyboard(KeyboardSpec("k", (a,), lip_top=1, connector="b"))
+    with pytest.raises(ValueError, match="posts"):
+        Keyboard(KeyboardSpec("k", (a,), lip_top=1, screws=("a",), screw=M2X5))  # a box isn't a post
+    with pytest.raises(ValueError, match="which one"):
+        Keyboard(KeyboardSpec("k", (a, Post("p", 0, 0, 4, -3, 0)), lip_top=1, screws=("p",)))
+
+
+def test_screw_and_its_negative():
+    screw, hole = M2X5.body(), M2X5.negative(depth=M2X5.under)
+    assert (screw - hole).volume < 1e-6  # the hole holds the screw
+    bb = hole.bounding_box()
+    assert (bb.min.Z, bb.max.Z) == pytest.approx((-1.75, 5.0))  # the head 1.6 + 0.15 into the underside; the tip
 
 
 # --- the T420: the keyboard
@@ -155,10 +167,24 @@ def test_t420_fit_gauge_has_the_case_lips(gauge):
     assert outside(gauge, (-52, 2.0, 5.5))  # 0.2 over it under the top bar's overhang, as the prototype
 
 
-def test_t420_comes_out_along_its_plane(kb, gauge):
-    """After the swept part of the way out (back, front up), the keyboard slides out in its own plane,
-    forward and up, clear of the rear lip and the tongue: no need to sweep that part."""
+def test_t420_screws(kb, gauge):
+    """An M2 x 5 from below into each post, 2 deep: the head's bearing face 3 under the post (the boss)."""
+    screws = kb.screws()
+    for (x, y), screw in zip(POSTS, screws):
+        bb = screw.bounding_box()
+        assert (bb.center().X, bb.center().Y) == pytest.approx((x, y))
+        assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0 - 3.0 - 1.6, -3.0 + 2.0))  # head .. tip, 2 into the post
+        common = screw & gauge
+        assert (common.volume if common else 0) < 1e-6
+        assert inside(gauge, (x + 2, y, -4.5)) and outside(gauge, (x, y, -4.5))  # the boss and its hole
+        assert outside(gauge, (x + 2.2, y, -7.0))  # the head's pocket, Ø5
+    assert gauge.bounding_box().min.Z == pytest.approx(-3.0 - 3.0 - 1.75)  # the heads sink 0.15 into the underside
+
+
+def test_t420_goes_in_along_its_plane(kb, gauge):
+    """Before the swept part of the way in (front down, forward), the keyboard comes in tilted in its own
+    plane from 30 mm out, clear of the lips, the tongue and the bosses: no need to sweep that part."""
     a = math.radians(TILT)
-    path = cache.solid_sweep(kb.placed(), (0, -6 * math.cos(a), 6 * math.sin(a)))
+    path = cache.solid_sweep(kb.placed(), (0, -30 * math.cos(a), 30 * math.sin(a)))
     hit = path & gauge
     assert (hit.volume if hit else 0) < 1e-6

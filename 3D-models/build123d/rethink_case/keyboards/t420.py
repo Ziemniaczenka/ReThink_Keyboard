@@ -11,9 +11,9 @@ TO CHECK on the real keyboard with the fit gauge.
     top bar     the buttons' bar behind the keys, on the left: it overhangs the rear edge by 0.75 over a slot
                 (2 high) that the case's tongue goes into
     underneath  the TrackPoint (30.7 x 32.2, 3 deep), the connector (the adapter board plugs in from below),
-                two posts (4.5) for M2 screws from below
+                two posts (4.5): an M2 x 5 from below into each, 2 deep (as the prototype: a 3 mm boss)
     extras      the prototype's: 0.2 over the case's tongue in the slot (the gaps give 0.05), 1.5 round
-                the TrackPoint's shield (its legs)
+                the TrackPoint's shield (its legs), Ø7 round the posts (in case they're a bit off)
     room        open over the rim and the keys (the case covers only the tabs and the rear strip); the
                 prototype's cable room: under the plate around the TrackPoint, and a channel under the rear
                 strip to the rear
@@ -21,10 +21,10 @@ TO CHECK on the real keyboard with the fit gauge.
                 rear lip, as deep as it goes (1.5 back); dropped flat; slid 1.5 forward, the tabs under the
                 front lip; screwed from below. The way out backwards: back 1.5, then the front up (PIVOT,
                 TILT): swept. The rest is in its own plane, clear of the lips
-                (test_keyboard.py: test_t420_comes_out_along_its_plane)
+                (test_keyboard.py: test_t420_goes_in_along_its_plane). The Way in cell shows it.
 
-Cells: Setup → The keyboard → Preview → Compare → Check → Fit gauge. The last four run only when you run
-THIS file.
+Cells: Setup → The keyboard → Preview → Compare → Check → Fit gauge → Way in. All but the first two run only
+when you run THIS file.
 """
 
 # %% Setup
@@ -40,6 +40,7 @@ from build123d import Axis  # noqa: E402
 
 from rethink_case.keyboard import Keyboard, KeyboardSpec, Post, Prism, box  # noqa: E402
 from rethink_case.moves import Slide, Turn  # noqa: E402
+from rethink_case.parts.screws import M2X5  # noqa: E402
 
 # %% The keyboard
 WIDTH = 287.7  # the plate, left edge to right edge
@@ -76,7 +77,8 @@ OPEN_OVER_KEYS = _x((  # the plate's outline without its tabs, from the keys' re
     (0, -3), (18, -3), (18, 0), (164.7, 0), (164.7, -3), (287.7, -3), (287.7, -131.6), (233.5, -131.6),
     (233.5, -124.6), (167, -124.6), (167, -145), (92, -145), (92, -124.6), (0, -124.6),
 ))  # fmt: skip
-CABLE_CHANNEL = _x((  # under the rear strip, from the plate's rear edge to the rear (the prototype's)
+CABLE_CHANNEL = _x((  # under the rear strip (the prototype's): over its battery towards its CB, so probably the
+    # battery cable's way (the user had cutouts CB-battery and CB-AB): goes to the case's layout in M5
     (95.1, -24.8), (175.7, -24.8), (175.7, -8.5), (145.1, -8.5), (145.1, 0.1), (95.1, 0.1),
 ))  # fmt: skip
 POSTS = ((165.7 - WIDTH / 2, -76.3), (135.0 - WIDTH / 2, -139.7))
@@ -104,6 +106,7 @@ T420 = KeyboardSpec(
     extras=(  # the prototype's room that moves with it
         _box("play over the tongue", 21, 0, 161.7, 0.75, SLOT[1] - 0.15, SLOT[1]),  # 0.2 over it, not 0.05
         _box("TrackPoint shield's legs", 111.0, -109.3, 144.7, -74.1, -3.0, 0.0),  # 1.5 round the shield
+        *(Post(f"post {k}: room", x, y, 7.0, -3.0, 0.0) for k, (x, y) in enumerate(POSTS, 1)),  # if they're off
     ),
     room=(
         Prism("open over the keys", OPEN_OVER_KEYS, 2.3, OPEN),
@@ -112,7 +115,9 @@ T420 = KeyboardSpec(
         Prism("cable channel under the rear strip", CABLE_CHANNEL, 0.6, 2.1),
     ),
     connector="connector",
-    screws=POSTS,
+    screws=("post 1", "post 2"),
+    screw=M2X5,
+    engage=2.0,
     removal=(Slide((0, 1.5, 0)), Turn(Axis((0, *PIVOT), (-1, 0, 0)), TILT)),
     source="Fusion prototype's T420 model (measured by the user), Dec 2026: TO CHECK with the fit gauge",
 )
@@ -202,6 +207,64 @@ if __name__ == "__main__":
     if SHOW_CASE and "case" in proto:
         rows += [(proto["case"], "prototype: case", 0.15)]
     objs, names, alphas = zip(*rows)
+    rows += [(screw, f"screw {k}", 1) for k, screw in enumerate(kb.screws(), 1)]
+    objs, names, alphas = zip(*rows)
     show(*objs, names=list(names), alphas=list(alphas))
     if EXPORT:
         export(gauge, LIB.parent / "ReThink_case" / "T420_fit_gauge", formats=("step", "3mf"))
+
+# %% The way in: the keyboard at each stage over the fit gauge, and (ANIMATE) as a movie in the viewer
+if __name__ == "__main__":
+    import math
+
+    from build123d import Compound, Part, Vector
+    from ocp_vscode import Animation
+
+    ANIMATE = True  # False: the stages only
+    APPROACH = 30.0  # mm in its own plane: where it starts, tilted, before it's pushed in
+
+    a = math.radians(TILT)
+    out = Vector(0, -APPROACH * math.cos(a), APPROACH * math.sin(a))  # forward and up, in its own plane
+    deepest = kb.placed()  # pushed back, the front up
+    stages = [
+        (Pos(out) * deepest, f"1: tilted {TILT:g}°, {APPROACH:g} mm out", "lightblue", 0.3),
+        (deepest, "2: pushed in as deep as it goes: the slot onto the tongue, the rear strip under the lip", "deepskyblue", 0.4),
+        (kb.placed(T420.removal[:1]), "3: dropped flat", "royalblue", 0.5),
+        (body, "4: slid 1.5 forward, the tabs under the front lip; screwed", "gray", 1),
+    ]
+    screws = kb.screws()
+    rows = [(gauge, "fit gauge", "khaki", 1), *stages, *((s, f"screw {k}", "black", 1) for k, s in enumerate(screws, 1))]
+    objs, names, colors, alphas = zip(*rows)
+    show(*objs, names=list(names), colors=list(colors), alphas=list(alphas))
+
+    if ANIMATE:
+        axis = Vector(0, PIVOT[0] - 1.5, PIVOT[1])  # the turn's axis, on the keyboard where it sits
+
+        def place(theta, shift):
+            """The viewer turns an object about its origin, then moves it: turned theta about the axis
+            instead, then shifted, is the same turn and a move by shift + axis - turned(axis)."""
+            r = math.radians(theta)
+            turned = (axis.Y * math.cos(r) - axis.Z * math.sin(r), axis.Y * math.sin(r) + axis.Z * math.cos(r))
+            return [0.0, shift.Y + axis.Y - turned[0], shift.Z + axis.Z - turned[1]]
+
+        back = Vector(0, 1.5, 0)
+        keys = [  # time, angle (front up: negative about +X), shift
+            (0.0, -TILT, back + out + Vector(0, 0, 25)),  # held over it
+            (1.5, -TILT, back + out),  # lowered
+            (3.0, -TILT, back),  # pushed in as deep as it goes
+            *((3.0 + f, -TILT * (1 - f), back) for f in (0.25, 0.5, 0.75)),  # dropped: on the arc
+            (4.0, 0.0, back),
+            (5.0, 0.0, Vector()),  # slid forward
+            (6.0, 0.0, Vector()),  # screwed
+        ]
+        parts = [Part(gauge.wrapped, label="fit gauge", color="khaki"), Part(body.wrapped, label="keyboard", color="royalblue")]
+        parts += [Part(s.wrapped, label=f"screw {k}", color="black") for k, s in enumerate(screws, 1)]
+        show(Compound(label="way in", children=parts))
+        movie = Animation()
+        path = {name: next(p for p in movie.paths if p.endswith("/" + name)) for name in ("keyboard", "screw 1", "screw 2")}
+        times = [t for t, _, _ in keys]
+        movie.add_track(path["keyboard"], "t", times, [place(theta, shift) for _, theta, shift in keys])
+        movie.add_track(path["keyboard"], "rx", times, [theta for _, theta, _ in keys])
+        for k in (1, 2):
+            movie.add_track(path[f"screw {k}"], "tz", [0, 5, 6], [-12, -12, 0])
+        movie.animate(speed=1)
