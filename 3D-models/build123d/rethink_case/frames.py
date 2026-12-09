@@ -15,9 +15,12 @@ DESK frame (D): Z up from the desk. The keyboard is tilted by kb_angle, its rear
 PRINT frame (P) of the case body: Z up from the bed. The case is turned about X by
 print_angle, starting from lying on its bottom like on the desk (0):
     P = Rot(X=-print_angle) * D
-    > 0 lifts the front: at print_angle = kb_angle the keyboard plane is level, at 90 the case
-        stands on its rear face.
-    < 0 lifts the rear: at -90 the case stands on its front face.
+    > 0 lifts the front: at print_angle = kb_angle the keyboard plane is level, at 90 + kb_angle the
+        case stands on its rear face (square to the keyboard, not to the desk).
+    < 0 lifts the rear: at kb_angle - 90 the case stands on its front face.
+    Frames.printed_on(kb_angle, "bottom" | "rear" | "front" | "level") gives these.
+    The gaps (clearance.py) follow print_up, which depends only on print_angle - kb_angle: every case
+    printed on its rear face has the same pockets, whatever its kb_angle.
     Other printed bodies (panels, bars, trays) have their own print turn: up_in() works for any.
 
 The frames only turn. Where the floor lies and where the bed is, the case and on_bed() decide.
@@ -33,8 +36,10 @@ from build123d import Location, Plane, Pos, Rot, Shape, Vector
 
 
 def up_in(model_to_world: Location) -> Vector:
-    """The world's up (Z) in the model's coordinates, for a model placed by `model_to_world`."""
-    return Plane(model_to_world.inverse()).z_dir
+    """The world's up (Z) in the model's coordinates, for a model placed by `model_to_world`. Rounded, and
+    -0.0 made 0.0: the gaps follow it, and the cache keys of the sweeps follow the gaps (a T420 case printed
+    on its rear at kb_angle 3 got up (0, -1, -0.0), at 0 (0, -1, 0.0), and 27 of its sweeps were made again)."""
+    return Vector(*(round(c, 12) + 0.0 for c in Plane(model_to_world.inverse()).z_dir))
 
 
 def on_bed(shape: Shape, model_to_print: Location) -> Shape:
@@ -56,8 +61,18 @@ class Frames:
     def __post_init__(self):
         if not -30 <= self.kb_angle <= 30:
             raise ValueError(f"kb_angle {self.kb_angle} is outside -30..30 degrees")
-        if not -90 <= self.print_angle <= 90:
-            raise ValueError(f"print_angle {self.print_angle} is outside -90..90 degrees")
+        if not -120 <= self.print_angle <= 120:
+            raise ValueError(f"print_angle {self.print_angle} is outside -120..120 degrees")
+
+    @classmethod
+    def printed_on(cls, kb_angle: float, on: str) -> "Frames":
+        """The frames for a case at kb_angle printed on its `on`: "bottom" (its underside, as on the desk),
+        "rear" or "front" (that face, square to the keyboard), "level" (the keyboard plane level: a tilted
+        case's underside is then off the bed)."""
+        angles = {"bottom": 0.0, "rear": 90.0 + kb_angle, "front": kb_angle - 90.0, "level": kb_angle}
+        if on not in angles:
+            raise ValueError(f"printed on {on!r}: one of {', '.join(angles)}")
+        return cls(kb_angle, angles[on])
 
     @property
     def kb_to_desk(self) -> Location:

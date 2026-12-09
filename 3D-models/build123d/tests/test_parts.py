@@ -123,15 +123,19 @@ def test_control_board_datums():
         assert z_of(cb.datums[name]) == (0, -1, 0)
 
 
-def test_control_board_levels():
-    """One level per side, the tall parts on their own: button, battery connector and its plug, USB-C."""
-    regions = control_board().regions()
-    own = {r.labels[0]: r.height for r in regions if len(r.labels) == 1}
-    assert any(k.startswith("SKRPAK") for k in own) and any(k.startswith("GWF") for k in own)
-    assert "battery plug" in own and any(k.startswith("UB227") for k in own)
-    shared = {r.side: r.height for r in regions if len(r.labels) > 1}
-    assert shared["top"] == pytest.approx(1.25 + 0.25)  # the small parts drawn by hand (the prototype's 1.55 less its gap)
-    assert shared["bottom"] == pytest.approx(1.9 + 0.15, abs=0.01)  # the RGB LED, the deepest after USB-C
+def test_control_board_is_a_box_per_side():
+    """User, Dec 9: simpler geometry. Over the board up to the battery connector's top (3.6), under it down to
+    USB-C's bottom; the board's ends rest on the case outside the box under it."""
+    cb = control_board()
+    regions = {r.side: r for r in cb.regions()}
+    assert len(cb.regions()) == 2 and all(len(r.area.edges()) == 4 for r in regions.values())
+    assert regions["top"].height == pytest.approx(3.6 + 0.25, abs=0.01)
+    usb = next(c for c in cb.components if c.label.startswith("UB227")).shape.bounding_box()
+    assert regions["bottom"].height == pytest.approx(-cb.thickness - usb.min.Z + 0.15, abs=0.01)
+    board = cb.board.bounding_box()
+    under = regions["bottom"].area.bounding_box()
+    assert under.min.X > board.min.X + 5 and under.max.X < board.max.X - 5  # ledges at both ends
+    assert len(cb.keepout().faces()) <= 20
 
 
 def test_room_to_plug_the_battery():

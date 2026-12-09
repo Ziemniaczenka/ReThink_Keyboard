@@ -20,6 +20,10 @@ Datums (Z points the way the plug, finger or light goes):
 Framework's file has the big parts only. The small ones are hand-drawn extras, taken from the Fusion
 prototype's clearance (its 1.55 levels, less its gap): the areas where the board has small parts.
 
+Its keepout is one box per side (user, Dec 9: simpler geometry, the board slides 15 mm on its way in):
+over the board up to the battery connector's top, under it down to USB-C's bottom. Its ends rest on the
+case, outside the box under it.
+
 Cells: Setup → The board → Preview → Check. The last two run only when you run THIS file.
 """
 
@@ -61,13 +65,13 @@ CONTROL_BOARD = BoardSpec(
         "ffc_34": ("FP243A-034", "-y"),
         "ffc_6": ("FP243A-006", "-y"),
     },
-    own=("SKRPAK_TACT_SWITCH", "GWF-125186", "UB227DH"),  # 2.5, 3.6 and 3.3 high: the rest is at most 1.9
     extras=(
         Extra("small parts (top)", "top", SMALL_PARTS_TOP, 1.25),
         Extra("small parts (bottom)", "bottom", SMALL_PARTS_BOTTOM, 1.25),
-        Extra("battery plug", "top", BATTERY_PLUG, 3.6, own=True),
+        Extra("battery plug", "top", BATTERY_PLUG, 3.6),
     ),
     moves={"MSBR-2": ((SWITCH_TRAVEL, 0, 0),)},
+    boxes=True,  # the button (2.5), battery connector (3.6) and USB-C (3.3) set the boxes' heights
 )
 
 

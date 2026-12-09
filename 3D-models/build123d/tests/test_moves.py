@@ -51,9 +51,10 @@ def test_slide_after_turn(tmp_cache):
 
 
 def test_the_second_time_is_cached(tmp_cache):
+    """Slides in a row are one sweep (a polyline)."""
     box = Box(10, 10, 10)
     removal = [Slide((0, -3, 0)), Slide((0, 0, 10))]
     swept(box, removal)
-    assert cache.stats["misses"] == 2 and cache.stats["hits"] == 0
+    assert cache.stats["misses"] == 1 and cache.stats["hits"] == 0
     swept(box, removal)
-    assert cache.stats["hits"] == 2
+    assert cache.stats["hits"] == 1

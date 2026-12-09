@@ -18,6 +18,8 @@ The skeleton (M3), what the features (M5) go into:
 
 Checks (checks.py and here): valid, the parts at rest don't touch it, no way out cuts the case's top outside
 the keyboard's opening, rooms closer than a wall, standoffs, overhangs, the printer.
+
+To compare cases (angles, print directions): summary(). A test print of one place: crop().
 """
 
 from dataclasses import dataclass
@@ -26,14 +28,18 @@ from itertools import combinations, product
 
 from build123d import Align, Box, Cylinder, Face, Location, Part, Plane, Pos, RectangleRounded, Shape, Vector, extrude
 
+from rethink_case.checks import H2D, Printer, fits, overhangs, problems
 from rethink_case.clearance import KEYBOARD
-from rethink_case.frames import Frames
+from rethink_case.frames import Frames, on_bed
 from rethink_case.keyboard import Keyboard
 from rethink_case.moves import Move, Slide
 
 EPS = 1e-6
 UP_FROM_BASE = (Align.CENTER, Align.CENTER, Align.MIN)
 BELOW = (Align.CENTER, Align.CENTER, Align.MAX)
+SHELL = 0.8  # mm of walls, top and bottom skins all round, for the filament estimate (2 perimeters of 0.4)
+INFILL = 0.15  # inside the shell
+PETG = 1.27  # g/cm³
 
 
 @dataclass(frozen=True)
@@ -280,6 +286,35 @@ class Case:
             if EPS < d < limit:
                 found.append((a, b, d))
         return found
+
+    def summary(self, limit: float = 45.0, printer: Printer = H2D) -> dict:
+        """Numbers to compare cases: heights on the desk, volume, filament (an estimate: SHELL all round and
+        INFILL inside), its size turned for printing, and what prints steeper than `limit` from vertical:
+        ceilings (level: bridges between walls, else supports) and slopes."""
+        body = self.body
+        ok, size = fits(body, self.frames.kb_to_print, printer)
+        steep = overhangs(body, self.up, limit)
+        shell = body.area * SHELL
+        return {
+            "valid": not problems(body),
+            "front": self.heights()["front"],
+            "rear": self.heights()["rear"],
+            "volume": body.volume / 1000,  # cm³
+            "filament": (shell + INFILL * max(body.volume - shell, 0.0)) / 1000 * PETG,  # g
+            "size": (size.X, size.Y, size.Z),
+            "fits": ok,
+            "ceilings": sum(o.area for o in steep if o.worst > 89.0),  # mm²
+            "slopes": sum(o.area for o in steep if o.worst <= 89.0),  # mm²
+            "faces": len(body.faces()),
+        }
+
+    def crop(self, x0: float, x1: float, y0: float, y1: float, printed: bool = True) -> Part:
+        """The body within x0..x1, y0..y1 (in K, its whole height): a test print of one place. printed:
+        turned for printing and on the bed, as the case prints."""
+        low = min(self.bottom_z(x, y) for x in (x0, x1) for y in (y0, y1)) - 1.0
+        box = Pos((x0 + x1) / 2, (y0 + y1) / 2, low) * Box(x1 - x0, y1 - y0, self.top + 1.0 - low, align=UP_FROM_BASE)
+        piece = Part((self.body & box).clean().wrapped)
+        return Part(on_bed(piece, self.frames.kb_to_print).wrapped) if printed else piece
 
     def stackup(self) -> list[tuple[str, float, float]]:
         """What's where in z (K): the keyboard and every part (the highest first), every room (up to the case's

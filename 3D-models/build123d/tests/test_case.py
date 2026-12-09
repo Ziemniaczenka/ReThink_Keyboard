@@ -1,4 +1,5 @@
-"""The case skeleton (M3): the T420 case, laid out as the Fusion prototype, at two keyboard angles."""
+"""The case skeleton (M3): the T420 case, laid out as the Fusion prototype, at two keyboard angles,
+printed on its bottom or its rear (M4); its summary and crops."""
 
 import math
 
@@ -6,8 +7,8 @@ import pytest
 from build123d import Location, Pos, Rot, Vector
 
 from rethink_case.case import Bay
-from rethink_case.cases.t420 import ANGLES, t420_case
-from rethink_case.checks import overlaps, problems
+from rethink_case.cases.t420 import ANGLES, CROPS, t420_case
+from rethink_case.checks import H2D, overlaps, problems
 from rethink_case.moves import Slide
 from rethink_case.parts.battery import POUCH_503450
 
@@ -20,6 +21,12 @@ def case():
 @pytest.fixture(scope="module")
 def tilted():
     return t420_case(ANGLES[-1])
+
+
+@pytest.fixture(scope="module")
+def upright():
+    """Printed standing on its rear face."""
+    return t420_case(ANGLES[-1], "rear")
 
 
 def touches(shape, body) -> bool:
@@ -154,3 +161,47 @@ def test_slides_dont_turn():
     bay = Bay("battery", POUCH_503450, Rot(Z=0), (Slide((0, -8, 0)), Slide((0, 0, 12))))
     moved = bay.placed(POUCH_503450.body())
     assert tuple(moved.bounding_box().center()) == pytest.approx((0, -8, 12 + 2.5))
+
+
+# --- printed on its rear (M4)
+def test_t420_printed_on_its_rear(upright, tilted):
+    """Standing on its rear face: the up is the case's front, every room still valid (slides in a row are one
+    polyline sweep: two sweeps fused exactly made an invalid adapter board room), the same case on the desk."""
+    assert upright.up == pytest.approx((0, -1, 0))
+    body = upright.body
+    assert body.is_valid and not problems(body) and len(body.solids()) == 1
+    assert overlaps(at_rest(upright), {"case": body}) == {}
+    assert upright.cuts_top() == {}
+    assert upright.heights() == pytest.approx(tilted.heights(), abs=0.2)  # only the gaps differ
+    s = upright.summary()
+    assert s["fits"] and s["size"][2] == pytest.approx(upright.extent[3] - upright.extent[2], abs=0.5)  # its depth is its height
+
+
+def test_the_rear_prints_share_their_sweeps():
+    """The gaps follow print_angle - kb_angle only: 90 for every case printed on its rear."""
+    assert t420_case(0.0, "rear").up == t420_case(ANGLES[-1], "rear").up == (0.0, -1.0, 0.0)
+
+
+# --- summary and crops
+def test_summary(case, tilted):
+    s, t = case.summary(), tilted.summary()
+    assert s["valid"] and t["valid"]
+    assert s["volume"] == pytest.approx(case.body.volume / 1000)
+    assert 0 < s["filament"] < s["volume"] * 1.27  # g of PETG: less than solid
+    assert t["volume"] > s["volume"] and t["rear"] > t["front"]  # the wedge
+    assert s["fits"] and max(s["size"]) <= max(H2D.volume)
+
+
+@pytest.mark.parametrize("name", list(CROPS))
+def test_crops(case, name):
+    """Each crop: one valid solid, the size of its box (all of the case's height there), on the bed."""
+    x0, x1, y0, y1 = CROPS[name]
+    piece = case.crop(*CROPS[name])
+    assert piece.is_valid and not problems(piece) and len(piece.solids()) == 1
+    bb = piece.bounding_box()
+    assert bb.min.Z == pytest.approx(0, abs=1e-6)
+    assert bb.size.X <= x1 - x0 + 1e-6 and bb.size.Y <= y1 - y0 + 1e-6
+    assert bb.size.Z <= case.heights()["front"] + 1e-6
+    flat = case.crop(*CROPS[name], printed=False)
+    assert flat.volume == pytest.approx(piece.volume, rel=1e-6)
+    assert (flat & case.body).volume == pytest.approx(flat.volume, rel=1e-6)  # where the case is

@@ -1,10 +1,11 @@
-"""The T420 case, skeleton v0 (M3): the keyboard (keyboards/t420.py) and the parts under it, laid out as in the
+"""The T420 case, skeleton v0 (M3, M4: angles): the keyboard (keyboards/t420.py) and the parts under it, laid out as in the
 Fusion prototype (user, Dec 9: "prototype layout is good and optimal").
 
 Layout, in the keyboard frame K (keyboard.py), from the prototype's assembly (ReThink_T420.step):
     control board  under the rear strip on the right, its rear edge 12 behind the plate's: x 39.95..134.95,
                    its top face at -1.5. Way out: forward 15 (its USB-C out from the rear wall, the rear end
-                   in front of the rear lip), then up. The prototype's: down at 15 forward, back 15
+                   in front of the rear lip), then up. The prototype's: down at 15 forward, back 15. Its
+                   keepout is a box over it and one under it (parts/control_board.py)
     battery        Framework's, under the rear strip on the left: x -56.75..21.65, y -15.6..5.6, its bottom
                    at -5.75, the cable end (+X) towards the control board. Way out: forward 8 (its rear end
                    from under the rear lip), then up. The prototype's bar fills the room in front of it
@@ -12,13 +13,15 @@ Layout, in the keyboard frame K (keyboard.py), from the prototype's assembly (Re
                    socket's middle under the connector. Its front part is under the palm rest. Way out: back
                    20, then up. The prototype's AB bar (82 x 20) fills the 20 behind it
 Walls: the prototype's (Walls' defaults): 294 x 170, 13.75 high at kb_angle 0.
-Angles: kb_angle 0 (the prototype's: flat) and 6 to try (typical keyboards: 0 to about 10). Both stay parameters.
+Angles: kb_angle 0 (the prototype's: flat) and 6 to try (typical keyboards: 0 to about 10). Printed on its
+bottom (as it stands on the desk) or on its rear face (Frames.printed_on). All stay parameters; the Angles cell
+compares them (M4).
 
 Not yet (M5): the bars, the FFC tunnel from the adapter board to the control board, the battery cable's way,
 the plugs' openings in the rear wall, the top panel over the control board, legs or feet.
 
-Cells: Setup → The case → Preview → Stack-up → Check → Angles → Export. All but the first two run only when
-you run THIS file.
+Cells: Setup → The case → Preview → Stack-up → Check → Angles → Crops → Export. All but the first two run only
+when you run THIS file.
 """
 
 # %% Setup
@@ -42,8 +45,15 @@ from rethink_case.parts.control_board import control_board  # noqa: E402
 
 # %% The case
 KB_ANGLE = 0.0  # degrees, the rear up: the prototype's (flat)
-ANGLES = (0.0, 6.0)  # the ones M3 builds and checks
+PRINTED_ON = "bottom"  # or "rear": see Frames.printed_on
+ANGLES = (0.0, 6.0)  # the ones the tests build and check, and Export writes
+STUDY = ((0.0, 3.0, 6.0, 9.0), ("bottom", "rear"))  # the Angles cell's table: kb_angles x print directions
 LIFT = 12.0  # the last move of every way out: up past the case's top
+CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whole height there)
+    "rear left": (-60.0, -20.0, -20.0, 16.0),  # the rear lip, the tongue in the top bar's slot, the battery bay's end
+    "control board end": (105.0, 148.0, -35.0, 16.0),  # the board's slot, ledge and boxes at its right end, rear wall
+    "front tab": (-25.0, 5.0, -156.0, -125.0),  # the lip over a front tab, post 2's screw boss and hole
+}
 
 CONTROL_BOARD_AT = Pos(87.45, -1.75, -1.5)  # the board frame's origin: the middle of the board, on its top face
 BATTERY_AT = Pos(-17.55, -5.0, -5.75)  # the battery frame's origin: the middle of its bottom face
@@ -57,14 +67,15 @@ def adapter_board_at(kb, ab) -> Pos:
 
 
 @lru_cache
-def t420_case(kb_angle: float = KB_ANGLE, print_angle: float = 0.0, walls: Walls = Walls()) -> Case:
+def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = Walls()) -> Case:
+    """The case at kb_angle, printed on its `on` (Frames.printed_on: the gaps follow the print)."""
     kb, ab = t420(), adapter_board()
     bays = (
         Bay("control board", control_board(), CONTROL_BOARD_AT, (Slide((0, -15, 0)), Slide((0, 0, LIFT)))),
         Bay("battery", framework_battery(), BATTERY_AT, (Slide((0, -8, 0)), Slide((0, 0, LIFT)))),
         Bay("adapter board", ab, adapter_board_at(kb, ab), (Slide((0, 20, 0)), Slide((0, 0, LIFT)))),
     )
-    return Case(CaseSpec("ThinkPad T420 case", kb, bays, walls, Frames(kb_angle, print_angle)))
+    return Case(CaseSpec("ThinkPad T420 case", kb, bays, walls, Frames.printed_on(kb_angle, on)))
 
 
 # %% Preview: the case (see-through), the keyboard and the parts in it, the prototype's case as a ghost
@@ -125,20 +136,34 @@ if __name__ == "__main__":
         c = o.center
         print(f"  {o.area:8.0f} mm2, worst {o.worst:4.0f}°, around ({c.X:7.1f}, {c.Y:7.1f}, {c.Z:5.1f})")
 
-# %% Angles: the case at each of ANGLES, side by side as it stands on the desk
+# %% Angles: every kb_angle x print direction of STUDY in a table, and the cases side by side on the desk.
+# The first run builds the new sweeps (minutes per new print_angle - kb_angle), then they come from the cache
 if __name__ == "__main__":
+    print(f"{'kb':>4} {'on':7} {'valid':5} {'front':>6} {'rear':>6} {'cm3':>5} {'g PETG':>6} {'print size':>21} {'ceilings':>9} {'slopes':>7}  (mm2 steeper than 45°)")
     rows = []
-    for k, angle in enumerate(ANGLES):
-        c = t420_case(angle)
-        h = c.heights()
-        print(f"kb_angle {angle:g}: front {h['front']:.1f}, rear {h['rear']:.1f} high, {c.body.volume / 1000:.0f} cm3, "
-              f"bottom set by {c.set_by}, problems: {problems(c.body) or 'none'}")  # fmt: skip
-        at = Pos(0, k * 200, 0) * c.frames.kb_to_desk
+    for angle in STUDY[0]:
+        for on in STUDY[1]:
+            c = t420_case(angle, on)
+            s = c.summary()
+            size = " x ".join(f"{v:.0f}" for v in s["size"])
+            print(f"{angle:4g} {on:7} {str(s['valid']):5} {s['front']:6.1f} {s['rear']:6.1f} {s['volume']:5.0f} {s['filament']:6.0f} "
+                  f"{size:>21} {s['ceilings']:9.0f} {s['slopes']:7.0f}" + ("" if s["fits"] else "  doesn't fit"))  # fmt: skip
+        c = t420_case(angle)  # on the desk: as printed on PRINTED_ON
+        at = Pos(0, len(rows) * 100, 0) * c.frames.kb_to_desk
         rows += [(at * c.body, f"case at {angle:g}°", "khaki", 1), (at * c.keyboard.body(), f"keyboard at {angle:g}°", "gray", 1)]
     objs, names, cols, alphas = zip(*rows)
     show(*objs, names=list(names), colors=list(cols), alphas=list(alphas))
 
-# %% Export into 3D-models/ReThink_case (STEP and 3MF), turned for printing and on the bed. Previews, not kept in git
+# %% Crops: the CROPS of the case at KB_ANGLE, turned for printing (PRINTED_ON) and on the bed, side by side
+if __name__ == "__main__":
+    crops = {name: case.crop(*box) for name, box in CROPS.items()}
+    for name, piece in crops.items():
+        size = piece.bounding_box().size
+        print(f"{name:18} {size.X:5.1f} x {size.Y:5.1f} x {size.Z:5.1f}, {piece.volume / 1000:5.1f} cm3, problems: {problems(piece) or 'none'}")
+    show(*(Pos(k * 70, 0, 0) * piece for k, piece in enumerate(crops.values())), names=list(crops))
+
+# %% Export into 3D-models/ReThink_case (STEP and 3MF), turned for printing and on the bed: the case at each of
+# ANGLES (printed on PRINTED_ON) and the crops. Previews, not kept in git
 if __name__ == "__main__":
     from cad_tools import export
 
@@ -150,3 +175,5 @@ if __name__ == "__main__":
         for angle in ANGLES:
             c = t420_case(angle)
             export(on_bed(c.body, c.frames.kb_to_print), EXPORTS / f"T420_case_skeleton_{angle:g}deg", formats=("step", "3mf"))
+        for name, piece in crops.items():
+            export(piece, EXPORTS / f"T420_crop_{name.replace(' ', '_')}_{KB_ANGLE:g}deg_on_{PRINTED_ON}", formats=("step", "3mf"))

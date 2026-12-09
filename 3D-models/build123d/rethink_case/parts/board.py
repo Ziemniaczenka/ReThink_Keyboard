@@ -15,6 +15,11 @@ THE KEEPOUT (semi-automatic, the user's way):
            many steps. Parts that stick out past the board's edge (the switch knob) are added as they are.
     own    components the spec names, and extras marked own, get a block of their own: a tall part (the
            battery connector, the button) doesn't lift the whole side.
+    boxes  (BoardSpec.boxes) instead: on each side ONE box around everything on it, own blocks too, as high
+           as the tallest. The simplest negative: one ceiling over the board, one floor under its parts, and
+           swept along the way out it stays a few boxes (the Control Board, user Dec 9). The slab is the
+           outline's box too. Under the board its ends, outside the parts' box, rest on the case; lips and
+           ledges narrower than MIN_LIP go.
 Prisms only (level tops, upright walls): simple for printing, fast and safe for solidsweep.
 
 THE GAPS: see clearance.py. Two sets: BOARD for the slab (the case holds the board: 0.15 at its edges,
@@ -36,6 +41,7 @@ from rethink_case.sources import StepItem
 DIRECTIONS = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
 SIDES = ("top", "bottom")
 EPS = 1e-6
+MIN_LIP = 2.0  # mm: in a box keepout, narrower lips over the board's edge (or ledges under it) go
 
 
 # --- Specs
@@ -70,6 +76,8 @@ class BoardSpec:
     extras       hand-drawn keepouts (Extra)
     moves        label -> the other places the component goes to, as moves from where the file has it
                  (a slide switch's knob): its footprint covers all of them
+    boxes        True: one box per side around all of it instead of the hull and the own blocks (see the
+                 module docstring)
     """
 
     name: str
@@ -80,6 +88,7 @@ class BoardSpec:
     own: tuple[str, ...] = ()
     extras: tuple[Extra, ...] = ()
     moves: dict[str, tuple[tuple[float, float, float], ...]] = field(default_factory=dict)
+    boxes: bool = False
 
 
 @dataclass(frozen=True)
@@ -247,6 +256,8 @@ class Board:
         return self._regions(parts.gaps(up), self._slab_face(board.gaps(up), parts.gaps(up)))
 
     def _regions(self, gaps: Gaps, slab: Shape) -> list[Region]:
+        if self.spec.boxes:
+            return self._box_regions(gaps, slab)
         found = []
         footprints = self.footprints()
         for side in SIDES:
@@ -266,12 +277,35 @@ class Board:
                     found.append(Region(side, _polygon(_grown([f], gaps)), f.reach + gaps.beyond(side), [f.label]))
         return found
 
+    def _box_regions(self, gaps: Gaps, slab: Shape) -> list[Region]:
+        """One box per side around every footprint on it (grown), as high as the tallest (BoardSpec.boxes). A
+        lip of case over (or a ledge under) the board's edge narrower than MIN_LIP goes: the box reaches the
+        slab's edge there."""
+        sb = slab.bounding_box()
+        found = []
+        for side in SIDES:
+            members = [f for f in self.footprints() if f.side == side]
+            if not members:
+                continue
+            xs, ys = zip(*_grown(members, gaps))
+            x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+            x0 = sb.min.X if 0 < x0 - sb.min.X < MIN_LIP else x0
+            x1 = sb.max.X if 0 < sb.max.X - x1 < MIN_LIP else x1
+            y0 = sb.min.Y if 0 < y0 - sb.min.Y < MIN_LIP else y0
+            y1 = sb.max.Y if 0 < sb.max.Y - y1 < MIN_LIP else y1
+            height = max(f.reach for f in members) + gaps.beyond(side)
+            found.append(Region(side, _rectangle(x0, y0, x1, y1), height, sorted({f.label for f in members})))
+        return found
+
     def _slab_face(self, gaps: Gaps, parts: Gaps) -> Shape:
         """The board's outline grown by the side gaps (clearance.grow), and the "edge" footprints grown."""
         face = grow(self.outline, gaps)
         for f in self.footprints():
             if f.side == "edge":
                 face = face + _polygon(_grown([f], parts))
+        if self.spec.boxes:  # the outline's notches and round corners don't matter: its box
+            b = face.bounding_box()
+            face = _rectangle(b.min.X, b.min.Y, b.max.X, b.max.Y)
         return face
 
     def keepout(self, board: Clearance = BOARD, parts: Clearance = PARTS, up=(0, 0, 1)) -> Part:
@@ -320,6 +354,10 @@ def _hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
             upper.pop()
         upper.append(p)
     return lower[:-1] + upper[:-1]
+
+
+def _rectangle(x0: float, y0: float, x1: float, y1: float) -> Face:
+    return _polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
 
 
 def _polygon(points: list[tuple[float, float]]) -> Face:

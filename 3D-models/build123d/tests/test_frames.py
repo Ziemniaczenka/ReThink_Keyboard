@@ -70,4 +70,15 @@ def test_angles_out_of_range():
     with pytest.raises(ValueError):
         Frames(kb_angle=40)
     with pytest.raises(ValueError):
-        Frames(print_angle=95)
+        Frames(print_angle=125)
+    with pytest.raises(ValueError):
+        Frames.printed_on(5, "side")
+
+
+@pytest.mark.parametrize("kb", [0, 6, -4])
+def test_printed_on_a_face(kb):
+    """Rear and front faces are square to the keyboard: on the bed whatever kb_angle is."""
+    assert close(Frames.printed_on(kb, "rear").print_up, (0, -1, 0))
+    assert close(Frames.printed_on(kb, "front").print_up, (0, 1, 0))
+    assert close(Frames.printed_on(kb, "level").print_up, (0, 0, 1))
+    assert close(Frames.printed_on(kb, "bottom").print_up, Frames(kb).desk_up)
