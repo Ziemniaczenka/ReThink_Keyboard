@@ -11,7 +11,7 @@ TO CHECK on the real keyboard with the fit gauge.
     top bar     the buttons' bar behind the keys, on the left: it overhangs the rear edge by 0.75 over a slot
                 (2 high) that the case's tongue goes into
     underneath  the TrackPoint (30.7 x 32.2, 3 deep), the connector (the adapter board plugs in from below),
-                two posts (4.5): an M2 x 5 from below into each, 2 deep (as the prototype: a 3 mm boss)
+                two posts (4.5): an M2 x 5 from below into each, 3 deep (the prototype: 2, with a 3 mm boss)
     extras      the prototype's: 0.2 over the case's tongue in the slot (the gaps give 0.05), 1.5 round
                 the TrackPoint's shield (its legs), Ø7 round the posts (in case they're a bit off)
     room        open over the rim and the keys (the case covers only the tabs and the rear strip); the
@@ -117,7 +117,7 @@ T420 = KeyboardSpec(
     connector="connector",
     screws=("post 1", "post 2"),
     screw=M2X5,
-    engage=2.0,
+    engage=3.0,  # the user, Dec 9: tested 3 mm into the posts, trouble from about 3.5 (the prototype: 2)
     removal=(Slide((0, 1.5, 0)), Turn(Axis((0, *PIVOT), (-1, 0, 0)), TILT)),
     source="Fusion prototype's T420 model (measured by the user), Dec 2026: TO CHECK with the fit gauge",
 )

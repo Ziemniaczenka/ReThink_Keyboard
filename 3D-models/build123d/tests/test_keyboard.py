@@ -170,17 +170,18 @@ def test_t420_fit_gauge_has_the_case_lips(gauge):
 
 
 def test_t420_screws(kb, gauge):
-    """An M2 x 5 from below into each post, 2 deep: the head's bearing face 3 under the post (the boss)."""
+    """An M2 x 5 from below into each post, 3 deep (the user tested it): the head's bearing face 2 under the
+    post (the boss; the prototype's: 2 deep, a 3 mm boss)."""
     screws = kb.screws()
     for (x, y), screw in zip(POSTS, screws):
         bb = screw.bounding_box()
         assert (bb.center().X, bb.center().Y) == pytest.approx((x, y))
-        assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0 - 3.0 - 1.6, -3.0 + 2.0))  # head .. tip, 2 into the post
+        assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0 - 2.0 - 1.6, -3.0 + 3.0))  # head .. tip, 3 into the post
         common = screw & gauge
         assert (common.volume if common else 0) < 1e-6
         assert inside(gauge, (x + 2, y, -4.5)) and outside(gauge, (x, y, -4.5))  # the boss and its hole
-        assert outside(gauge, (x + 2.2, y, -7.0))  # the head's pocket, Ø5
-    assert gauge.bounding_box().min.Z == pytest.approx(-3.0 - 3.0 - 1.75)  # the heads sink 0.15 into the underside
+        assert outside(gauge, (x + 2.2, y, -6.0))  # the head's pocket, Ø5
+    assert gauge.bounding_box().min.Z == pytest.approx(-3.0 - 2.0 - 1.75)  # the heads sink 0.15 into the underside
 
 
 def test_t420_goes_in_along_its_plane(kb, gauge):

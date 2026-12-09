@@ -288,9 +288,10 @@ class Case:
         return found
 
     def summary(self, limit: float = 45.0, printer: Printer = H2D) -> dict:
-        """Numbers to compare cases: heights on the desk, volume, filament (an estimate: SHELL all round and
-        INFILL inside), its size turned for printing, and what prints steeper than `limit` from vertical:
-        ceilings (level: bridges between walls, else supports) and slopes."""
+        """Numbers to compare cases: heights on the desk, what sets the bottom (the room or screw head
+        that needs it lowest), volume, filament (an estimate: SHELL all round and INFILL inside), its size
+        turned for printing, and what prints steeper than `limit` from vertical: ceilings (level: bridges
+        between walls, else supports) and slopes."""
         body = self.body
         ok, size = fits(body, self.frames.kb_to_print, printer)
         steep = overhangs(body, self.up, limit)
@@ -299,6 +300,7 @@ class Case:
             "valid": not problems(body),
             "front": self.heights()["front"],
             "rear": self.heights()["rear"],
+            "set_by": self.set_by,
             "volume": body.volume / 1000,  # cm³
             "filament": (shell + INFILL * max(body.volume - shell, 0.0)) / 1000 * PETG,  # g
             "size": (size.X, size.Y, size.Z),

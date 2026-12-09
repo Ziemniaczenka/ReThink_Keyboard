@@ -12,9 +12,10 @@ Layout, in the keyboard frame K (keyboard.py), from the prototype's assembly (Re
     adapter board  plugged into the keyboard's connector from below: its top face on the mezzanine datum, its
                    socket's middle under the connector. Its front part is under the palm rest. Way out: back
                    20, then up. The prototype's AB bar (82 x 20) fills the 20 behind it
-Walls: the prototype's (Walls' defaults): 294 x 170, 13.75 high at kb_angle 0.
-Angles: kb_angle 0 (the prototype's: flat) and 6 to try (typical keyboards: 0 to about 10). Printed on its
-bottom (as it stands on the desk) or on its rear face (Frames.printed_on). All stay parameters; the Angles cell
+Walls: the prototype's (Walls' defaults): 294 x 170; 13.41 high at kb_angle 0 (the prototype: 13.75, its screws 2 into the posts).
+Angles: kb_angle 0 (the prototype's: flat) and 3 (about the Framework keyboard's: 9.74 high at the front,
+16.91 at the rear, 118.65 deep: 3.5°). The user, Dec 9: 6 and 9 look bad, keep to 0-5. Printed on its bottom
+(as it stands on the desk; Frames.printed_on also has its rear face). All stay parameters; the Angles cell
 compares them (M4).
 
 Not yet (M5): the bars, the FFC tunnel from the adapter board to the control board, the battery cable's way,
@@ -46,8 +47,8 @@ from rethink_case.parts.control_board import control_board  # noqa: E402
 # %% The case
 KB_ANGLE = 0.0  # degrees, the rear up: the prototype's (flat)
 PRINTED_ON = "bottom"  # or "rear": see Frames.printed_on
-ANGLES = (0.0, 6.0)  # the ones the tests build and check, and Export writes
-STUDY = ((0.0, 3.0, 6.0, 9.0), ("bottom", "rear"))  # the Angles cell's table: kb_angles x print directions
+ANGLES = (0.0, 3.0)  # the ones the tests build and check, and Export writes
+STUDY = (ANGLES, ("bottom",))  # the Angles cell's table: kb_angles x print directions ("rear" too, to compare)
 LIFT = 12.0  # the last move of every way out: up past the case's top
 CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whole height there)
     "rear left": (-60.0, -20.0, -20.0, 16.0),  # the rear lip, the tongue in the top bar's slot, the battery bay's end
@@ -139,14 +140,14 @@ if __name__ == "__main__":
 # %% Angles: every kb_angle x print direction of STUDY in a table, and the cases side by side on the desk.
 # The first run builds the new sweeps (minutes per new print_angle - kb_angle), then they come from the cache
 if __name__ == "__main__":
-    print(f"{'kb':>4} {'on':7} {'valid':5} {'front':>6} {'rear':>6} {'cm3':>5} {'g PETG':>6} {'print size':>21} {'ceilings':>9} {'slopes':>7}  (mm2 steeper than 45°)")
+    print(f"{'kb':>4} {'on':7} {'valid':5} {'front':>6} {'rear':>6} {'set by':14} {'cm3':>5} {'g PETG':>6} {'print size':>21} {'ceilings':>9} {'slopes':>7}  (mm2 steeper than 45°)")
     rows = []
     for angle in STUDY[0]:
         for on in STUDY[1]:
             c = t420_case(angle, on)
             s = c.summary()
             size = " x ".join(f"{v:.0f}" for v in s["size"])
-            print(f"{angle:4g} {on:7} {str(s['valid']):5} {s['front']:6.1f} {s['rear']:6.1f} {s['volume']:5.0f} {s['filament']:6.0f} "
+            print(f"{angle:4g} {on:7} {str(s['valid']):5} {s['front']:6.1f} {s['rear']:6.1f} {s['set_by']:14} {s['volume']:5.0f} {s['filament']:6.0f} "
                   f"{size:>21} {s['ceilings']:9.0f} {s['slopes']:7.0f}" + ("" if s["fits"] else "  doesn't fit"))  # fmt: skip
         c = t420_case(angle)  # on the desk: as printed on PRINTED_ON
         at = Pos(0, len(rows) * 100, 0) * c.frames.kb_to_desk

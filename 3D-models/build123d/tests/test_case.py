@@ -50,17 +50,22 @@ def test_t420_case_is_valid(case):
 
 
 def test_t420_outline_is_the_prototypes(case):
-    """Walls' defaults give the prototype's 293.7 x 169.6 around the same rooms."""
+    """Walls' defaults give the prototype's 293.7 x 169.6 around the same rooms. 13.41 high: the prototype's
+    13.75 was set by its screw heads (2 mm into the posts, now 3)."""
     assert case.extent == pytest.approx((-146.85, 146.85, -155.0, 14.6), abs=0.01)
-    assert case.heights() == pytest.approx({"front": 13.75, "rear": 13.75}, abs=0.01)
+    assert case.heights() == pytest.approx({"front": 13.405, "rear": 13.405}, abs=0.01)
 
 
-def test_t420_bottom_is_set_by_the_screw_heads(case):
-    """The heads sink 0.15 into the underside at -7.75 (as the prototype); every room has 1.5 of floor under it."""
-    assert case.set_by.startswith("screw")
-    assert case.bottom_z(0, 0) == pytest.approx(-7.75, abs=1e-6)
+def test_t420_bottom_is_set_by_the_lowest_room(case):
+    """1.5 of floor under the control board's USB-C (its room down to -5.905), the battery's 0.005 higher;
+    the screw heads (3 mm into the posts) sit higher, inside the underside. Every room has its floor."""
+    assert case.set_by == "control board"
+    assert case.bottom_z(0, 0) == pytest.approx(-7.405, abs=1e-3)
+    assert case.lowest["battery"] - case.lowest["control board"] < 0.01
     for name, room in case.rooms.items():
         assert room.bounding_box().min.Z - case.bottom_z(0, 0) >= case.walls.floor - 1e-6, name
+    for k, place in enumerate(case.keyboard.screw_places(), 1):
+        assert case.lowest[f"screw {k}"] > case.bottom_z(0, 0) + 0.5  # the head's pocket opens in the underside
 
 
 def test_t420_adapter_board_on_the_keyboards_connector(case):
@@ -134,7 +139,7 @@ def test_t420_screw_holes_go_through(case):
 
 # --- tilted
 def test_t420_tilted_case(tilted):
-    """kb_angle 6: the underside parallel to the desk, the rear higher, everything still in and free."""
+    """kb_angle 3: the underside parallel to the desk, the rear higher, everything still in and free."""
     body = tilted.body
     assert body.is_valid and not problems(body) and len(body.solids()) == 1
     h = tilted.heights()
