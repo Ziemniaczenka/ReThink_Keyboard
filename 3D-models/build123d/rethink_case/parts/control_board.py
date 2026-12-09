@@ -9,7 +9,8 @@ Underneath: USB-C (reaching 4.3 below the board's top face), the shield, the RGB
 
 Datums (Z points the way the plug, finger or light goes):
     usb_c         +y  the receptacle's front, 1 mm past the board's edge
-    slide_switch  +y  the knob's end (1.3 wide, 1.2 past the edge). It slides 3 mm along X (measured)
+    slide_switch  +y  the knob's end (1.3 wide, 1.2 past the edge), in the file's position. It slides
+                      3 mm towards USB-C, along +X (user, Dec 9)
     rgb_led       +y  side-emitting: its lens looks to the rear (the recess in the model)
     led_1..led_4  +z  status LEDs, from the left
     button        +z  the tact switch, pressed from above
@@ -35,13 +36,14 @@ from rethink_case import sources  # noqa: E402
 from rethink_case.parts.board import Board, BoardSpec, Extra  # noqa: E402
 
 # %% The board
-SWITCH_TRAVEL = 3.0  # mm along X (measured by the user). Which way from the file's position: TO CONFIRM, both for now
+SWITCH_TRAVEL = 3.0  # mm, from the file's position towards USB-C (+X): measured by the user
 
 # the areas with small parts (Framework's file doesn't have them), points in the board frame. Only their
 # convex hull counts: the points that matter for it, from the prototype's polygons
 SMALL_PARTS_TOP = ((-40.5, -10.25), (27.5, -13.75), (39.5, -13.75), (47.0, -7.25), (47.0, 7.75), (38.5, 10.75), (23.26, 10.75), (-27.5, 8.75), (-40.5, 8.75))
 SMALL_PARTS_BOTTOM = ((-40.5, -5.25), (-23.5, -11.75), (-11.5, -11.75), (41.5, -5.25), (41.5, 11.75), (-35.5, 11.75), (-40.5, 5.75))
-# room to plug the battery in: from the connector's face 9 mm towards the battery, a margin around it
+# room to plug the battery in: from the connector's face 9 mm towards the battery, a margin around it. The
+# prototype's room also reached the board's front edge (the only way in there): a cable tunnel makes that unneeded
 BATTERY_PLUG = ((-46.5, -2.35), (-37.5, -2.35), (-37.5, 7.65), (-46.5, 7.65))
 
 CONTROL_BOARD = BoardSpec(
@@ -65,7 +67,7 @@ CONTROL_BOARD = BoardSpec(
         Extra("small parts (bottom)", "bottom", SMALL_PARTS_BOTTOM, 1.25),
         Extra("battery plug", "top", BATTERY_PLUG, 3.6, own=True),
     ),
-    moves={"MSBR-2": ((-SWITCH_TRAVEL, 0, 0), (SWITCH_TRAVEL, 0, 0))},
+    moves={"MSBR-2": ((SWITCH_TRAVEL, 0, 0),)},
 )
 
 

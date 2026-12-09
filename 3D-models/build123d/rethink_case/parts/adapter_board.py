@@ -4,7 +4,8 @@ Board frame (see board.py) = KiCad's axes: every component is on the top side (2
     Y  towards the case's rear: the edge with the two sockets for the Control Board's cables
     X  as in KiCad: the FFC1 sockets are on the left edge
 The bottom is flat: the board lies on the floor. Only the FFC guide (ReThink_adapter/ffc_guide.py)
-hooks under its front edge: adapter_board(guide=True), the default, puts it on.
+hooks under its front edge: adapter_board(guide=True), the default, puts it on, with at least 1 mm of
+room under the board around its hooks (user, Dec 9).
 
 Datums (Z points the way the cable comes from; names as in docs/pinouts):
     cb_34, cb_6        +y  FH34SRJ-34S / -6S: the Control Board's 34- and 6-pin cables
@@ -30,7 +31,7 @@ if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every r
 from build123d import Axis, Pos  # noqa: E402
 
 from rethink_case import sources  # noqa: E402
-from rethink_case.parts.board import Board, BoardSpec  # noqa: E402
+from rethink_case.parts.board import Board, BoardSpec, Extra  # noqa: E402
 
 # %% The board
 ADAPTER_BOARD = BoardSpec(
@@ -49,6 +50,8 @@ ADAPTER_BOARD = BoardSpec(
         "ffc2_pointer": ("XF3M_1_1415", "-y"),
     },
 )
+
+HOOK_ROOM = 1.0  # mm under the board's bottom face around the FFC guide's hooks, at least (user); the gap comes on top
 
 
 def guide_mount(board: Board) -> Pos:
@@ -71,6 +74,8 @@ def adapter_board(guide: bool = True) -> Board:
         from ReThink_adapter.ffc_guide import FfcGuide  # the released guide: its default parameters
 
         board.add("FfcGuide", guide_mount(board) * FfcGuide())
+        hooks = next(f for f in board.footprints() if f.label == "FfcGuide" and f.side == "bottom")
+        board.add_extra(Extra("FFC guide: room to snap on", "bottom", hooks.points, HOOK_ROOM))
     return board
 
 

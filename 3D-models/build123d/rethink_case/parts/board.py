@@ -17,8 +17,9 @@ THE KEEPOUT (semi-automatic, the user's way):
            battery connector, the button) doesn't lift the whole side.
 Prisms only (level tops, upright walls): simple for printing, fast and safe for solidsweep.
 
-THE GAPS: see clearance.py. By default 0.1 around the board's edges, 0.3 above and below (board flat
-in the printer).
+THE GAPS: see clearance.py. Two sets: BOARD for the slab (the case holds the board: 0.15 at its edges,
+0.1 over it, 0.05 under it) and PARTS for the footprints and levels (0.15 at the sides, 0.25 over, 0.15
+under), both for the board lying flat in the printer; other print directions mix them.
 
 DATUMS: a Location for each connector (and LED, button...), on the middle of the component's face where
 the mating part comes from. Its Z points that way: out of the connector, towards the cable or plug. Its X
@@ -27,10 +28,9 @@ is the board's X, or the board's Y when Z points along X.
 
 from dataclasses import dataclass, field
 
-from build123d import Axis, Box, Compound, Face, Kind, Location, Part, Plane, Pos, Shape, Vector, Wire, extrude, offset
+from build123d import Axis, Box, Compound, Face, Location, Part, Plane, Pos, Shape, Vector, Wire, extrude
 
-from rethink_case import cache
-from rethink_case.clearance import Clearance, Gaps
+from rethink_case.clearance import BOARD, PARTS, Clearance, Gaps, grow
 from rethink_case.sources import StepItem
 
 DIRECTIONS = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
@@ -134,6 +134,7 @@ class Board:
 
         self.board = self.from_file * raw
         self.components = [StepItem(i.path, self.from_file * i.shape) for i in items if i is not boards[0]]
+        self.extras = list(spec.extras)  # the spec's, and those added by add_extra()
         self._footprints = None  # found on first use
         board_bb = self.board.bounding_box()
         self.thickness = board_bb.size.Z
@@ -152,6 +153,11 @@ class Board:
     def add(self, label: str, shape: Shape):
         """A part of ours that sits on the board (the FFC guide), already in the board frame."""
         self.components.append(StepItem((label,), shape))
+        self._footprints = None
+
+    def add_extra(self, extra: Extra):
+        """A hand-drawn keepout found at run time (the FFC guide's room to snap on)."""
+        self.extras.append(extra)
         self._footprints = None
 
     # --- Datums
@@ -208,7 +214,7 @@ class Board:
                 else:  # "edge": the slab's height
                     reach = 0.0
                 found.append(Footprint(c.label, side, ((x0, y0), (x1, y0), (x1, y1), (x0, y1)), reach, own))
-        found += [Footprint(e.name, e.side, tuple(e.points), e.height, e.own) for e in self.spec.extras]
+        found += [Footprint(e.name, e.side, tuple(e.points), e.height, e.own) for e in self.extras]
         return found
 
     def _boxes(self, c: StepItem) -> dict:
@@ -236,10 +242,9 @@ class Board:
             found[side] = part.bounding_box() if part is not None and part.volume > EPS else b
         return found
 
-    def regions(self, clearance: Clearance = Clearance(), up=(0, 0, 1)) -> list[Region]:
+    def regions(self, board: Clearance = BOARD, parts: Clearance = PARTS, up=(0, 0, 1)) -> list[Region]:
         """The keepout's polygons on both sides (see the module docstring)."""
-        gaps = clearance.gaps(up)
-        return self._regions(gaps, self._slab_face(gaps))
+        return self._regions(parts.gaps(up), self._slab_face(board.gaps(up), parts.gaps(up)))
 
     def _regions(self, gaps: Gaps, slab: Shape) -> list[Region]:
         found = []
@@ -261,34 +266,23 @@ class Board:
                     found.append(Region(side, _polygon(_grown([f], gaps)), f.reach + gaps.beyond(side), [f.label]))
         return found
 
-    def _slab_face(self, gaps: Gaps) -> Shape:
-        """The board's outline grown by the side gaps, and the "edge" footprints grown. Equal gaps: an offset.
-        Unequal ones (the case printed tilted): the offset by the smallest, then swept over the rest of the
-        gap rectangle (solidsweep)."""
-        g = min(gaps.x0, gaps.x1, gaps.y0, gaps.y1)
-        face = offset(self.outline, g, kind=Kind.INTERSECTION).faces()[0] if g > 0 else self.outline
-        rest = (gaps.x0 - g, gaps.x1 - g, gaps.y0 - g, gaps.y1 - g)
-        if max(rest) > EPS:
-            prism = Pos(-rest[0], -rest[2], 0) * extrude(face, amount=1, dir=(0, 0, 1))
-            if rest[0] + rest[1] > EPS:
-                prism = cache.solid_sweep(prism, (rest[0] + rest[1], 0, 0))
-            if rest[2] + rest[3] > EPS:
-                prism = cache.solid_sweep(prism, (0, rest[2] + rest[3], 0))
-            face = prism.faces().sort_by(Axis.Z)[0]  # its bottom face, at z = 0
+    def _slab_face(self, gaps: Gaps, parts: Gaps) -> Shape:
+        """The board's outline grown by the side gaps (clearance.grow), and the "edge" footprints grown."""
+        face = grow(self.outline, gaps)
         for f in self.footprints():
             if f.side == "edge":
-                face = face + _polygon(_grown([f], gaps))
+                face = face + _polygon(_grown([f], parts))
         return face
 
-    def keepout(self, clearance: Clearance = Clearance(), up=(0, 0, 1)) -> Part:
-        """The room the board needs: the slab and the regions, with the gaps for the printer's `up`
-        (in the board frame; the default: the board lies flat in the printer)."""
-        gaps = clearance.gaps(up)
-        slab_face = self._slab_face(gaps)
+    def keepout(self, board: Clearance = BOARD, parts: Clearance = PARTS, up=(0, 0, 1)) -> Part:
+        """The room the board needs: the slab (board gaps) and the regions (parts gaps), for the printer's
+        `up` (in the board frame; the default: the board lies flat in the printer)."""
+        gaps, part_gaps = board.gaps(up), parts.gaps(up)
+        slab_face = self._slab_face(gaps, part_gaps)
         t = self.thickness
         slab = Pos(0, 0, -t - gaps.z0) * extrude(slab_face, amount=t + gaps.z0 + gaps.z1, dir=(0, 0, 1))
         blocks = []
-        for region in self._regions(gaps, slab_face):
+        for region in self._regions(part_gaps, slab_face):
             if region.side == "top":
                 blocks.append(extrude(region.area, amount=region.height, dir=(0, 0, 1)))
             else:
