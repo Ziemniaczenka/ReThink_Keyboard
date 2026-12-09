@@ -1,15 +1,17 @@
-"""The keyboards: the blocks, the pocket in the case, and the fit gauge (T420)."""
+"""The keyboards: the blocks, the pocket in the case, the fit gauge and the way in (T420)."""
+
+import math
 
 import pytest
-from build123d import Box, Circle, Pos, Rot, Vector
+from build123d import Box, Circle, Pos, Vector
 
-from rethink_case import sources
+from rethink_case import cache
 from rethink_case.checks import fits, problems
 from rethink_case.clearance import BOARD, Gaps, grow
-from rethink_case.keyboard import Prism
-from rethink_case.keyboards.t420 import POSTS, WIDTH, t420
+from rethink_case.keyboard import Keyboard, KeyboardSpec, Prism, box
+from rethink_case.keyboards.t420 import OPEN, POSTS, T420, TILT, WIDTH, prototype, t420
 
-PROTOTYPE = sources.FUSION_DIR / "T420.step"  # gitignored: the tests that compare with it skip without it
+LEFT = -WIDTH / 2  # the plate's left edge
 
 
 @pytest.fixture(scope="module")
@@ -35,10 +37,15 @@ def outside(room, *points) -> bool:
     return not any(room.is_inside(Vector(*p)) for p in points)
 
 
-def along_y(shape, x, z, y0, y1):
+def along(shape, x, z, y0, y1):
     """Where a thin probe along Y from y0 to y1, at (x, z), runs through the shape: (min y, max y)."""
     bb = (shape & Pos(x, (y0 + y1) / 2, z) * Box(0.1, y1 - y0, 0.1)).bounding_box()
     return bb.min.Y, bb.max.Y
+
+
+def lowest(shape, x, y, z0, z1):
+    """The lowest point of the shape on a thin vertical probe at (x, y) from z0 to z1."""
+    return (shape & Pos(x, y, (z0 + z1) / 2) * Box(0.1, 0.1, z1 - z0)).bounding_box().min.Z
 
 
 # --- the pieces
@@ -58,7 +65,15 @@ def test_grow_keeps_a_circle_round(tmp_cache):
     assert (bb.min.X, bb.max.X) == pytest.approx((3 - 2.15, 3 + 2.3)) and lopsided.area > grown.area
 
 
-# --- the T420
+def test_spec_is_checked():
+    a = box("a", 0, 0, 1, 1, 0, 1)
+    with pytest.raises(ValueError, match="one name"):
+        Keyboard(KeyboardSpec("k", (a, a), lip_top=1))
+    with pytest.raises(ValueError, match="connector"):
+        Keyboard(KeyboardSpec("k", (a,), lip_top=1, connector="b"))
+
+
+# --- the T420: the keyboard
 def test_t420_body(kb):
     body = kb.body()
     assert body.is_valid and len(body.solids()) == 1
@@ -66,39 +81,55 @@ def test_t420_body(kb):
     assert (bb.min.X, bb.max.X) == pytest.approx((-WIDTH / 2, WIDTH / 2))
     assert (bb.min.Y, bb.max.Y) == pytest.approx((-146.3, 1.6))  # the middle front tab .. the rear tab
     assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0, 7.1))  # under the plate (TrackPoint, posts) .. the keys
+    assert outside(body, (-52, 0.4, 4.6)) and inside(body, (-52, 0.4, 6.0))  # the slot under the top bar's overhang
 
 
-@pytest.mark.skipif(not PROTOTYPE.exists(), reason="the Fusion prototype's T420 model isn't here (gitignored)")
 def test_t420_matches_the_prototype(kb):
-    model = Pos(-WIDTH / 2, 0, 2.1) * Rot(X=90) * sources.read_step(PROTOTYPE)[0].shape
-    proto, body = model.solids()[0], kb.body()
-    assert (proto - body).volume < 0.1  # ours holds all of it (0.04: rounding in the STEP)...
-    assert (body - proto).volume < 250  # ...and a bit more: the slot under the top bar is filled on purpose
+    proto = prototype()
+    if "keyboard" not in proto:
+        pytest.skip("the Fusion prototype's T420 model isn't here (gitignored)")
+    body = kb.body()
+    assert (proto["keyboard"] - body).volume < 0.1  # 0.04 each way: rounding in the STEP
+    assert (body - proto["keyboard"]).volume < 0.1
 
 
+def test_t420_mezzanine_datum(kb):
+    """Under the connector, facing down: the adapter board's top face goes there (the prototype's place)."""
+    datum = kb.datums["mezzanine"]
+    assert tuple(datum.position) == pytest.approx(((161.93 + 164.47) / 2 + LEFT, (-105.17 - 92.42) / 2, -3.0))
+    assert tuple(datum.z_axis.direction) == pytest.approx((0, 0, -1))
+
+
+# --- the T420: the pocket
 def test_t420_pocket(kb, pocket):
     assert pocket.is_valid and not problems(pocket)
     body = kb.body()
     assert (body - pocket).volume < 1e-6  # where it sits
-    assert (Pos(0, 1.5, 0) * body - pocket).volume < 1e-6  # slid back: the tabs out from under the lip
-    assert (Pos(0, 1.5, 15) * body - pocket).volume < 1e-6  # lifted out
+    assert (kb.placed(T420.removal[:1]) - pocket).volume < 1e-6  # pushed back: the tabs out from under the lip
+    assert (kb.placed() - pocket).volume < 1e-6  # the front lifted
     bb = pocket.bounding_box()
     assert (bb.min.X, bb.max.X) == pytest.approx((-WIDTH / 2 - 0.15, WIDTH / 2 + 0.15))
     assert (bb.min.Y, bb.max.Y) == pytest.approx((-146.3 - 0.15, 1.6 + 1.5 + 0.15))
-    assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0 - 0.05, 7.1 + 0.1 + 15))
+    assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0 - 0.05, OPEN + 0.3))
 
 
 def test_t420_pocket_is_open_over_the_rim_with_a_lip_over_the_tabs(pocket):
-    left = -WIDTH / 2
-    assert inside(pocket, (left + 0.5, -60, 5), (0, -124.6 + 0.5, 5))  # over the left rim, over the front rim
-    tab = (left + 23, -125.5)  # the front tab at x 19..27 from the left edge, 1.3 deep
+    assert inside(pocket, (LEFT + 0.5, -60, 5), (0, -124.6 + 0.5, 5), (0, -60, 20))  # left rim, front rim, over the keys
+    tab = (LEFT + 23, -125.5)  # the front tab at x 19..27 from the left edge, 1.3 deep
     assert inside(pocket, (*tab, 2.0))  # the tab itself
-    assert outside(pocket, (*tab, 3.0))  # the lip over it
+    assert outside(pocket, (*tab, 3.0))  # the lip over it: from 2.3 + 0.3
 
 
+def test_t420_cable_room(pocket):
+    assert inside(pocket, (133.85 + LEFT, -50, -1.0))  # under the plate, around the TrackPoint
+    assert inside(pocket, (120 + LEFT, -5, 1.5), (120 + LEFT, -0.1, 1.5))  # the channel under the rear strip
+
+
+# --- the T420: the fit gauge and the way in
 def test_t420_fit_gauge(kb, pocket, gauge):
     assert gauge.is_valid and not problems(gauge) and len(gauge.solids()) == 1
     assert fits(gauge, Pos(), two_materials=True)[0]
+    assert gauge.bounding_box().max.Z == pytest.approx(T420.lip_top)
     assert (gauge & kb.body()).volume < 1e-6 and (gauge & pocket).volume < 1e-6
     bottom = gauge.bounding_box().min.Z
     for x, y in POSTS:
@@ -109,7 +140,25 @@ def test_t420_fit_gauge(kb, pocket, gauge):
 def test_t420_fit_gauge_wall_is_as_thick_at_the_rear(gauge):
     """The slide back makes the pocket 1.5 longer at the rear: the wall moves back with it."""
     x, z = 100, 3.0  # right of the top bar and the rear tab; at the rear strip's height, over the ledge
-    rear = along_y(gauge, x, z, -5, 10)
+    rear = along(gauge, x, z, -5, 10)
     assert rear == pytest.approx((0 + 0.15 + 1.5, 0 + 0.15 + 1.5 + 2.4))  # the rear edge, gap, slide; the wall
-    front = along_y(gauge, x, z, -140, -125)
+    front = along(gauge, x, z, -140, -125)
     assert front == pytest.approx((-131.6 - 0.15 - 2.4, -131.6 - 0.15))
+
+
+def test_t420_fit_gauge_has_the_case_lips(gauge):
+    """As the prototype case: a lip over the rear strip (right of the top bar) and a tongue under the top bar."""
+    assert inside(gauge, (100, -0.5, 5.0)) and outside(gauge, (100, -0.5, 3.0))  # the rear lip over the strip
+    back, front = lowest(gauge, 100, 1.4, 3.0, 6.0), lowest(gauge, 100, -1.2, 3.0, 6.0)  # its underside
+    assert 3.6 + 0.3 < back < front < 3.6 + 0.3 + 0.5  # the gap over the strip, and a lead-in: the front lifts
+    assert inside(gauge, (-52, 2.5, 4.7))  # the tongue, behind the slot
+    assert outside(gauge, (-52, 2.0, 5.5))  # 0.2 over it under the top bar's overhang, as the prototype
+
+
+def test_t420_comes_out_along_its_plane(kb, gauge):
+    """After the swept part of the way out (back, front up), the keyboard slides out in its own plane,
+    forward and up, clear of the rear lip and the tongue: no need to sweep that part."""
+    a = math.radians(TILT)
+    path = cache.solid_sweep(kb.placed(), (0, -6 * math.cos(a), 6 * math.sin(a)))
+    hit = path & gauge
+    assert (hit.volume if hit else 0) < 1e-6

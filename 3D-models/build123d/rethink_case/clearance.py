@@ -10,9 +10,11 @@ face of a keepout gets its gap from its direction and `up`, the printer's up in 
 A sloped face gets a mix by the cosine of its angle to up. Two sets (user, Dec 9; the Fusion prototype had
 0.15 at the sides, 0.05 above and below the boards, about 0.25 over most parts):
 
-    BOARD  the board itself: it's held by these, so tight: 0.15 to the walls, 0.1 over it, 0.05 under it
-    PARTS  around the parts on it: room only, and the case over them is a long bridge that sags:
-           0.15 at the sides, 0.25 over them, 0.15 under them
+    BOARD     the board itself: it's held by these, so tight: 0.15 to the walls, 0.1 over it, 0.05 under it
+    PARTS     around the parts on it: room only, and the case over them is a long bridge that sags:
+              0.15 at the sides, 0.25 over them, 0.15 under them
+    KEYBOARD  the keyboard: 0.15 to the walls, 0.05 under it (it rests on the ledge), 0.3 over it: the lips
+              over its tabs and its rear strip (the prototype's 0.3: it tilts in under them)
 
 Case printed on its back: a board's front and rear get the ceiling and floor gaps, its faces 0.15.
 
@@ -67,6 +69,7 @@ class Clearance:
 
 BOARD = Clearance(side=0.15, ceiling=0.1, floor=0.05)  # a board: held by the case
 PARTS = Clearance(side=0.15, ceiling=0.25, floor=0.15)  # the parts on a board, a battery: room only
+KEYBOARD = Clearance(side=0.15, ceiling=0.3, floor=0.05)  # under the case's lips: it tilts in
 
 
 def grow(face, gaps: Gaps):

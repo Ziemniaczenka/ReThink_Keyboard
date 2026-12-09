@@ -7,12 +7,24 @@ TO CHECK on the real keyboard with the fit gauge.
     plate       287.7 wide; its front part 2.3 thick (rim and tabs), 5 tabs on the front edge (8 wide,
                 1.3 deep, 45-degree corners) that slide under the case's lip
     rear strip  the plate's last 28 mm: underside 2.1 higher, rim 3.6 high, a tab on the rear edge
-    keys        up to 7.1, 1 mm in from the plate's edges; the top bar at the rear. Over the rim the case
-                stays open (the prototype's pocket): a lip only over the tabs
-    underneath  the TrackPoint (30.7 x 32.2, 3 deep), its cable, two posts (4.5) for M2 screws from below
-    way out     back 1.5 mm (the tabs come out from under the lip), then up
+    keys        up to 7.1, 1 mm in from the plate's edges, to 3 mm from the rear edge
+    top bar     the buttons' bar behind the keys, on the left: it overhangs the rear edge by 0.75 over a slot
+                (2 high) that the case's tongue goes into
+    underneath  the TrackPoint (30.7 x 32.2, 3 deep), the connector (the adapter board plugs in from below),
+                two posts (4.5) for M2 screws from below
+    extras      the prototype's: 0.2 over the case's tongue in the slot (the gaps give 0.05), 1.5 round
+                the TrackPoint's shield (its legs)
+    room        open over the rim and the keys (the case covers only the tabs and the rear strip); the
+                prototype's cable room: under the plate around the TrackPoint, and a channel under the rear
+                strip to the rear
+    way in      the rear first, tilted, the top bar's slot onto the case's tongue and the rear strip under the
+                rear lip, as deep as it goes (1.5 back); dropped flat; slid 1.5 forward, the tabs under the
+                front lip; screwed from below. The way out backwards: back 1.5, then the front up (PIVOT,
+                TILT): swept. The rest is in its own plane, clear of the lips
+                (test_keyboard.py: test_t420_comes_out_along_its_plane)
 
-Cells: Setup → The keyboard → Preview → Check → Fit gauge. The last three run only when you run THIS file.
+Cells: Setup → The keyboard → Preview → Compare → Check → Fit gauge. The last four run only when you run
+THIS file.
 """
 
 # %% Setup
@@ -24,15 +36,22 @@ LIB = Path(__file__).resolve().parents[2]  # ...\3D-models\build123d, the folder
 if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every rerun
     sys.path.insert(0, str(LIB))
 
+from build123d import Axis  # noqa: E402
+
 from rethink_case.keyboard import Keyboard, KeyboardSpec, Post, Prism, box  # noqa: E402
-from rethink_case.moves import Slide  # noqa: E402
+from rethink_case.moves import Slide, Turn  # noqa: E402
 
 # %% The keyboard
 WIDTH = 287.7  # the plate, left edge to right edge
+OPEN = 7.1 + 15  # the room over the keys reaches up to here: nothing of the case over them
 
 
 def _x(points):  # x from the left edge -> x from the middle
     return tuple((x - WIDTH / 2, y) for x, y in points)
+
+
+def _box(name, x0, y0, x1, y1, z0, z1):  # x from the left edge
+    return box(name, x0 - WIDTH / 2, y0, x1 - WIDTH / 2, y1, z0, z1)
 
 
 PLATE = _x((  # the plate's outline (its front part), with the front tabs; y from the rear edge
@@ -49,16 +68,23 @@ PLATE = _x((  # the plate's outline (its front part), with the front tabs; y fro
 REAR = _x((  # the rear strip, with the rear tab (1.6 deep)
     (0, -28.0), (287.7, -28.0), (287.7, 0), (167.7, 0), (166.1, 1.6), (16.6, 1.6), (15.0, 0), (0, 0),
 ))  # fmt: skip
-KEYS = _x((  # the keys, 1 mm in from the edges, and the top bar at the rear (x 18..164.7, to y 0.75)
-    (1, -3), (18, -3), (18, 0.75), (164.7, 0.75), (164.7, -3), (286.7, -3), (286.7, -130.6), (234.5, -130.6),
-    (234.5, -123.6), (167, -123.6), (167, -145), (92, -145), (92, -123.6), (1, -123.6),
+KEYS = _x((  # the keys, 1 mm in from the edges, 3 mm from the rear edge
+    (1, -3), (286.7, -3), (286.7, -130.6), (234.5, -130.6), (234.5, -123.6), (167, -123.6), (167, -145),
+    (92, -145), (92, -123.6), (1, -123.6),
 ))  # fmt: skip
-RIM_ROOM = _x((  # over the plate's rim the case stays open, as in the prototype (no lip next to the keycaps):
-    # the plate's outline without its tabs, from y -3 (the case covers the rear strip's last 3 mm), and the top bar
-    (0, -3), (18, -3), (18, 0.75), (164.7, 0.75), (164.7, -3), (287.7, -3), (287.7, -131.6), (233.5, -131.6),
+OPEN_OVER_KEYS = _x((  # the plate's outline without its tabs, from the keys' rear (the top bar's rear on the left)
+    (0, -3), (18, -3), (18, 0), (164.7, 0), (164.7, -3), (287.7, -3), (287.7, -131.6), (233.5, -131.6),
     (233.5, -124.6), (167, -124.6), (167, -145), (92, -145), (92, -124.6), (0, -124.6),
 ))  # fmt: skip
+CABLE_CHANNEL = _x((  # under the rear strip, from the plate's rear edge to the rear (the prototype's)
+    (95.1, -24.8), (175.7, -24.8), (175.7, -8.5), (145.1, -8.5), (145.1, 0.1), (95.1, 0.1),
+))  # fmt: skip
 POSTS = ((165.7 - WIDTH / 2, -76.3), (135.0 - WIDTH / 2, -139.7))
+SLOT = (3.6, 5.6)  # under the top bar's overhang, x 21..161.7: the case's tongue goes in here
+PIVOT = (3.5, 7.5)  # y, z of the turn's axis (along X): above and behind the rear, the keyboard pushed back 1.5.
+# The front goes up, the rear slides a little forward, out from under the lips. (solidsweep can't yet turn a
+# prism about an axis that meets one of its faces in the middle: this axis meets none.)
+TILT = 5.0  # degrees: the prototype's 0.3 over its 3 mm deep rear lip lets it tilt about 5.7 (TO CHECK)
 
 T420 = KeyboardSpec(
     name="ThinkPad T420",
@@ -66,14 +92,28 @@ T420 = KeyboardSpec(
         Prism("plate", PLATE, 0.0, 2.3),
         Prism("rear strip", REAR, 2.1, 3.6),
         Prism("keys", KEYS, 2.3, 7.1),
-        box("TrackPoint", 112.5 - WIDTH / 2, -107.8, 143.2 - WIDTH / 2, -75.6, -3.0, 0.0),
-        box("TrackPoint cable", 161.93 - WIDTH / 2, -105.17, 164.47 - WIDTH / 2, -92.42, -3.0, 0.0),
+        _box("top bar", 18, -3, 164.7, 0, 3.6, 7.1),
+        _box("top bar: overhang", 18, 0, 164.7, 0.75, SLOT[1], 7.1),
+        _box("top bar: slot's left end", 18, 0, 21, 0.75, *SLOT),
+        _box("top bar: slot's right end", 161.7, 0, 164.7, 0.75, *SLOT),
+        _box("TrackPoint", 112.5, -107.8, 143.2, -75.6, -3.0, 0.0),
+        _box("connector", 161.93, -105.17, 164.47, -92.42, -3.0, 0.0),
         *(Post(f"post {k}", x, y, 4.5, -3.0, 0.0) for k, (x, y) in enumerate(POSTS, 1)),
     ),
-    plate_top=2.3,
-    extras=(Prism("open over the rim", RIM_ROOM, 2.3, 7.1),),
+    lip_top=6.0,  # the prototype case's top around the keyboard
+    extras=(  # the prototype's room that moves with it
+        _box("play over the tongue", 21, 0, 161.7, 0.75, SLOT[1] - 0.15, SLOT[1]),  # 0.2 over it, not 0.05
+        _box("TrackPoint shield's legs", 111.0, -109.3, 144.7, -74.1, -3.0, 0.0),  # 1.5 round the shield
+    ),
+    room=(
+        Prism("open over the keys", OPEN_OVER_KEYS, 2.3, OPEN),
+        _box("open over the top bar", 18, 0, 164.7, 0.75, 7.1, OPEN),
+        _box("cables under the plate", 107.5, -117.8, 175.7, -24.8, -1.5, 0.0),  # the prototype's
+        Prism("cable channel under the rear strip", CABLE_CHANNEL, 0.6, 2.1),
+    ),
+    connector="connector",
     screws=POSTS,
-    removal=(Slide((0, 1.5, 0)), Slide((0, 0, 15))),
+    removal=(Slide((0, 1.5, 0)), Turn(Axis((0, *PIVOT), (-1, 0, 0)), TILT)),
     source="Fusion prototype's T420 model (measured by the user), Dec 2026: TO CHECK with the fit gauge",
 )
 
@@ -83,34 +123,73 @@ def t420() -> Keyboard:
     return Keyboard(T420)
 
 
-# %% Preview: the keyboard, its pocket (see-through), and the prototype's model of it (ghost)
-if __name__ == "__main__":
-    from build123d import Pos, Rot
-    from ocp_vscode import show
+def prototype() -> dict:
+    """The Fusion prototype, moved into K: its "keyboard" and "keepout" (T420.step) and its "case"
+    (ReThink_T420.step, all its bodies). Only what's there: reference/rethink/ is gitignored."""
+    from build123d import Compound, Pos, Rot
 
     from rethink_case import sources
 
-    SHOW_PROTOTYPE = True  # the Fusion model, moved into K: should match the keyboard
+    to_k = Pos(-WIDTH / 2, 0, 2.1) * Rot(X=90)  # Fusion exports Y up; x from the plate's left edge
+    found = {}
+    if (file := sources.FUSION_DIR / "T420.step").exists():
+        found["keyboard"], found["keepout"] = (to_k * sources.read_step(file)[0].shape).solids()
+    if (file := sources.FUSION_DIR / "ReThink_T420.step").exists():
+        case = next(i.shape for i in sources.read_step(file) if i.path[-1] == "COMPOUND")
+        found["case"] = Compound((to_k * case).solids())
+    return found
+
+
+# %% Preview: the keyboard, its pocket (see-through) and the datum where the adapter board plugs in
+if __name__ == "__main__":
+    from ocp_vscode import show
 
     kb = t420()
     body, pocket = kb.body(), kb.keepout()
-    rows = [(body, "T420", 1), (pocket, "pocket", 0.25)]
-    if SHOW_PROTOTYPE and (sources.FUSION_DIR / "T420.step").exists():
-        model = Pos(-WIDTH / 2, 0, 2.1) * Rot(X=90) * sources.read_step(sources.FUSION_DIR / "T420.step")[0].shape
-        rows += [(model.solids()[0], "prototype: keyboard", 0.2), (model.solids()[1], "prototype: pocket", 0.1)]
-    objs, names, alphas = zip(*rows)
-    show(*objs, names=list(names), alphas=list(alphas))
+    show(body, pocket, kb.datums["mezzanine"], names=["T420", "pocket", "mezzanine"], alphas=[1, 0.25, 1])
 
-# %% Check: size, how the pocket compares with the prototype's, and the printer
+# %% Compare with the prototype, overlapping: what only ours has (red, orange), what only the prototype has (blue)
+if __name__ == "__main__":
+    from build123d import Align, Box, Compound, Pos
+
+    from rethink_case.checks import differences
+    from rethink_case.clearance import Clearance
+
+    SHOW_CASE = True  # the prototype's case too (a ghost): its lips against our fit gauge (Fit gauge cell)
+    WITH_GAPS = False  # False: our pocket without its gaps, so only the shapes differ (the prototype's keepout
+    # has gaps here and there only); True: as the case gets it (then a thin skin of gaps is "only ours")
+
+    proto = prototype()
+    rows = [(body, "T420", "gray", 0.4)]
+    if "keyboard" in proto:
+        ours, theirs = differences(body, proto["keyboard"])
+        rows += [(proto["keyboard"], "prototype: keyboard", "lightblue", 0.2)]
+        rows += [(Compound(ours), "keyboard: only ours", "red", 1)] if ours else []
+        rows += [(Compound(theirs), "keyboard: only the prototype's", "blue", 1)] if theirs else []
+        # the prototype's keepout ends at the keys' top: ours is open above them, so compare up to there
+        low = Pos(0, 0, -20) * Box(400, 400, 27.1, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        compared = pocket if WITH_GAPS else kb.keepout(Clearance(0, 0, 0))
+        ours, theirs = differences(compared & low, proto["keepout"])
+        rows += [(Compound(ours), "pocket: only ours", "orange", 0.8)] if ours else []
+        rows += [(Compound(theirs), "pocket: only the prototype's", "dodgerblue", 0.8)] if theirs else []
+        for name, pieces in (("only ours", ours), ("only the prototype's", theirs)):
+            print(f"pocket, {name}:")
+            for s in pieces[:12]:
+                b = s.bounding_box()
+                print(f"  {s.volume:8.1f} mm3  x {b.min.X:7.2f}..{b.max.X:7.2f}  y {b.min.Y:7.2f}..{b.max.Y:7.2f}  z {b.min.Z:5.2f}..{b.max.Z:5.2f}")
+    if SHOW_CASE and "case" in proto:
+        rows += [(proto["case"], "prototype: case", "lightgray", 0.15)]
+    objs, names, colors, alphas = zip(*rows)
+    show(*objs, names=list(names), colors=list(colors), alphas=list(alphas))
+
+# %% Check: size, the pocket, the printer
 if __name__ == "__main__":
     from rethink_case.checks import H2D, fits, problems
 
     bb = body.bounding_box()
     print(f"keyboard {bb.size.X:.1f} x {bb.size.Y:.1f} x {bb.size.Z:.1f}, volume {body.volume:.0f}")
     print(f"pocket valid {pocket.is_valid}, problems {problems(pocket)}, {len(pocket.faces())} faces")
-    if SHOW_PROTOTYPE and (sources.FUSION_DIR / "T420.step").exists():
-        proto = model.solids()[0]
-        print(f"prototype's keyboard volume {proto.volume:.0f}: differs by {(body - proto).volume:.0f} + {(proto - body).volume:.0f}")
+    print(f"the way out: in the pocket all the way: {(kb.placed() - pocket).volume < 1e-6}")
 
 # %% Fit gauge: export into 3D-models/ReThink_case (STEP and 3MF), print flat as it lies
 if __name__ == "__main__":
@@ -119,6 +198,10 @@ if __name__ == "__main__":
     EXPORT = True  # True: export on every run (a file changes only when the geometry did)
     gauge = kb.fit_gauge()
     print(f"fit gauge: {gauge.bounding_box().size}, {gauge.volume / 1000:.1f} cm3, fits the {H2D.name}: {fits(gauge, Pos(), H2D)}")
-    show(gauge, body, names=["fit gauge", "T420"], alphas=[1, 0.3])
+    rows = [(gauge, "fit gauge", 1), (body, "T420", 0.3)]
+    if SHOW_CASE and "case" in proto:
+        rows += [(proto["case"], "prototype: case", 0.15)]
+    objs, names, alphas = zip(*rows)
+    show(*objs, names=list(names), alphas=list(alphas))
     if EXPORT:
         export(gauge, LIB.parent / "ReThink_case" / "T420_fit_gauge", formats=("step", "3mf"))

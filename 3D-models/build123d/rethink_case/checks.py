@@ -2,6 +2,7 @@
 
     problems(shape)                         what's wrong with it: BRepCheck, BRepAlgoAPI_Check (faces that cross)
     overlaps(parts, others)                 which pairs share volume, and how much
+    differences(ours, theirs)               what only one of two shapes has: to compare with a reference
     gap(a, b)                               the smallest distance between two shapes, 0 if they touch
     overhangs(shape, up, limit)             faces that print steeper than `limit` from vertical
     fits(shape, model_to_print, printer)    does it fit on the printer, turned for printing
@@ -50,6 +51,16 @@ def overlaps(parts: dict[str, Shape], others: dict[str, Shape] | None = None, mi
         if volume > min_volume:
             found[(name_a, name_b)] = volume
     return found
+
+
+def differences(ours: Shape, theirs: Shape, min_volume: float = 0.5) -> tuple[list[Shape], list[Shape]]:
+    """The pieces only `ours` has and the pieces only `theirs` has, each bigger than `min_volume` mm³,
+    biggest first: to compare a model with a reference (the Fusion prototype)."""
+
+    def pieces(shape):
+        return sorted((s for s in (shape.solids() if shape else []) if s.volume > min_volume), key=lambda s: -s.volume)
+
+    return pieces(ours - theirs), pieces(theirs - ours)
 
 
 def gap(a: Shape, b: Shape) -> float:
