@@ -15,8 +15,9 @@ TO CHECK on the real keyboard with the fit gauge.
     extras      the prototype's: 0.2 over the case's tongue in the slot (the gaps give 0.05), 1.5 round
                 the TrackPoint's shield (its legs), Ø7 round the posts (in case they're a bit off)
     room        open over the rim and the keys (the case covers only the tabs and the rear strip); the
-                prototype's cable room: under the plate around the TrackPoint, and a channel under the rear
-                strip to the rear
+                keyboard's cables underneath (CABLES_*, BRACKET: a template to fill in from the real keyboard):
+                under the plate round the TrackPoint and the connector, up the step to the rear strip, the
+                bracket at their end under the rear strip
     way in      the rear first, tilted, the top bar's slot onto the case's tongue and the rear strip under the
                 rear lip, as deep as it goes (1.5 back); dropped flat; slid 1.5 forward, the tabs under the
                 front lip; screwed from below. The way out backwards: back 1.5, then the front up (PIVOT,
@@ -77,10 +78,21 @@ OPEN_OVER_KEYS = _x((  # the plate's outline without its tabs, from the keys' re
     (0, -3), (18, -3), (18, 0), (164.7, 0), (164.7, -3), (287.7, -3), (287.7, -131.6), (233.5, -131.6),
     (233.5, -124.6), (167, -124.6), (167, -145), (92, -145), (92, -124.6), (0, -124.6),
 ))  # fmt: skip
-CABLE_CHANNEL = _x((  # under the rear strip (the prototype's): over its battery towards its CB, so probably the
-    # battery cable's way (the user had cutouts CB-battery and CB-AB): goes to the case's layout in M5
+# The keyboard's cables underneath (user, Dec 10: from the TrackPoint and the connector to the keyboard's rear; one
+# FPC thick under the plate; at an angle up the step from the plate to the rear strip, taller there; a bracket 1.5
+# thick at their end, under the rear strip). The prototype had a room 1.5 deep for all of it. A TEMPLATE TO FILL IN
+# from the real keyboard (x from the plate's left edge, y from its rear edge, as above); till then the prototype's
+# outlines, less deep under the plate.
+CABLES_UNDER_PLATE = (  # their outline under the plate (the prototype's: round the TrackPoint and the connector)
+    (107.5, -117.8), (175.7, -117.8), (175.7, -24.8), (107.5, -24.8),
+)  # fmt: skip
+CABLES_DEPTH = 1.0  # the room under the plate: one FPC (about 0.2) and room round it (rough: TO MEASURE)
+CABLES_STEP = (-29.0, -24.8)  # y: where they go up round the plate's rear edge (-26.3) to the rear strip: the
+# room there is their full height, from CABLES_DEPTH under the plate up to the rear strip (TO MEASURE)
+BRACKET = (  # the bracket at their end, under the rear strip (the prototype's channel there: TO MEASURE)
     (95.1, -24.8), (175.7, -24.8), (175.7, -8.5), (145.1, -8.5), (145.1, 0.1), (95.1, 0.1),
-))  # fmt: skip
+)  # fmt: skip
+BRACKET_DEPTH = 1.5  # its thickness (user, Dec 10)
 POSTS = ((165.7 - WIDTH / 2, -76.3), (135.0 - WIDTH / 2, -139.7))
 SLOT = (3.6, 5.6)  # under the top bar's overhang, x 21..161.7: the case's tongue goes in here
 PIVOT = (3.5, 7.5)  # y, z of the turn's axis (along X): above and behind the rear, the keyboard pushed back 1.5.
@@ -111,8 +123,9 @@ T420 = KeyboardSpec(
     room=(
         Prism("open over the keys", OPEN_OVER_KEYS, 2.3, OPEN),
         _box("open over the top bar", 18, 0, 164.7, 0.75, 7.1, OPEN),
-        _box("cables under the plate", 107.5, -117.8, 175.7, -24.8, -1.5, 0.0),  # the prototype's
-        Prism("cable channel under the rear strip", CABLE_CHANNEL, 0.6, 2.1),
+        Prism("cables under the plate", _x(CABLES_UNDER_PLATE), -CABLES_DEPTH, 0.0),
+        _box("cables up the step", min(x for x, _ in CABLES_UNDER_PLATE), CABLES_STEP[0], max(x for x, _ in CABLES_UNDER_PLATE), CABLES_STEP[1], -CABLES_DEPTH, 2.1),
+        Prism("cables' bracket under the rear strip", _x(BRACKET), 2.1 - BRACKET_DEPTH, 2.1),
     ),
     connector="connector",
     screws=("post 1", "post 2"),

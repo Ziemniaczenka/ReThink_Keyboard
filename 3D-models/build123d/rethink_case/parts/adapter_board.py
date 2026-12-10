@@ -5,7 +5,8 @@ Board frame (see board.py) = KiCad's axes: every component is on the top side (2
     X  as in KiCad: the FFC1 sockets are on the left edge
 The bottom is flat: the board lies on the floor. Only the FFC guide (ReThink_adapter/ffc_guide.py)
 hooks under its front edge: adapter_board(guide=True), the default, puts it on, with at least 1 mm of
-room under the board around its hooks (user, Dec 9).
+room under the board around its hooks (user, Dec 9). The hooks and their room are a pocket ("FFC guide"):
+the case's floor under them may be thinner (user, Dec 10: "like 0.8"), so they don't set the case's height.
 
 Datums (Z points the way the cable comes from; names as in docs/pinouts):
     cb_34, cb_6        +y  FH34SRJ-34S / -6S: the Control Board's 34- and 6-pin cables
@@ -21,6 +22,7 @@ Cells: Setup → The board → Preview → Check. The last two run only when you
 
 # %% Setup
 import sys
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -69,13 +71,14 @@ def guide_mount(board: Board) -> Pos:
 def adapter_board(guide: bool = True) -> Board:
     """The AB in its board frame, with the FFC guide on it (guide=False: without). Read once per process
     (the STEP file itself is cached on disk)."""
-    board = Board(ADAPTER_BOARD, sources.adapter_board())
+    spec = replace(ADAPTER_BOARD, pockets={"FFC guide": "FfcGuide"}) if guide else ADAPTER_BOARD
+    board = Board(spec, sources.adapter_board())
     if guide:
         from ReThink_adapter.ffc_guide import FfcGuide  # the released guide: its default parameters
 
         board.add("FfcGuide", guide_mount(board) * FfcGuide())
         hooks = next(f for f in board.footprints() if f.label == "FfcGuide" and f.side == "bottom")
-        board.add_extra(Extra("FFC guide: room to snap on", "bottom", hooks.points, HOOK_ROOM))
+        board.add_extra(Extra("FfcGuide: room to snap on", "bottom", hooks.points, HOOK_ROOM))
     return board
 
 

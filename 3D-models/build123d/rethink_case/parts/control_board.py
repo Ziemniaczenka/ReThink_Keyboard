@@ -21,8 +21,9 @@ Framework's file has the big parts only. The small ones are hand-drawn extras, t
 prototype's clearance (its 1.55 levels, less its gap): the areas where the board has small parts.
 
 Its keepout is one box per side (user, Dec 9: simpler geometry, the board slides 15 mm on its way in):
-over the board up to the battery connector's top, under it down to USB-C's bottom. Its ends rest on the
-case, outside the box under it.
+over the board up to the battery connector's top, under it down to the shield's and the RGB LED's bottom.
+USB-C, the deepest, is a pocket of its own (user, Dec 9): only it goes down to its bottom, and the case's
+floor under it is thinner (Walls.pocket_floor). The board's ends rest on the case, outside the box under it.
 
 Cells: Setup → The board → Preview → Check. The last two run only when you run THIS file.
 """
@@ -71,7 +72,8 @@ CONTROL_BOARD = BoardSpec(
         Extra("battery plug", "top", BATTERY_PLUG, 3.6),
     ),
     moves={"MSBR-2": ((SWITCH_TRAVEL, 0, 0),)},
-    boxes=True,  # the button (2.5), battery connector (3.6) and USB-C (3.3) set the boxes' heights
+    pockets={"USB-C": "UB227DH"},
+    boxes=True,  # the battery connector (3.6) sets the top box's height, the deepest part but USB-C the bottom's
 )
 
 

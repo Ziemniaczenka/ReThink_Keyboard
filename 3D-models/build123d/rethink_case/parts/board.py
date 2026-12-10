@@ -15,11 +15,14 @@ THE KEEPOUT (semi-automatic, the user's way):
            many steps. Parts that stick out past the board's edge (the switch knob) are added as they are.
     own    components the spec names, and extras marked own, get a block of their own: a tall part (the
            battery connector, the button) doesn't lift the whole side.
-    boxes  (BoardSpec.boxes) instead: on each side ONE box around everything on it, own blocks too, as high
-           as the tallest. The simplest negative: one ceiling over the board, one floor under its parts, and
-           swept along the way out it stays a few boxes (the Control Board, user Dec 9). The slab is the
-           outline's box too. Under the board its ends, outside the parts' box, rest on the case; lips and
-           ledges narrower than MIN_LIP go.
+    pockets  (BoardSpec.pockets) components under the board that get a block of their own, as own, and
+           under which the case's floor may be thinner (Walls.pocket_floor): a deep spot like the Control
+           Board's USB-C, so the floor under the rest doesn't follow it down (user, Dec 9).
+    boxes  (BoardSpec.boxes) instead: on each side ONE box around everything on it, as high as the
+           tallest; own blocks and pockets get a box of their own. The simplest negative: one ceiling over
+           the board, one floor under its parts, and swept along the way out it stays a few boxes (the
+           Control Board, user Dec 9). The slab is the outline's box too. Under the board its ends, outside
+           the parts' box, rest on the case; lips and ledges narrower than MIN_LIP go.
 Prisms only (level tops, upright walls): simple for printing, fast and safe for solidsweep.
 
 THE GAPS: see clearance.py. Two sets: BOARD for the slab (the case holds the board: 0.15 at its edges,
@@ -76,8 +79,9 @@ class BoardSpec:
     extras       hand-drawn keepouts (Extra)
     moves        label -> the other places the component goes to, as moves from where the file has it
                  (a slide switch's knob): its footprint covers all of them
-    boxes        True: one box per side around all of it instead of the hull and the own blocks (see the
-                 module docstring)
+    pockets      name -> label: components under the board that get a block of their own, with a thinner
+                 floor under it (see the module docstring)
+    boxes        True: one box per side around all of it instead of the hull (see the module docstring)
     """
 
     name: str
@@ -88,6 +92,7 @@ class BoardSpec:
     own: tuple[str, ...] = ()
     extras: tuple[Extra, ...] = ()
     moves: dict[str, tuple[tuple[float, float, float], ...]] = field(default_factory=dict)
+    pockets: dict[str, str] = field(default_factory=dict)
     boxes: bool = False
 
 
@@ -100,6 +105,7 @@ class Footprint:
     points: tuple[tuple[float, float], ...]  # outline seen from above (a component: its bounding box)
     reach: float  # how far it sticks out of the board's face
     own: bool
+    pocket: str | None = None  # its name in BoardSpec.pockets: a block of its own, a thinner floor under it
 
 
 @dataclass
@@ -110,6 +116,7 @@ class Region:
     area: Shape  # in the board's plane (z = 0), gaps included: a Face (or a Sketch of several)
     height: float  # how far it reaches from the board's face, gap included
     labels: list[str]  # the components and extras in it
+    pocket: str | None = None  # BoardSpec.pockets' name: a block of its own, a thinner floor under it
 
 
 def _matches(item: StepItem, label: str) -> bool:
@@ -206,10 +213,16 @@ class Board:
         return self._footprints
 
     def _find_footprints(self) -> list[Footprint]:
+        """(A pocket's label may also name extras, by the start of their name: parts of ours added at run time,
+        such as the FFC guide and its room, so the labels are checked here, not in __init__.)"""
         t = self.thickness
+        for label in self.spec.pockets.values():  # a typo would quietly do nothing
+            if not any(_matches(c, label) for c in self.components) and not any(e.name.startswith(label) for e in self.extras):
+                raise ValueError(f"{self.spec.name}: no component or extra labelled {label}...")
         found = []
         for c in self.components:
-            own = any(_matches(c, label) for label in self.spec.own)
+            pocket = next((name for name, label in self.spec.pockets.items() if _matches(c, label)), None)
+            own = any(_matches(c, label) for label in self.spec.own)  # a pocket's part is own on the bottom side only
             moves = [(0, 0, 0)] + [v for label, vs in self.spec.moves.items() if _matches(c, label) for v in vs]
             for side, b in self._boxes(c).items():
                 x0 = min(b.min.X + v[0] for v in moves)
@@ -222,8 +235,11 @@ class Board:
                     reach = max(-t - b.min.Z - v[2] for v in moves)
                 else:  # "edge": the slab's height
                     reach = 0.0
-                found.append(Footprint(c.label, side, ((x0, y0), (x1, y0), (x1, y1), (x0, y1)), reach, own))
-        found += [Footprint(e.name, e.side, tuple(e.points), e.height, e.own) for e in self.extras]
+                is_pocket = pocket if side == "bottom" else None
+                found.append(Footprint(c.label, side, ((x0, y0), (x1, y0), (x1, y1), (x0, y1)), reach, own or is_pocket is not None, is_pocket))
+        for e in self.extras:
+            pocket = next((name for name, label in self.spec.pockets.items() if e.name.startswith(label)), None) if e.side == "bottom" else None
+            found.append(Footprint(e.name, e.side, tuple(e.points), e.height, e.own or pocket is not None, pocket))
         return found
 
     def _boxes(self, c: StepItem) -> dict:
@@ -272,21 +288,18 @@ class Board:
                         area = area + grown
                 height = max(f.reach for f in shared) + gaps.beyond(side)
                 found.append(Region(side, area, height, sorted({f.label for f in shared})))
-            for f in members:
-                if f.own:
-                    found.append(Region(side, _polygon(_grown([f], gaps)), f.reach + gaps.beyond(side), [f.label]))
+            for group in _own_groups(members):
+                area, height = _polygon(_grown(group, gaps)), max(f.reach for f in group) + gaps.beyond(side)
+                found.append(Region(side, area, height, sorted({f.label for f in group}), group[0].pocket))
         return found
 
     def _box_regions(self, gaps: Gaps, slab: Shape) -> list[Region]:
-        """One box per side around every footprint on it (grown), as high as the tallest (BoardSpec.boxes). A
-        lip of case over (or a ledge under) the board's edge narrower than MIN_LIP goes: the box reaches the
-        slab's edge there."""
+        """One box per side around every footprint on it (grown), as high as the tallest (BoardSpec.boxes);
+        own blocks and pockets a box each. A lip of case over (or a ledge under) the board's edge narrower
+        than MIN_LIP goes: the box reaches the slab's edge there."""
         sb = slab.bounding_box()
-        found = []
-        for side in SIDES:
-            members = [f for f in self.footprints() if f.side == side]
-            if not members:
-                continue
+
+        def box(members: list[Footprint], side: str, pocket: str | None = None) -> Region:
             xs, ys = zip(*_grown(members, gaps))
             x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
             x0 = sb.min.X if 0 < x0 - sb.min.X < MIN_LIP else x0
@@ -294,7 +307,15 @@ class Board:
             y0 = sb.min.Y if 0 < y0 - sb.min.Y < MIN_LIP else y0
             y1 = sb.max.Y if 0 < sb.max.Y - y1 < MIN_LIP else y1
             height = max(f.reach for f in members) + gaps.beyond(side)
-            found.append(Region(side, _rectangle(x0, y0, x1, y1), height, sorted({f.label for f in members})))
+            return Region(side, _rectangle(x0, y0, x1, y1), height, sorted({f.label for f in members}), pocket)
+
+        found = []
+        for side in SIDES:
+            members = [f for f in self.footprints() if f.side == side]
+            shared = [f for f in members if not f.own]
+            if shared:
+                found.append(box(shared, side))
+            found += [box(group, side, group[0].pocket) for group in _own_groups(members)]
         return found
 
     def _slab_face(self, gaps: Gaps, parts: Gaps) -> Shape:
@@ -308,25 +329,41 @@ class Board:
             face = _rectangle(b.min.X, b.min.Y, b.max.X, b.max.Y)
         return face
 
-    def keepout(self, board: Clearance = BOARD, parts: Clearance = PARTS, up=(0, 0, 1)) -> Part:
+    def keepout(self, board: Clearance = BOARD, parts: Clearance = PARTS, up=(0, 0, 1), pockets: bool = True) -> Part:
         """The room the board needs: the slab (board gaps) and the regions (parts gaps), for the printer's
-        `up` (in the board frame; the default: the board lies flat in the printer)."""
+        `up` (in the board frame; the default: the board lies flat in the printer). pockets=False: without
+        the pockets' blocks (to find how low the rest goes)."""
         gaps, part_gaps = board.gaps(up), parts.gaps(up)
         slab_face = self._slab_face(gaps, part_gaps)
         t = self.thickness
         slab = Pos(0, 0, -t - gaps.z0) * extrude(slab_face, amount=t + gaps.z0 + gaps.z1, dir=(0, 0, 1))
-        blocks = []
-        for region in self._regions(part_gaps, slab_face):
-            if region.side == "top":
-                blocks.append(extrude(region.area, amount=region.height, dir=(0, 0, 1)))
-            else:
-                blocks.append(Pos(0, 0, -t) * extrude(region.area, amount=region.height, dir=(0, 0, -1)))
+        blocks = [self._block(r) for r in self._regions(part_gaps, slab_face) if pockets or r.pocket is None]
         room = slab + blocks if blocks else slab
         return Part(room.clean().wrapped)
+
+    def pockets(self, board: Clearance = BOARD, parts: Clearance = PARTS, up=(0, 0, 1)) -> dict[str, Part]:
+        """The pockets' blocks (BoardSpec.pockets), by name, as in keepout()."""
+        part_gaps = parts.gaps(up)
+        regions = self._regions(part_gaps, self._slab_face(board.gaps(up), part_gaps))
+        return {r.pocket: self._block(r) for r in regions if r.pocket is not None}
+
+    def _block(self, region: Region) -> Part:
+        """A region's block: from the board's face out to its height."""
+        if region.side == "top":
+            return extrude(region.area, amount=region.height, dir=(0, 0, 1))
+        return Pos(0, 0, -self.thickness) * extrude(region.area, amount=region.height, dir=(0, 0, -1))
 
     def shape(self) -> Compound:
         """The board with all its components, in the board frame: for the viewer and for checks."""
         return Compound([self.board, *(c.shape for c in self.components)])
+
+
+def _own_groups(members: list[Footprint]) -> list[list[Footprint]]:
+    """The own footprints, one group each, but the members of one pocket together (a part and its hand-drawn
+    room: the FFC guide's hooks): a pocket is one block."""
+    own = [f for f in members if f.own]
+    pockets = list(dict.fromkeys(f.pocket for f in own if f.pocket is not None))
+    return [[f] for f in own if f.pocket is None] + [[f for f in own if f.pocket == name] for name in pockets]
 
 
 # --- Polygons

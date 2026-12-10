@@ -16,8 +16,8 @@ The exported parts are in [3D-models/ReThink_adapter](../3D-models/ReThink_adapt
 | `3D-models/build123d/rethink_case/parts/` | the parts that go into the case: Control Board, adapter board, batteries, screws. Each board file shows the board, its keepout and datums when you run it |
 | `3D-models/build123d/rethink_case/keyboard.py` | a ThinkPad keyboard as a few blocks: its pocket in the case (swept along the way it goes in) and a fit gauge |
 | `3D-models/build123d/rethink_case/keyboards/` | one file per keyboard (`t420.py`): its numbers. Run it to see the keyboard and its pocket, compare them with the Fusion prototype, export its fit gauge (into `3D-models/ReThink_case/`, not kept in git) and watch it go in |
-| `3D-models/build123d/rethink_case/case.py` | the case: the parts' bays and their ways out, the stack-up (the bottom from the lowest part, parallel to the desk), the outline from the wall thicknesses, the body, its checks |
-| `3D-models/build123d/rethink_case/cases/` | one file per case (`t420.py`): where the parts sit, the walls, the angles. Run it to see the case, its stack-up and checks, a table of keyboard angles × print directions, test crops, and export the case and the crops (previews, not kept in git yet) |
+| `3D-models/build123d/rethink_case/case.py` | the case: the parts' bays and their ways out, the stack-up (the bottom from the lowest part, parallel to the desk), the outline from the wall thicknesses, the body, its checks; the bars and panels that hold the parts (separate prints with snap fits), cable channels, the feet (front rubber, rear legs per angle), the top's profile in front of the keyboard |
+| `3D-models/build123d/rethink_case/cases/` | one file per case (`t420.py`): where the parts sit, the walls, the angles, the bars, panels, feet and profile. Run it to see the case, its stack-up and checks, a table of keyboard angles × print directions, test crops, and export the case, each bar and panel, the legs and the crops (previews, not kept in git yet) |
 | `3D-models/build123d/tests/` | tests of the case generator: run `pytest` in `3D-models/build123d` |
 | `3D-models/build123d/.cache/` | not in git: STEP files read once, sweeps, downloads. Delete it to clear it |
 | `3D-models/build123d/requirements.txt` | packages to install |
@@ -84,6 +84,8 @@ A part file is split into cells by `# %%` lines:
 ## Printing
 
 Only STEP files are committed. They hold the exact geometry, and PrusaSlicer (2.5+), Bambu Studio and OrcaSlicer import them directly and turn them into a mesh. In Bambu Studio and OrcaSlicer, enable the STEP mesh settings dialog in the preferences to choose how fine that mesh is.
+
+Parts in two materials (the CB's panels: translucent caps on their windows; the legs: a TPU pad) are exported with the second material as a body of its own. In Bambu Studio or OrcaSlicer, split the object into parts and give those bodies the second filament.
 
 If your slicer needs a mesh, export one: `export(FfcGuide(), OUT / "ffc_guide", formats=("step", "3mf"))`. 3MF is smaller than STL and stores the unit (mm). `export()` meshes to 0.01 mm by default, far finer than a printer can show.
 

@@ -89,7 +89,9 @@ def test_one_simple_polygon_per_side(board):
 
 
 def _own(b, label):
-    return any(label.startswith(o) for o in b.spec.own) or any(e.name == label and e.own for e in b.spec.extras)
+    """A block of its own: own, a pocket, or an extra marked own."""
+    own = (*b.spec.own, *b.spec.pockets.values())
+    return any(label.startswith(o) for o in own) or any(e.name == label and e.own for e in b.spec.extras)
 
 
 def test_tilted_print_holds_every_component(board):
@@ -125,17 +127,23 @@ def test_control_board_datums():
 
 def test_control_board_is_a_box_per_side():
     """User, Dec 9: simpler geometry. Over the board up to the battery connector's top (3.6), under it down to
-    USB-C's bottom; the board's ends rest on the case outside the box under it."""
+    the next deepest after USB-C; USB-C a pocket of its own down to its bottom. The board's ends rest on the
+    case outside the box under it."""
     cb = control_board()
-    regions = {r.side: r for r in cb.regions()}
-    assert len(cb.regions()) == 2 and all(len(r.area.edges()) == 4 for r in regions.values())
-    assert regions["top"].height == pytest.approx(3.6 + 0.25, abs=0.01)
+    regions = {(r.side, r.pocket): r for r in cb.regions()}
+    assert set(regions) == {("top", None), ("bottom", None), ("bottom", "USB-C")}
+    assert all(len(r.area.edges()) == 4 for r in regions.values())
+    assert regions["top", None].height == pytest.approx(3.6 + 0.25, abs=0.01)
     usb = next(c for c in cb.components if c.label.startswith("UB227")).shape.bounding_box()
-    assert regions["bottom"].height == pytest.approx(-cb.thickness - usb.min.Z + 0.15, abs=0.01)
+    assert regions["bottom", "USB-C"].height == pytest.approx(-cb.thickness - usb.min.Z + 0.15, abs=0.01)
+    assert regions["bottom", None].height < regions["bottom", "USB-C"].height - 1.0  # the shield, the RGB LED
     board = cb.board.bounding_box()
-    under = regions["bottom"].area.bounding_box()
+    under = regions["bottom", None].area.bounding_box()
     assert under.min.X > board.min.X + 5 and under.max.X < board.max.X - 5  # ledges at both ends
     assert len(cb.keepout().faces()) <= 20
+    pocket = cb.pockets()["USB-C"]
+    assert (pocket - cb.keepout()).volume < 1e-6  # in the keepout
+    assert (pocket & cb.keepout(pockets=False)).volume < pocket.volume - 1.0  # and deeper than the rest
 
 
 def test_room_to_plug_the_battery():

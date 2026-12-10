@@ -71,6 +71,29 @@ def box(name: str, x0: float, y0: float, x1: float, y1: float, z0: float, z1: fl
 
 
 @dataclass(frozen=True)
+class Rounded(Prism):
+    """A box with its corners rounded by r, seen from above: true arcs (user, Dec 10: no segments). Its points
+    are the box's corners."""
+
+    r: float = 0.0
+
+    def face(self) -> Face:
+        from build123d import RectangleRounded
+
+        xs, ys = [x for x, _ in self.points], [y for _, y in self.points]
+        w, h = max(xs) - min(xs), max(ys) - min(ys)
+        return Pos((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2) * RectangleRounded(w, h, self.r).faces()[0]
+
+
+def rounded(name: str, x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, r: float) -> Prism:
+    """A box with its corners rounded by r, seen from above (true arcs)."""
+    r = min(r, (x1 - x0) / 2 - 0.01, (y1 - y0) / 2 - 0.01)
+    if r <= 0.01:
+        return box(name, x0, y0, x1, y1, z0, z1)
+    return Rounded(name, ((x0, y0), (x1, y0), (x1, y1), (x0, y1)), z0, z1, r)
+
+
+@dataclass(frozen=True)
 class KeyboardSpec:
     """One keyboard module (see the module docstring for the frame).
 
