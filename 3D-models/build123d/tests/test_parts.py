@@ -130,7 +130,8 @@ def test_control_board_is_a_box_per_side():
     """User, Dec 9: simpler geometry. Over the board up to the button's top (2.5), the battery connector and the
     room to plug it in a box of their own (3.6, Dec 11); under it down to the next deepest after USB-C; USB-C a
     pocket of its own down to its bottom. The board's ends rest on the case outside the box under it. The slab:
-    the board's box, USB-C's part past the edge a box of its own (no slot behind the rest of the edge)."""
+    the board's outline (user, Dec 11: the case right behind its edge), USB-C's part past the edge a box of its
+    own, the switch's notch filled where the boxes over and under the board both reach."""
     cb = control_board()
     regions = {(r.side, r.pocket, "GWF-125186-403342B3_1" in r.labels): r for r in cb.regions()}
     assert set(regions) == {("top", None, False), ("top", None, True), ("bottom", None, False), ("bottom", "USB-C", False)}
@@ -144,13 +145,19 @@ def test_control_board_is_a_box_per_side():
     room = cb.keepout()
     assert not room.is_inside(Vector(usb_c.min.X - 2.0, edge + 0.5, -0.5))  # case behind the board's edge
     assert room.is_inside(Vector(usb_c.center().X, edge + 0.5, -0.5))  # but USB-C's way out past it
+    left = cb.board.bounding_box().min.X + 20.0
+    rear = max(v.Y for v in cb.outline.vertices() if v.X < left)  # the board's rear edge away from USB-C's bump
+    for z in (1.0, -0.5, -2.0):  # over, beside and under the board: the case 0.15 behind its edge
+        assert room.is_inside(Vector(left, rear + 0.1, z)) == (z < 0) and not room.is_inside(Vector(left, rear + 0.2, z)), z
+    knob = cb.datums["slide_switch"].position  # in the switch's notch: room where the boxes over and under reach
+    assert room.is_inside(Vector(knob.X - 4.0, knob.Y - 0.5, -0.5))
     usb = next(c for c in cb.components if c.label.startswith("UB227")).shape.bounding_box()
     assert regions["bottom", "USB-C"].height == pytest.approx(-cb.thickness - usb.min.Z + 0.15, abs=0.01)
     assert regions["bottom", None].height < regions["bottom", "USB-C"].height - 1.0  # the shield, the RGB LED
     board = cb.board.bounding_box()
     under = regions["bottom", None].area.bounding_box()
     assert under.min.X > board.min.X + 5 and under.max.X < board.max.X - 5  # ledges at both ends
-    assert len(cb.keepout().faces()) <= 30  # 5 boxes and the slab with USB-C's piece past the edge
+    assert len(cb.keepout().faces()) <= 60  # 5 boxes and the slab (the outline's arcs) with USB-C's piece past the edge
     pocket = cb.pockets()["USB-C"]
     assert (pocket - cb.keepout()).volume < 1e-6  # in the keepout
     assert (pocket & cb.keepout(pockets=False)).volume < pocket.volume - 1.0  # and deeper than the rest

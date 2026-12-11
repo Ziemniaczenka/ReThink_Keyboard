@@ -2,7 +2,7 @@
 
 The 3D-printed parts are written in Python with [build123d](https://github.com/gumyr/build123d). Every dimension is a parameter: change a number, rerun the file, and it exports a new STEP file.
 
-The exported parts are in [3D-models/ReThink_adapter](../3D-models/ReThink_adapter/). You only need the steps below to change a part.
+The exported parts are in [3D-models/release](../3D-models/release/): a folder per keyboard (`T420/`: the case and the parts that go on it) and `universal/` for the parts every ReThink uses (the FFC guide). You only need the steps below to change a part.
 
 ## Files
 
@@ -15,14 +15,16 @@ The exported parts are in [3D-models/ReThink_adapter](../3D-models/ReThink_adapt
 | `3D-models/build123d/rethink_case/` | the case generator (WIP): frames, models of existing parts, cache, checks, removal moves (`moves.py`), gaps by print direction (`clearance.py`) |
 | `3D-models/build123d/rethink_case/parts/` | the parts that go into the case: Control Board, adapter board, batteries, screws. Each board file shows the board, its keepout and datums when you run it |
 | `3D-models/build123d/rethink_case/keyboard.py` | a ThinkPad keyboard as a few blocks: its pocket in the case (swept along the way it goes in) and a fit gauge |
-| `3D-models/build123d/rethink_case/keyboards/` | one file per keyboard (`t420.py`): its numbers. Run it to see the keyboard and its pocket, compare them with the Fusion prototype, export its fit gauge (into `3D-models/ReThink_case/`, not kept in git) and watch it go in |
+| `3D-models/build123d/rethink_case/keyboards/` | one file per keyboard (`t420.py`): its numbers. Run it to see the keyboard and its pocket, compare them with the Fusion prototype, export its fit gauge (into `3D-models/tests/T420/`, not kept in git) and watch it go in |
 | `3D-models/build123d/rethink_case/case.py` | the case: the parts' bays and their ways out, the stack-up (the bottom from the lowest part, parallel to the desk), the outline from the wall thicknesses, the body, its checks; the bars and panels that hold the parts (separate prints with snap fits), cable channels, the feet (front rubber, rear legs per angle), the top's profile in front of the keyboard |
-| `3D-models/build123d/rethink_case/cases/` | one file per case (`t420.py`): where the parts sit, the walls, the angles, the bars, panels, feet and profile. Run it to see the case, its stack-up and checks, a table of keyboard angles × print directions, test crops, and export the case, each bar and panel, the legs and the crops (previews, not kept in git yet) |
+| `3D-models/build123d/rethink_case/cases/` | one file per case (`t420.py`): where the parts sit, the walls, the angles, the bars, panels, feet and profile. Run it to see the case, its stack-up and checks, a table of keyboard angles × print directions, test crops, and watch it go together (Assembly), and export the case, each bar and panel, the legs (into `3D-models/release/T420/`) and the crops (into `3D-models/tests/T420/`, not kept in git) |
 | `3D-models/build123d/tests/` | tests of the case generator: run `pytest` in `3D-models/build123d` |
 | `3D-models/build123d/.cache/` | not in git: STEP files read once, sweeps, downloads. Delete it to clear it |
 | `3D-models/build123d/requirements.txt` | packages to install |
 | `3D-models/build123d/requirements.lock.txt` | the exact versions the parts were made with |
-| `3D-models/ReThink_adapter/` | exported STEP files (for CAD and for slicers) |
+| `3D-models/build123d/rethink_case/assembly.py` | the assembly as an animation in the viewer: the parts go in one step after another |
+| `3D-models/release/` | exported STEP files to print (for CAD and for slicers): a folder per keyboard, `universal/` for the FFC guide |
+| `3D-models/tests/` | not in git: test prints (fit gauges, crops of the case), a folder per keyboard |
 
 The board the parts are fitted to is the KiCad STEP export in `circuit/ReThink_adapter/`.
 
@@ -78,7 +80,7 @@ A part file is split into cells by `# %%` lines:
 
 1. Change the **default values** of the class parameters, for example `width: float = 24.5`. The defaults are the released part: the Export cell builds it with them.
 2. Run the whole file and check that the Check cell prints `collisions: none`.
-3. With `EXPORT = True` in the Export cell, the files in `3D-models/ReThink_adapter/` are updated. A file is rewritten only when its geometry changed, so git shows only real changes. Set `EXPORT = False` while experimenting.
+3. With `EXPORT = True` in the Export cell, the files in `3D-models/release/universal/` are updated. A file is rewritten only when its geometry changed, so git shows only real changes. Set `EXPORT = False` while experimenting.
 4. Commit the `.py` file together with the exported files.
 
 ## Printing

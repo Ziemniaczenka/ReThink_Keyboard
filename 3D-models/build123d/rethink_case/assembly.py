@@ -1,0 +1,120 @@
+"""The assembly as a movie in the viewer (ocp_vscode's Animation): the parts go in one step after another, each
+along its own way in (user, Dec 11).
+
+    Piece   a part: its shapes in K (where it rests) with their colours, the point it turns about (pivot) and the
+            axis through it ("x", "y" or "z")
+    Pose    where a piece is on its way: turned `angle` degrees (right-handed) about its axis through its pivot,
+            then moved by `at`; Pose() is where it rests
+    Movie   the pieces that stand still (the case) and the steps. In a step some pieces go from pose to pose
+            together, each leg `leg` seconds. A piece shows up at its first pose when its first step starts
+            (until then it waits far away), and stays at its last pose until it moves again
+    way_in  the poses along a way in: a bay's way out (slides) backwards, from `above` over where it ends
+
+The viewer turns an object about its own origin: each piece is a group placed at its pivot, its shapes inside
+placed back from it, so its turns are about the pivot. A track's moves add to where the group is.
+"""
+
+from dataclasses import dataclass
+from itertools import accumulate
+
+from build123d import Color, Compound, Pos, Shape, Vector
+
+AWAY = (0.0, 0.0, 2000.0)  # where a piece waits before its first step: out of sight
+
+
+@dataclass(frozen=True)
+class Pose:
+    at: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    angle: float = 0.0
+
+
+@dataclass(frozen=True)
+class Piece:
+    name: str
+    shapes: tuple[tuple[Shape, str, float], ...]  # (shape in K, colour, alpha)
+    pivot: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    axis: str = "z"
+
+
+def piece(name: str, shape: Shape, color: str, alpha: float = 1.0, pivot=(0.0, 0.0, 0.0), axis: str = "z", extra=()) -> Piece:
+    """A Piece of one shape (and `extra` (shape, colour, alpha) that go with it: a panel's windows)."""
+    return Piece(name, ((shape, color, alpha), *extra), tuple(pivot), axis)
+
+
+def way_in(removal, above: float = 20.0) -> list[Pose]:
+    """The poses along a way in: the way out's slides backwards, starting `above` over where they end."""
+    ends = list(accumulate((Vector(*m.vector) for m in removal), initial=Vector(0, 0, 0)))
+    start = ends[-1] + Vector(0, 0, above)
+    return [Pose(tuple(p)) for p in (start, *reversed(ends))]
+
+
+class Movie:
+    """The pieces and the steps (see the module docstring); `show()` puts it into the viewer and plays it."""
+
+    def __init__(self, name: str, still: tuple[Piece, ...] = ()):
+        self.name, self.still = name, still
+        self.pieces: dict[str, Piece] = {}
+        self.keys: dict[str, list[tuple[float, Pose | None]]] = {}  # None: away
+        self.steps: list[tuple[float, str]] = []
+        self.time = 0.0
+
+    def add(self, *pieces: Piece) -> None:
+        for p in pieces:
+            if p.name in self.pieces or any(s.name == p.name for s in self.still):
+                raise ValueError(f"two pieces called {p.name!r}")
+            self.pieces[p.name], self.keys[p.name] = p, [(0.0, None)]
+
+    def step(self, title: str, moves: dict[str, list[Pose]], leg: float = 1.0, pause: float = 0.4) -> None:
+        """The pieces in `moves` go through their poses together, in as many legs as the longest has."""
+        start = self.time
+        legs = max(len(poses) - 1 for poses in moves.values())
+        span = max(legs, 1) * leg
+        for name, poses in moves.items():
+            keys = self.keys[name]
+            if keys[-1][1] is None:  # its first step: from away to its first pose at once
+                if start > 0:
+                    keys.append((start - 0.001, None))
+                else:
+                    keys.clear()
+            keys.append((start, poses[0]))
+            for k, pose in enumerate(poses[1:], 1):
+                keys.append((start + span * k / (len(poses) - 1), pose))
+        self.steps.append((start, title))
+        self.time = start + span + pause
+
+    def compound(self) -> Compound:
+        """The pieces where they rest, each a group at its pivot, the still ones too."""
+        groups = []
+        for p in (*self.still, *self.pieces.values()):
+            children = []
+            for k, (shape, color, alpha) in enumerate(p.shapes):
+                child = Pos(*(-v for v in p.pivot)) * shape
+                child.label, child.color = (p.name if k == 0 else f"{p.name} ({k})"), Color(color, alpha)
+                children.append(child)
+            group = Compound(children=children, label=p.name)
+            group.location = Pos(*p.pivot)
+            groups.append(group)
+        return Compound(children=groups, label=self.name)
+
+    def tracks(self) -> list[tuple[str, str, list[float], list]]:
+        """(path, action, times, values) for the viewer: "t" moves (from where it rests), "rx"/"ry"/"rz" turns."""
+        found = []
+        for name, keys in self.keys.items():
+            path = f"/{self.name}/{name}"
+            times = [round(t, 3) for t, _ in keys]
+            found.append((path, "t", times, [list(AWAY) if p is None else list(p.at) for _, p in keys]))
+            if any(p is not None and p.angle for _, p in keys):
+                found.append((path, f"r{self.pieces[name].axis}", times, [0.0 if p is None else p.angle for _, p in keys]))
+        return found
+
+    def show(self, speed: float = 1.0) -> None:
+        """Into the viewer, and play it (the viewer's animation controls replay it)."""
+        from ocp_vscode import Animation, show
+
+        show(self.compound())
+        movie = Animation()
+        for path, action, times, values in self.tracks():
+            movie.add_track(path, action, times, values)
+        for t, title in self.steps:
+            print(f"{t:5.1f} s  {title}")
+        movie.animate(speed=speed)

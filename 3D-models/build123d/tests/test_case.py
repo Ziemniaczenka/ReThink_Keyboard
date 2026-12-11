@@ -50,6 +50,15 @@ def test_t420_case_is_valid(case):
     assert len(body.solids()) == 1
 
 
+def test_t420_underside_edge_chamfered(case):
+    """User, Dec 11: the underside's outer edge chamfered (it prints better than a fillet), walls.edge."""
+    e, x0 = case.walls.edge, case.extent[0]
+    z = case.bottom_z(x0 + 0.1, -60.0)
+    assert e == pytest.approx(1.0)
+    assert not case.body.is_inside(Vector(x0 + e / 2 - 0.1, -60.0, z + e / 2 - 0.1))  # cut off
+    assert case.body.is_inside(Vector(x0 + e / 2 + 0.1, -60.0, z + e / 2 + 0.1))  # a straight cut: just past it, case
+
+
 def test_t420_outline_is_the_prototypes(case):
     """Walls' defaults give the prototype's 293.7 wide around the same rooms; 6.6 deeper (176.2: the CB 6 further
     back, user Dec 10: its battery connector behind the keyboard's rear strip; the rear wall 0.6 thicker for the
@@ -379,6 +388,10 @@ def test_t420_top_panel(case):
     assert case.body.is_inside(Vector(switch.X + 1.5, switch.Y + 0.8, z0 - STOP - 0.3))  # its floor
     assert panel.bounding_box().max.Z == pytest.approx(top, abs=1e-3)
     assert SKIN < PANEL
+    h, by = BUTTON[0] / 2, switch.Y + 0.8  # bigger, its corners round (user, Dec 11)
+    assert BUTTON[0] >= 6.0
+    assert panel.is_inside(Vector(switch.X + h - 0.2, by, top - 0.1)) and not panel.is_inside(Vector(switch.X + h + 0.2, by, top - 0.1))
+    assert not panel.is_inside(Vector(switch.X + h - 0.1, by + h - 0.1, top - 0.1))  # the corner's arc: the slot there
     led = (cb.at * cb.part.datums["led_1"]).position
     w, _, wall = WINDOW  # the hole round the tunnels' block: HOLE wider all round (user, Dec 10: more room)
     assert not case.body.is_inside(Vector(led.X - w / 2 - wall - HOLE + 0.05, led.Y, z0 - 0.3))
@@ -389,8 +402,10 @@ def test_t420_rear_panel_and_slider(case):
     """The rear panel: an island in the rear face (flush, the case round it), open at the USB-C's mouth with a
     recess round it for the plug's overmold, a window for the RGB LED; an M snap at its right end, a tongue under
     the case at its left; the slider's round handle in its slot. The slider's body just behind the board's edge
-    (user, Dec 10), the case behind the rest of the edge (no slot: the board can't be pushed in)."""
-    from rethink_case.cases.t420 import COVER, HANDLE, OVERMOLD, REAR_PANEL, SLIDER, SWITCH_TRAVEL, TONGUE
+    (user, Dec 10), its fork just behind the edge of the board's notch and as high as the board (Dec 11), CEILING
+    over both, its channel's corners square; the case right behind the rest of the board's edge (Dec 11: its
+    outline, not its box)."""
+    from rethink_case.cases.t420 import CEILING, COVER, HANDLE, OVERMOLD, REAR_PANEL, SLIDER, SWITCH_TRAVEL, TONGUE, _board_edge
 
     cb = next(b for b in case.spec.bays if b.name == "control board")
     panel = case.bars["control board: rear panel"]
@@ -424,7 +439,18 @@ def test_t420_rear_panel_and_slider(case):
     z = board.center().Z
     assert slider.is_inside(Vector(knob.X - 4.0, board.max.Y + SLIDER[0] + 0.05, z))
     assert not slider.is_inside(Vector(knob.X - 4.0, board.max.Y + SLIDER[0] - 0.05, z))
-    assert case.body.is_inside(Vector(60.0, board.max.Y + 0.5, z))  # the case behind the board's edge
+    notch = _board_edge(cb, knob.X - 3.55, knob.X + 6.55)  # the board's edge in front of the fork
+    assert notch < board.max.Y - 4.0
+    assert slider.is_inside(Vector(knob.X - 2.0, notch + SLIDER[0] + 0.05, board.max.Z - 0.1))  # as high as the board
+    assert not slider.is_inside(Vector(knob.X - 2.0, notch + SLIDER[0] - 0.05, z - 1.0))  # a gap to the board
+    top, y1 = body.max.Z, board.max.Y + 1.0  # over the slider's body, in its channel
+    for x in (knob.X - 4.0, body.min.X - 0.1):  # the channel's corner square
+        assert not case.body.is_inside(Vector(x, y1, top + CEILING - 0.05)) and case.body.is_inside(Vector(x, y1, top + CEILING + 0.1)), x
+    y2 = board.max.Y - 1.0  # over the fork, behind the board's edge beside the notch
+    assert not case.body.is_inside(Vector(knob.X, y2, board.max.Z + CEILING - 0.05)) and case.body.is_inside(Vector(knob.X, y2, board.max.Z + CEILING + 0.1))
+    main = _board_edge(cb, 55.0, 65.0)  # the board's rear edge away from the notch and USB-C's bump
+    for zz in (board.max.Z + 1.0, z, board.min.Z - 1.0):  # the case right behind it, over, beside and under the board
+        assert case.body.is_inside(Vector(60.0, main + 0.3, zz)), zz
 
 
 def test_t420_bars_print(case):
@@ -447,6 +473,9 @@ def test_t420_cable_channels(case):
     a, c = (ab.at * ab.part.board).bounding_box(), (cb.at * cb.part.board).bounding_box()
     for y in (a.max.Y + 3.0, (a.max.Y + c.min.Y) / 2, c.min.Y - 25.0):
         assert not case.body.is_inside(Vector(x, y, -1.0)), y
+    for y in (c.min.Y - 3.0, c.min.Y - 10.0):  # the tunnel goes on under the CB bar (user, Dec 11)
+        low = case.bottom_z(x, y) + FFC_FLOOR
+        assert not case.body.is_inside(Vector(x, y, low + 0.2)) and case.body.is_inside(Vector(x, y, low - 0.3)), y
     floor = case.bottom_z(x, -50.0) + FFC_FLOOR  # the tunnel: down to FFC_FLOOR over the underside (user, Dec 10)
     assert not case.body.is_inside(Vector(x, -50.0, floor + 0.2)) and case.body.is_inside(Vector(x, -50.0, floor - 0.3))
     for name, y, rib, board in (("adapter board", a.max.Y + 3.0, a.max.Y + 0.75, a), ("control board", c.min.Y - 3.0, c.min.Y - 0.75, c)):
@@ -474,6 +503,67 @@ def test_t420_flat_bay(case):
     assert not case.body.is_inside(Vector(room.min.X - 0.5, -5.0, floor + 0.3))  # the flat bay over it
     assert not case.body.is_inside(Vector(room.min.X - 0.5, 5.0, floor + 1.0))  # the battery cable's channel
     assert case.body.is_inside(Vector(room.min.X - 0.5, 5.0, floor - 0.3))  # the wall under it
+
+
+def test_t420_control_board_bar(case):
+    """User, Dec 11: its right hook wider towards -X, from just right of the 2.54 header (R5 under its last column is
+    further in than the hook reaches); a pit in front of its right end, past the CB's way, to lift it by."""
+    from rethink_case.cases.t420 import LIP
+
+    cb = next(b for b in case.spec.bays if b.name == "control board")
+    b = (cb.at * cb.part.board).bounding_box()
+    bar = case.bars["control board: bar"]
+    z, tip = b.max.Z + BAR_GAP + 0.5, b.min.Y + LIP - 0.2  # in the hooks, over the board
+    assert bar.is_inside(Vector(b.max.X - 7.4, tip, z)) and bar.is_inside(Vector(b.max.X - 2.0, tip, z))
+    assert not bar.is_inside(Vector(b.max.X - 9.0, tip, z)) and not bar.is_inside(Vector(b.max.X - 7.4, b.min.Y + LIP + 0.2, z))
+    front, base = bar.bounding_box().min.Y, b.max.Z + BAR_GAP
+    rx = case.snaps["control board: bar"][1][0].position.X  # its right pin
+    for zz in (base - 1.0, base + 1.0):  # the pit: from under its underside up into the keyboard's room
+        assert not case.body.is_inside(Vector(rx, front - 2.0, zz)), zz
+
+
+def test_t420_assembly_movie(case):
+    """User, Dec 11: every part goes in, step by step, in the viewer. The movie's paths as the viewer makes them,
+    every track through the viewer's own checks; every piece moves, in time order, and ends where it rests. The
+    keyboard's pose at the end of its way out (turned about its pivot, then moved) is where the way out takes it."""
+    from build123d import Axis
+    from ocp_tessellate.convert import to_ocpgroup
+    from ocp_viewer_core.animation import Animation
+    from ocp_viewer_core.show import _collect_paths
+
+    from rethink_case.assembly import Pose
+    from rethink_case.cases.t420 import assembly_movie
+
+    movie = assembly_movie(case)
+    paths = _collect_paths(to_ocpgroup(movie.compound())[0], "")
+
+    class Viewer:
+        def get_last_paths(self):
+            return paths
+
+    film = Animation(Viewer())
+    for track in movie.tracks():
+        film.add_track(*track)
+    assert set(movie.pieces) >= {*BARS, "control board", "battery", "adapter board", "keyboard", "screw 1", "screw 2"}
+    for name, keys in movie.keys.items():
+        times = [t for t, _ in keys]
+        assert len(keys) > 2 and keys[-1][1] == Pose(), name
+        assert times == sorted(times) and len(set(times)) == len(times), name
+    assert 20.0 < film.max_duration < 60.0
+    kb, piece = case.keyboard, movie.pieces["keyboard"]
+    out = next(p for _, p in movie.keys["keyboard"] if p is not None and p.angle and p.at[2] == 0)  # pushed in, tilted
+    moved = Pos(*out.at) * kb.body().rotate(Axis(piece.pivot, (1, 0, 0)), out.angle)
+    assert tuple(moved.bounding_box().min) == pytest.approx(tuple(kb.placed().bounding_box().min), abs=1e-3)
+
+
+def test_export_folders():
+    """User, Dec 11: in 3D-models, release/ (the parts to print, a folder per keyboard and universal/) and tests/
+    (test geometry: fit gauges, crops), next to build123d/."""
+    from rethink_case import RELEASE, TESTS
+
+    assert RELEASE.parent == TESTS.parent and RELEASE.parent.name == "3D-models" and (RELEASE.parent / "build123d").is_dir()
+    assert (RELEASE.name, TESTS.name) == ("release", "tests")
+    assert (RELEASE / "universal" / "ffc_guide.step").is_file()
 
 
 def test_t420_control_board_clear_of_the_keyboard(case):

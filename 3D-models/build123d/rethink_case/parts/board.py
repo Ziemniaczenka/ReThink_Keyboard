@@ -22,10 +22,11 @@ THE KEEPOUT (semi-automatic, the user's way):
     boxes  (BoardSpec.boxes) instead: on each side ONE box around everything on it, as high as the
            tallest; own blocks and pockets get a box of their own. The simplest negative: one ceiling over
            the board, one floor under its parts, and swept along the way out it stays a few boxes (the
-           Control Board, user Dec 9). The slab is the outline's box too, and each part past the board's
-           edge (USB-C) its own box: no slot along the rest of that edge (user, Dec 10: the board can't be
-           pushed in there). Under the board its ends, outside the parts' box, rest on the case; lips and
-           ledges narrower than MIN_LIP go.
+           Control Board, user Dec 9). The slab follows the board's outline (user, Dec 11: the case right
+           behind its edge), its notches filled where the boxes over and under the board both reach, and
+           each part past the board's edge (USB-C) has its own box: no slot along the rest of that edge (user,
+           Dec 10: the board can't be pushed in there). Under the board its ends, outside the parts' box,
+           rest on the case; lips and ledges narrower than MIN_LIP go.
 Prisms only (level tops, upright walls): simple for printing, fast and safe for solidsweep.
 
 THE GAPS: see clearance.py. Two sets: BOARD for the slab (the case holds the board: 0.15 at its edges,
@@ -322,17 +323,29 @@ class Board:
         return found
 
     def _slab_face(self, gaps: Gaps, parts: Gaps) -> Shape:
-        """The board's outline grown by the side gaps (clearance.grow), and the "edge" footprints grown. Boxes:
-        the outline's box (its notches and round corners don't matter), each edge footprint a box of its own
-        (not one box round all: that left a slot behind the board's whole edge, user Dec 10)."""
+        """The board's outline grown by the side gaps (clearance.grow), and the "edge" footprints grown (each a
+        box of its own). Boxes: the outline itself too (user, Dec 11: the case right behind the board's edge, not
+        behind its box: the Control Board sticks out round its USB-C only), its notches filled where the parts'
+        boxes are over and under them both (no thin layer of case left between them)."""
         face = grow(self.outline, gaps)
-        if self.spec.boxes:
-            b = face.bounding_box()
-            face = _rectangle(b.min.X, b.min.Y, b.max.X, b.max.Y)
         for f in self.footprints():
             if f.side == "edge":
                 face = face + _polygon(_grown([f], parts))
-        return face.clean() if self.spec.boxes else face
+        if not self.spec.boxes:
+            return face
+        b = face.bounding_box()
+        shared = {}  # side -> the box round its shared footprints, as in _box_regions
+        for side in SIDES:
+            members = [f for f in self.footprints() if f.side == side and not f.own]
+            if members:
+                xs, ys = zip(*_grown(members, parts))
+                shared[side] = (min(xs), min(ys), max(xs), max(ys))
+        if len(shared) == 2:
+            (ax0, ay0, ax1, ay1), (bx0, by0, bx1, by1) = shared.values()
+            x0, y0, x1, y1 = max(ax0, bx0, b.min.X), max(ay0, by0, b.min.Y), min(ax1, bx1, b.max.X), min(ay1, by1, b.max.Y)
+            if x0 < x1 and y0 < y1:
+                face = face + _rectangle(x0, y0, x1, y1)
+        return face.clean()
 
     def keepout(self, board: Clearance = BOARD, parts: Clearance = PARTS, up=(0, 0, 1), pockets: bool = True) -> Part:
         """The room the board needs: the slab (board gaps) and the regions (parts gaps), for the printer's

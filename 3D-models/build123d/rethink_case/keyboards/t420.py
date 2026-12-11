@@ -209,11 +209,11 @@ if __name__ == "__main__":
     print(f"pocket valid {pocket.is_valid}, problems {problems(pocket)}, {len(pocket.faces())} faces")
     print(f"the way out: in the pocket all the way: {(kb.placed() - pocket).volume < 1e-6}")
 
-# %% Fit gauge: export into 3D-models/ReThink_case (STEP and 3MF), print flat as it lies
+# %% Fit gauge: export into 3D-models/tests/T420 (STEP and 3MF: test geometry), print flat as it lies
 if __name__ == "__main__":
     from cad_tools import export
 
-    from rethink_case import EXPORTS
+    from rethink_case import TESTS
 
     EXPORT = True  # True: export on every run (a file changes only when the geometry did)
     gauge = kb.fit_gauge()
@@ -226,7 +226,7 @@ if __name__ == "__main__":
     objs, names, alphas = zip(*rows)
     show(*objs, names=list(names), alphas=list(alphas))
     if EXPORT:
-        export(gauge, EXPORTS / "T420_fit_gauge", formats=("step", "3mf"))
+        export(gauge, TESTS / "T420" / "T420_fit_gauge", formats=("step", "3mf"))
 
 # %% The way in: the keyboard at each stage over the fit gauge, and (ANIMATE) as a movie in the viewer
 if __name__ == "__main__":

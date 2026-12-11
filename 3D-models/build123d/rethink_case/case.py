@@ -11,7 +11,7 @@ The skeleton (M3), what the features (M5) go into:
                lowest room, `pocket_floor` under a part's pocket (the CB's USB-C), and low enough for the
                screw heads to sink in (its "set by" says which)
     outline    a rectangle with round corners around every room, the walls added: `side` left and right,
-               `front`, `rear`. The underside's outer edge rounded (`edge`)
+               `front`, `rear`. The underside's outer edge chamfered (`edge`)
     body       the outline from the bottom up to the top, less the rooms, the layers and the screws' holes,
                all cut at once
     standoffs  under each screwed post the case stays solid, unless a bay's way passes there: standoffs() says
@@ -74,7 +74,7 @@ class Walls:
     pocket_floor: float = 0.8  # under a part's pocket (BoardSpec.pockets: the CB's USB-C), at least (user, Dec 9)
     corner: float = 3.0  # the outline's corners, seen from above
     min_layer: float = 1.0  # a level layer of case thinner than this between two rooms goes (5 layers of 0.2)
-    edge: float = 0.0  # the underside's outer edge rounded by this (user, Dec 10: no sharp edge; 0: none)
+    edge: float = 0.0  # the underside's outer edge chamfered by this (user, Dec 10: no sharp edge; Dec 11: a chamfer; 0: none)
 
 
 @dataclass(frozen=True, eq=False)
@@ -399,17 +399,18 @@ class Case:
         return self._profiled(block) if self.spec.profile else block
 
     def _edged(self, block: Part) -> Part:
-        """The block with the underside's outer edge rounded by walls.edge."""
+        """The block with the underside's outer edge chamfered by walls.edge (user, Dec 11: a chamfer prints
+        better than a fillet there)."""
         n = self.bottom.z_dir
         solid = block.solids()[0]
         under = max((f for f in solid.faces() if f.geom_type.name == "PLANE" and f.normal_at(f.center()).dot(n) < -0.999), key=lambda f: f.area)
         try:
-            filleted = solid.fillet(self.walls.edge, under.edges())
-            if filleted.is_valid:
-                return Part(Compound([filleted]).wrapped)  # Part(solid.wrapped) has no volume
+            chamfered = solid.chamfer(self.walls.edge, None, under.edges())
+            if chamfered.is_valid:
+                return Part(Compound([chamfered]).wrapped)  # Part(solid.wrapped) has no volume
         except ValueError:  # OCCT says no
             pass
-        self.notes.append(f"the {self.walls.edge} fillet round the underside failed, left out")
+        self.notes.append(f"the {self.walls.edge} chamfer round the underside failed, left out")
         return block
 
     def _profiled(self, block: Part) -> Part:

@@ -11,11 +11,16 @@
     parts/        the parts that go in (boards, batteries, screws), keyboards/ one file per keyboard,
     cases/        one file per case (layout, walls, angles)
 
-EXPORTS: where a variant's file writes its STEP and 3MF files (3D-models/ReThink_case). Import it in the cell
-that exports: a module-level LIB of another file's cells (the Interactive Window shares one console) can't
-send them elsewhere.
+Where a variant's file writes its STEP and 3MF files (user, Dec 11), in 3D-models:
+    RELEASE   the parts to print, a folder per keyboard (release/T420) and one for the parts every keyboard
+              uses (release/universal: the adapter board's FFC guide)
+    TESTS     test geometry, a folder per keyboard (tests/T420): fit gauges, crops of the case
+Import them in the cell that exports: a module-level LIB of another file's cells (the Interactive Window shares
+one console) can't send them elsewhere.
 """
 
 from pathlib import Path
 
-EXPORTS = Path(__file__).resolve().parents[2] / "ReThink_case"
+MODELS = Path(__file__).resolve().parents[2]  # ...\3D-models
+RELEASE = MODELS / "release"
+TESTS = MODELS / "tests"

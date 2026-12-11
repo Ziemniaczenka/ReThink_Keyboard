@@ -1,4 +1,4 @@
-"""The T420 case (M3, M4, M5 fourth try, M7 first try: off): the keyboard (keyboards/t420.py) and the parts under
+"""The T420 case (M3, M4, M5 fifth try, M7 first try: off): the keyboard (keyboards/t420.py) and the parts under
 it, laid out as in the Fusion prototype (user, Dec 9: "prototype layout is good and optimal"), with its features.
 
 Layout, in the keyboard frame K (keyboard.py), from the prototype's assembly (ReThink_T420.step):
@@ -15,19 +15,20 @@ Layout, in the keyboard frame K (keyboard.py), from the prototype's assembly (Re
                    post 1's room, up over the case under post 1 (its boss stays in the case), back the rest
                    of 20, then up
 Walls: the prototype's, the rear 0.6 thicker (the rear panel's sockets), the floor 2.15 (user, Dec 10: thicker;
-the AB bar's sockets under it, the rear panel's wall under the USB-C), the underside's edge rounded 0.5. Angles:
+the AB bar's sockets under it, the rear panel's wall under the USB-C), the underside's edge chamfered 1.0 (user,
+Dec 11: a chamfer prints better). The case right behind the CB's edge (its outline: no slot behind it). Angles:
 kb_angle 0 (flat: the user's choice, Dec 10, the angle from the rear legs) and 3. Printed on its bottom (as it
 stands on the desk). All stay parameters.
 
-Features (M5 fourth try, user Dec 10: rounded corners, the bars simpler, the battery's envelope a case):
+Features (M5 fifth try; user Dec 10: rounded corners, the bars simpler, the battery's envelope a case):
     bars           a flat plate per board and for the battery (BAR thick, printed on its top face, the pins up),
                    its corners rounded (nothing to catch on), an M pin at each end into a socket in the case, the
                    case open over it up to the keyboard. The boards' bars: the underside on the part's top,
                    trapezoid hooks over its edge (45° both sides), a rib along the edge (the part's thickness: it
                    can't slide out), a cutout under the top skin for the FFC cables (through the rib: the bar
                    bridges them). The CB's: one rectangle in front of the board, from the flat bay to past the
-                   board's right end (it covers the FFC cables); it lifts from the empty way in front of it (the
-                   finger room). The AB's: behind the board on the shelf round post 1, a slot round the post (it
+                   board's right end (it covers the FFC cables), its right hook wide (user, Dec 11); it lifts from
+                   the empty way in front of it (the finger room). The AB's: behind the board on the shelf round post 1, a slot round the post (it
                    moves on the keyboard's way in), its pins in the middle between finger cutouts at its sides.
                    The battery's: a plain bar in front of the envelope (it only stops it sliding out), under the
                    keyboard's cables
@@ -41,7 +42,7 @@ Features (M5 fourth try, user Dec 10: rounded corners, the bars simpler, the bat
                    edge (AB_LIP), 0.5 of case over its sides
     CB top panel   a rounded island in the case's top, as long as the rear panel: 4 windows over the status LEDs
                    (a tunnel each in one block; translucent caps), a button over the tact switch on 4 bridges at
-                   45° from its chamfered corners, hidden under its skin (a lower level in the case stops it, a
+                   45° from its round corners, hidden under its skin (a lower level in the case stops it, a
                    plunger presses the switch), an M snap at its right end, a tongue under the case at its left.
                    It goes in tilted (the holes for its tunnels and plunger take the turn, with room round them)
     CB rear panel  a rounded island in the rear face: the USB-C opening (a recess round it for the plug's
@@ -49,12 +50,13 @@ Features (M5 fourth try, user Dec 10: rounded corners, the bars simpler, the bat
                    slot (chamfered) in a frame. A tongue at its left end under the recess's end (the CB higher
                    leaves no room for a snap there), an M snap at its right (beside the CB's room). It goes in
                    turned: the left end first, slid left, the right end pressed in
-    switch slider  in a channel behind the CB (the case above and below), a fork under the board round the
-                   switch's knob, its body from just behind the board's edge (user, Dec 10: 0.15) to the rear
-                   panel, a round handle 1 proud of the rear face, its end rounded; its body covers the slot at
-                   both ends of its travel
-    channels       the FFC cables from the AB to the CB (under the AB bar, a tunnel down to 1.5 over the
-                   underside, under the CB bar)
+    switch slider  in a channel behind the CB (the case above and below, CEILING over it, its corners square),
+                   a fork in the board's notch round the switch's knob (0.15 from the board, as high as its top),
+                   its body from just behind the board's edge (user, Dec 10: 0.15) to the rear panel, a round
+                   handle 1 proud of the rear face, its end rounded; its body covers the slot at both ends of its
+                   travel
+    channels       the FFC cables from the AB to the CB (under the AB bar, a tunnel down to 2.0 over the
+                   underside all the way under the CB bar)
     feet           rubber in 2 slots along the front (the legs: off, the user sketches them)
     profile (M7)   the palm rest lower at the front, rounded corners and edges (PROFILE: off, the user sketches it)
 
@@ -63,10 +65,10 @@ the keyboard's connector later), its bar (press the pins in). The battery in its
 bar. The CB (down in front, back 21), its bar. The switch slider from the rear (its fork onto the knob), moved to
 its USB-C end; the rear panel: its left end in, slid left 1.6 (its tongue under the case), its right end pressed
 in. The top panel (tilted, its left tongue first, then press the right end down). The rubber (press in). The
-keyboard, its screws.
+keyboard, its screws. The Assembly cell plays it in the viewer (assembly_movie: the CB's side first).
 
-Cells: Setup → The case → Preview → Stack-up → Check → Angles → Crops → Export. All but the first two run only
-when you run THIS file.
+Cells: Setup → The case → Preview → Assembly → Stack-up → Check → Angles → Crops → Export. All but the first two
+run only when you run THIS file.
 """
 
 # %% Setup
@@ -80,7 +82,7 @@ LIB = Path(__file__).resolve().parents[2]  # ...\3D-models\build123d, the folder
 if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every rerun
     sys.path.insert(0, str(LIB))
 
-from build123d import Pos  # noqa: E402
+from build123d import Pos, Vector  # noqa: E402
 
 from rethink_case.case import BAR_GAP, BarSpec, Bay, Case, CaseSpec, Feet, Profile, Walls  # noqa: E402
 from rethink_case.clearance import BOARD, KEYBOARD  # noqa: E402
@@ -138,7 +140,7 @@ HALF = 4.25  # an M socket's block (8.5 x 7.0 at beta 90): its half, either way
 BAR_SKIN = 0.8  # a bar's top over the cutout for the FFC cables (bridged)
 FINGER = 10.0  # the cutouts to lift a bar by (user, Dec 10: a finger, open up to the keyboard)
 POST_SLOT = (0.5, 1.5)  # post 1 moves this far forward and back through the AB bar on the keyboard's way in
-FFC_FLOOR = 1.5  # the FFC cables' tunnel goes down to this over the underside (user, Dec 10: 1 to 2)
+FFC_FLOOR = 2.0  # the FFC cables' tunnel goes down to this over the underside (user, Dec 10: 1 to 2; Dec 11: 2)
 AB_LIP = 2.0  # the AB's ceiling lower over its front edge (a rectangle): the rest one level
 PANEL = 1.6  # the CB's top panel: its thickness, in a pocket in the case's top
 PANEL_SNAP = "M"  # the panels' snap fits
@@ -149,8 +151,8 @@ ISLAND = 2.0  # their corners, rounded
 WINDOW = (3.0, 0.8, 1.2)  # the status LEDs' windows: rounded square's side, the translucent cap's thickness, the
 # tunnels' block's walls round them
 HOLE = 0.4  # round the top panel's tunnels' block and plunger in their holes (user, Dec 10: more room to tilt in)
-BUTTON = (5.0, 0.4, 1.0)  # the CB's button: its square's side, the slot round it, its corners' chamfers (the
-# bridges meet them square)
+BUTTON = (6.0, 0.4, 1.0)  # the CB's button: its square's side (user, Dec 11: bigger), the slot round it, its
+# corners' fillets (user, Dec 11: not chamfers; the bridges meet the arcs' middles)
 BRIDGE = (1.0, 0.4, 3.5)  # its 4 bridges, at 45° from its corners (90° apart; user, Dec 10: about 1 wide, 1 to 3
 # layers): width, thickness (the panel's underside: not on the bed), length
 SKIN = 0.6  # the panel's top skin over the bridges' pockets: they don't show
@@ -160,7 +162,7 @@ STOP = 0.4  # the button's travel to the case under it (the lower level): the sw
 TILT_IN = 6.0  # degrees: the top panel goes in tilted, its tongue first; the holes for its tunnels and plunger
 # take the turn (its M pin clears the case's top at 3.5)
 REAR_PANEL = 1.2  # the CB's rear panel: its thickness, in a recess in the rear face (the wall in front of it 0.85)
-REAR_LOW = 1.7  # its bottom over the case's underside (the case under it 1.6: the underside's edge is rounded)
+REAR_LOW = 1.7  # its bottom over the case's underside (the case under it 1.6: the underside's edge is chamfered 1.0)
 RGB_WINDOW = 3.0  # the RGB LED's window: a rounded square (user, Dec 10), its tunnel as big
 CAP = 0.8  # the RGB window's translucent cap: its thickness
 OVERMOLD = (12.0, 6.5, 0.6)  # a recess round the USB-C opening for the plug's overmold: width, height, depth. The
@@ -171,15 +173,17 @@ TURN_IN = 4.0  # degrees: the rear panel's right end out while its left end goes
 HANDLE = (4.0, 1.0, 0.5, 0.8)  # the switch slider's round handle (user, Dec 10): its diameter, how far it stands
 # out of the rear face, the chamfer round its slot, its end rounded
 COVER = 1.0  # the slider's body covers its slot this far at both ends of its travel: no look inside
-SLIDER = (0.15, 1.0)  # its body behind the board's edge (user, Dec 10: 0.1 to 0.2), its corners rounded
+SLIDER = (0.15, 1.0)  # its body behind the board's edge (user, Dec 10: 0.1 to 0.2; Dec 11: its fork too), its
+# corners rounded (its channel's aren't: a ceiling bridges better square)
+CEILING = 0.3  # over the slider and its fork, under the case (user, Dec 11: 0.2 to 0.3; a bridge sags, it mustn't lock)
 SWITCH_TRAVEL = 3.0  # the slide switch's knob slides 3 mm along +X, towards USB-C (user, Dec 9)
 FEET = Feet(  # rubber in 2 slots along the front; the legs off (user, Dec 10: they'll sketch them)
     slots=((-120.0, -40.0), (40.0, 120.0)),
     legs=(),
 )
-WALLS = Walls(rear=2.05, floor=2.15, edge=0.5)  # the prototype's, the rear 0.6 thicker: the rear panel's recess and
+WALLS = Walls(rear=2.05, floor=2.15, edge=1.0)  # the prototype's, the rear 0.6 thicker: the rear panel's recess and
 # the case in front of it. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its underside
-# (-2.9). The underside's edge rounded (user, Dec 10: 0.5)
+# (-2.9). The underside's edge chamfered (user, Dec 11: 1.0, a chamfer prints better than a fillet)
 PROFILE = None  # M7 first try (off, user Dec 10: they'll sketch a better one): dict(drop=2.5, dip=1.5, corner=2.0,
 # edge=1.0) for the palm rest 2.5 lower at the front, 1.5 more in front of the arrow keys, the case's corners at the
 # opening rounded R2, the outer top edges R1
@@ -269,7 +273,7 @@ def control_board_bar(kb, bay, left_y: float) -> BarSpec:
     Its pins at its ends: the left one in the flat bay (at `left_y`: behind the battery bar's), the right one past
     the board's room; the sockets in the case. A cutout under its top skin for the FFC cables, through the rib: it
     bridges them. The case open over it up to the keyboard's rear strip; it lifts from the empty way in front of
-    it (the finger room, 7.5 deep)."""
+    it (the finger room), and past the board's right end from a pit in front of it (user, Dec 11)."""
     b, room = _placed(bay, bay.part.board), _placed(bay, bay.part.keepout(pockets=False))
     base = b.max.Z + BAR_GAP
     top = base + BAR
@@ -279,7 +283,9 @@ def control_board_bar(kb, bay, left_y: float) -> BarSpec:
     lx, rx = room.min.X - CLEAR - HALF, room.max.X + CLEAR + HALF
     x0, x1 = lx - TAB, rx + TAB
     tip = b.min.Y + LIP
-    hooks = ((b.min.X + LIP, b.min.X + 6.55, tip), (b.max.X - 3.95, b.max.X - LIP, tip))  # the left one to the small parts
+    # the left one to the small parts; the right one from 0.4 right of the last header column (x 125.0; user, Dec 11:
+    # wider, R5 under the column is further in than LIP), over the mounting hole's pad
+    hooks = ((b.min.X + LIP, b.min.X + 6.55, tip), (b.max.X - 8.0, b.max.X - LIP, tip))
     c0, c1 = _ffc_way(bay, "FP243A")
     return BarSpec(
         bay.name,
@@ -290,6 +296,9 @@ def control_board_bar(kb, bay, left_y: float) -> BarSpec:
         ),
         cuts=(box("FFC cables", c0, front - 1.0, c1, back + 1.0, b.min.Z - 1.0, top - BAR_SKIN),),
         snaps=((lx, left_y, base), (rx, (front + back) / 2, base)),
+        # past the CB's way in front of it, the case stood up to the keyboard in front of its right end (user,
+        # Dec 11: no finger room there): a pit, from under its underside up into the keyboard's room
+        pry=(rounded("right finger", room.max.X - 0.2, front - 5.0, x1 + BAR_GAP + 0.05, front - 0.05, base - 1.5, strip + 0.1, 1.0),),
         room=(_open_over("over the bar", x0, front, x1, back, top, strip),),
         snap=SNAP,
         socket="case",
@@ -434,15 +443,16 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
     """A rounded island in the case's top behind the keyboard, over the CB's right end, x0..x1 (user, Dec 10: as
     long as the rear panel). The status LEDs' windows: one block under the panel, a tunnel in it down to each
     LED (walls between them: no light from one to the next), through a big hole in the case; each tunnel's top a
-    translucent cap (a second material). The button over the tact switch: a square with chamfered corners in a
-    slot, hung on 4 bridges at 45° from its corners (user, Dec 10: 90° apart, about 1 wide), at the panel's
-    underside in pockets under its top skin: not on the bed (it prints on its top face) and they don't show. Its
+    translucent cap (a second material). The button over the tact switch: a square with round corners (user,
+    Dec 11: bigger, fillets) in a slot, hung on 4 bridges at 45° from its corners (user, Dec 10: 90° apart,
+    about 1 wide), at the panel's underside in pockets under its top skin: not on the bed (it prints on its top
+    face) and they don't show. Its
     plunger goes down through a small hole to the switch; the case under the button is STOP lower (the lower
     level), so it stops there before it presses the switch too hard. One M snap at its right end, in the middle
     of its depth (user, Dec 10); a tongue at its left end goes under the case's top. It goes on after the CB and
     the rear panel: tilted TILT_IN, the tongue first, then the right end pressed down: the holes for the tunnels
     and the plunger take the turn, HOLE round them."""
-    from build123d import Axis, Face, Kind, Wire, extrude, offset
+    from build123d import Axis, Kind, RectangleRounded, extrude, offset
 
     top, part = kb.spec.lip_top, bay.part
     z0 = top - PANEL
@@ -456,27 +466,27 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
     w, cap, wall = WINDOW
     tunnels = rounded("tunnels", leds[0].X - w / 2 - wall, leds[0].Y - w / 2 - wall, leds[-1].X + w / 2 + wall, leds[-1].Y + w / 2 + wall, bottom, z0 + 0.1, wall)
     plunger = box("plunger", switch.X - PLUNGER[0] / 2, switch.Y - PLUNGER[0] / 2, switch.X + PLUNGER[0] / 2, switch.Y + PLUNGER[0] / 2, switch.Z + PLUNGER[1], z0 + 0.1)
-    side, slot, ch = BUTTON
+    side, slot, fr = BUTTON
     width, thick, length = BRIDGE
     bx, by = switch.X, switch.Y + 0.8  # the button: the plunger 0.8 in front of its middle (room for the bridges)
     h = side / 2
-    octagon = [(-h + ch, -h), (h - ch, -h), (h, -h + ch), (h, h - ch), (h - ch, h), (-h + ch, h), (-h, h - ch), (-h, -h + ch)]
-    button = Face(Wire.make_polygon([(bx + x, by + y, 0) for x, y in octagon], close=True))
-    around = offset(button, slot, kind=Kind.INTERSECTION).faces()[0]  # the slot's outline: its chamfers parallel
+    button = (Pos(bx, by, 0) * RectangleRounded(side, side, fr)).faces()[0]
+    around = offset(button, slot, kind=Kind.ARC).faces()[0]  # the slot's outline: its arcs round the button's
+    mid = h - fr + fr / math.sqrt(2)  # the middle of a corner's arc, from the button's middle along X and Y
 
     def prism(face, za, zb):
         return Pos(0, 0, za) * extrude(face, amount=zb - za)
 
     ring = prism(around, z0 - 1.0, top + 1.0) - prism(button, z0 - 2.0, top + 2.0)
     pockets, bridges, ends = [], [], []
-    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):  # from the middle of each chamfer, out at 45°
-        mx, my, d = bx + sx * (h - ch / 2), by + sy * (h - ch / 2), (sx / math.sqrt(2), sy / math.sqrt(2))
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):  # from the middle of each corner's arc, out at 45°
+        mx, my, d = bx + sx * mid, by + sy * mid, (sx / math.sqrt(2), sy / math.sqrt(2))
         end = (mx + d[0] * (slot + length), my + d[1] * (slot + length))
         ends.append(end)
         pockets.append(_along((mx, my), end, width + 2 * slot, z0 - 1.0, top - SKIN))
         bridges.append(_along((mx - d[0] * 0.5, my - d[1] * 0.5), (end[0] + d[0] * 0.3, end[1] + d[1] * 0.3), width, z0, z0 + thick))
     under = prism(around, z0 - STOP, z0 + 0.01)
-    stop = under + [_along((bx + sx * (h - ch / 2), by + sy * (h - ch / 2)), e, width + 2 * slot, z0 - STOP, z0 + 0.01) for (sx, sy), e in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ends)]
+    stop = under + [_along((bx + sx * mid, by + sy * mid), e, width + 2 * slot, z0 - STOP, z0 + 0.01) for (sx, sy), e in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ends)]
     px, py = x1 - TAB - 0.75, yc  # the pin: its socket beside the CB's room, in front of the rear panel's
     pivot = Axis((x0, 0, z0 + 0.8), (0, 1, 0))  # the tongue's top at the pocket's left end: it turns there
     grown = [_extruded(rounded("tunnels", *_grown(tunnels, HOLE), tunnels.r + HOLE)), _extruded(box("plunger", *_grown(plunger, HOLE)))]
@@ -660,38 +670,50 @@ def _mouth_z(bay, usb) -> float:
     return cut.bounding_box().center().Z
 
 
+def _board_edge(bay, x0: float, x1: float) -> float:
+    """The board's rear edge over x0..x1 in K: its outline's furthest back there (in a notch, the notch's edge)."""
+    from build123d import Box, Location
+
+    outline = bay.at * bay.part.outline
+    b = outline.bounding_box()
+    return (outline & Box(x1 - x0, b.size.Y + 2.0, 2.0).moved(Location(((x0 + x1) / 2, b.center().Y, b.center().Z)))).bounding_box().max.Y
+
+
 def switch_slider(kb, bay, rear: float, hs: float) -> BarSpec:
     """The slide switch's slider (user, Dec 10: the sketch): in a channel in the case behind the CB's rear edge
-    (the case above and below it, the board in front, the rear panel behind keep it there), a fork under the
-    board round the switch's knob, a body from SLIDER[0] behind the board's edge (user, Dec 10) to the rear panel
-    that covers the panel's slot at both ends of its travel (no look inside), its corners rounded, a round handle
-    at `hs` out through the slot, HANDLE[1] proud of the rear face, its end rounded. It goes in from the rear after
-    the CB (its fork slides onto the knob), before the rear panel. Printed on its left side."""
-    knob, body = _switch(bay)
+    (the case above and below it, the board in front, the rear panel behind keep it there), a fork in the
+    board's notch round the switch's knob, a body from SLIDER[0] behind the board's edge (user, Dec 10) to the rear
+    panel that covers the panel's slot at both ends of its travel (no look inside), its corners rounded, a round handle
+    at `hs` out through the slot, HANDLE[1] proud of the rear face, its end rounded. The fork SLIDER[0] behind the
+    notch's edge, as high as the board's top (user, Dec 11: a gap to the board, and taller). CEILING over both,
+    their channel's corners square (user, Dec 11: the case's ceiling over them bridges; it mustn't lock them). It
+    goes in from the rear after the CB (its fork slides onto the knob), before the rear panel. Printed on its left
+    side."""
+    knob, _ = _switch(bay)
     b = _placed(bay, bay.part.board)
     face = rear - REAR_PANEL
     reach = _slider_reach()
     gap, r = SLIDER
-    under = b.min.Z - BOARD.floor - BAR_GAP  # under the board
     floor = _placed(bay, bay.part.keepout(pockets=False)).min.Z + BAR_GAP  # on the CB room's floor
-    front, edge = body + BOARD.side, b.max.Y + gap  # behind the board's rear edge: the body there
+    fa, fb = knob.X - 3.4, knob.X + 3.4  # the fork
+    notch = _board_edge(bay, fa - 0.15, fb + 0.15 + SWITCH_TRAVEL)  # the board's edge all along the fork's travel
+    front, edge = notch + gap, b.max.Y + gap  # the fork behind the notch's edge; the body behind the board's
     low, high = min(floor, hs - reach - COVER), hs + reach + COVER
     xa, xb = _slider_x(bay)
-    fa, fb = knob.X - 3.4, knob.X + 3.4  # the fork
     handle = _knob(knob.X, hs, HANDLE[0], face - BAR_GAP - 0.5, rear + HANDLE[1], HANDLE[3])
-    travel = box("its travel", fa - 0.15, front - 0.1, fb + 0.15 + SWITCH_TRAVEL, edge, floor - BAR_GAP, under + BAR_GAP)
-    channel = _xz_plate(xa - 0.15, xb + 0.15 + SWITCH_TRAVEL, low - BAR_GAP, high + BAR_GAP, edge - BAR_GAP, face + 0.1, r + 0.15)
+    travel = box("its travel", fa - 0.15, front - BAR_GAP, fb + 0.15 + SWITCH_TRAVEL, edge, floor - BAR_GAP, b.max.Z + CEILING)
+    channel = box("its channel", xa - 0.15, edge - BAR_GAP, xb + 0.15 + SWITCH_TRAVEL, face + 0.1, low - BAR_GAP, high + CEILING)
     return BarSpec(
         bay.name,
         name="control board: switch slider",
         blocks=(
-            box("fork", fa, front, fb, edge + 0.5, floor, under),
+            box("fork", fa, front, fb, edge + 0.5, floor, b.max.Z),
             _xz_plate(xa, xb, low, high, edge, face - BAR_GAP, r),
             handle,
         ),
         outside=(handle,),  # proud of the rear face
         cuts=(box("fork's slot", knob.X - 0.65 - 0.15, front - 1.0, knob.X + 0.65 + 0.15, knob.Y + 0.25, -20.0, 20.0),),
-        pocket=(travel, channel),  # its travel under the board, its channel behind it
+        pocket=(travel, channel),  # its travel in the notch, its channel behind the board
         print_up=(1.0, 0.0, 0.0),
         lifts=False,  # it comes out the way it goes in
         floor=False,  # its channel goes lower than the CB's room
@@ -729,7 +751,8 @@ def _lip_front(kb) -> float:
 
 def channels(kb, cb, ab, battery, base: float, bottom: float, up) -> tuple[tuple[str, Prism], ...]:
     """The FFC cables from the AB's rear edge to the CB's front: under the AB bar's cutout, then a tunnel under
-    the plate down to FFC_FLOOR over the underside (user, Dec 10: room for them under the bars). The flat bay
+    the plate and the CB bar down to FFC_FLOOR over the underside (user, Dec 10: room for them under the bars;
+    Dec 11: under the CB bar too). The flat bay
     between the battery's hole and the CB's room (user, Dec 10): its floor at `base` (the CB bar's underside),
     the CB's room's wall as high as the board (it holds it), open up into the keyboard's room. The battery
     cable's channel from the flat bay (the envelope's notch opens into it) back to the CB's battery connector,
@@ -737,10 +760,11 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up) -> tuple[tuple
     board, as high as its room goes when it's lifted over post 1's boss; over its front edge (AB_LIP) a
     rectangle as high as its room at rest (user, Dec 10: simpler to support). The rooms with the gaps for the
     printer's `up` (in K)."""
-    c0, c1 = _ffc_way(ab, "FH34SRJ")
+    (c0, c1), (d0, d1) = _ffc_way(ab, "FH34SRJ"), _ffc_way(cb, "FP243A")
     a, c = _placed(ab, ab.part.board), cb.keepout(up, pockets=False).bounding_box()
     cb_way = c.min.Y + sum(m.vector[1] for m in cb.removal if isinstance(m, Slide))  # its room's front
-    ffc = box("FFC cables", c0, a.max.Y + 1.0, c1, cb_way + 1.0, bottom + FFC_FLOOR, 0.1)
+    # all the way to the CB's room (user, Dec 11: under the CB bar too), just short of the ledge under its front edge
+    ffc = box("FFC cables", min(c0, d0), a.max.Y + 1.0, max(c1, d1), c.min.Y - 0.05, bottom + FFC_FLOOR, 0.1)
     hx1 = max(x for x, _ in battery.hole.points)
     strip = _block(kb, "rear strip").z0 - KEYBOARD.floor
     flat = box("flat bay", hx1 - 0.2, cb_way, c.min.X, 0.0, base, strip + 0.1)  # into the hole: no faces on each other
@@ -803,6 +827,68 @@ def envelope_for(cell: Battery):
     return battery_envelope(kb, cell, battery_home(kb, framework_battery()))
 
 
+def assembly_movie(case: Case):
+    """The T420 put together step by step (user, Dec 11): a Movie (assembly.py) for the viewer. The case stands
+    still, see-through. The CB along its way in; the slider from the rear, then to its USB-C end while the rear
+    panel goes on (turned, its left end in, slid left, its right end pressed in), then back; the top panel (tilted,
+    its tongue first); the CB's bar; the battery in its envelope; its bar; the AB along its way and its bar; the
+    keyboard (its way in: keyboards/t420.py); its screws; the rubber feet."""
+    from rethink_case.assembly import Movie, Pose, piece, way_in
+
+    bays = {b.name: b for b in case.spec.bays}
+    colors = {"control board": "seagreen", "battery": "orange", "adapter board": "royalblue"}
+    movie = Movie("T420", still=(piece("case", case.body, "khaki", 0.35),))
+    movie.add(*(piece(name, bay.shape(), colors[name]) for name, bay in bays.items()))
+
+    def bar(name, **kw):
+        extra = ((case.windows[name], "lightcyan", 0.8),) if name in case.windows else ()
+        return piece(name, case.bars[name], "sandybrown", extra=extra, **kw)
+
+    rear_panel, top_panel = (case.bars[f"control board: {n}"].bounding_box() for n in ("rear panel", "top panel"))
+    x0 = rear_panel.min.X + TONGUE[0]  # both panels' left end, without the rear panel's tongue
+    hs = case.snaps["control board: rear panel"][0][0].position.Z  # the rear panel's middle
+    slide = TONGUE[0] + 0.1  # as far as its tongue goes under the case
+    movie.add(
+        bar("control board: switch slider"),
+        bar("control board: rear panel", pivot=(x0, case.extent[3] - REAR_PANEL, hs), axis="z"),
+        bar("control board: top panel", pivot=(x0, top_panel.center().Y, case.top - PANEL + 0.8), axis="y"),
+        *(bar(name) for name in ("control board: bar", "battery: envelope", "battery: bar", "adapter board: bar")),
+    )
+    kb = case.keyboard
+    back, turn = kb.spec.removal  # its way out: back, then the front up about an axis along X
+    pivot = turn.axis.position - Vector(*back.vector)  # the axis on the keyboard where it rests
+    tilt = turn.angle * turn.axis.direction.X  # about +X
+    movie.add(piece("keyboard", kb.body(), "gray", pivot=tuple(pivot), axis="x"))
+    screws = [f"screw {k}" for k, s in enumerate(kb.screws(), 1)]
+    movie.add(*(piece(name, s, "black") for name, s in zip(screws, kb.screws())))
+    rubber = [f"rubber {k}" for k, _ in enumerate(case.rubber(), 1)] if case.spec.feet else []
+    movie.add(*(piece(name, r, "dimgray") for name, r in zip(rubber, case.rubber() if rubber else [])))
+
+    down, usb_end = [Pose((0, 0, 20)), Pose()], Pose((SWITCH_TRAVEL, 0, 0))
+    movie.step("the control board: down into its way, back into its place", {"control board": way_in(bays["control board"].removal)})
+    movie.step("the switch slider: in from the rear, its fork onto the switch's knob", {"control board: switch slider": [Pose((0, 25, 0)), Pose()]})
+    movie.step("the slider to its USB-C end: out of the rear panel's way", {"control board: switch slider": [Pose(), usb_end]})
+    rear_way = [Pose((slide, 25, 0), TURN_IN), Pose((slide, 0, 0), TURN_IN), Pose((0, 0, 0), TURN_IN), Pose()]
+    movie.step("the rear panel: turned, its left end in, slid left (its tongue under the case), its right end pressed in", {"control board: rear panel": rear_way})
+    movie.step("the slider back", {"control board: switch slider": [usb_end, Pose()]})
+    top_way = [Pose((2.5, 0, 25), -TILT_IN), Pose((2.5, 0, 0), -TILT_IN), Pose((0, 0, 0), -TILT_IN), Pose()]
+    movie.step("the top panel: tilted, its tongue under the case, its right end pressed down", {"control board: top panel": top_way})
+    movie.step("the control board's bar: pressed onto its pins", {"control board: bar": down})
+    cell = way_in(bays["battery"].removal)
+    movie.step("the battery in its envelope: down, back into its hole (its cable into the CB)", {"battery": cell, "battery: envelope": cell})
+    movie.step("the battery's bar", {"battery: bar": down})
+    movie.step("the adapter board: along its way, under post 1's boss", {"adapter board": way_in(bays["adapter board"].removal)})
+    movie.step("the adapter board's bar", {"adapter board: bar": down})
+    a, b = math.radians(abs(tilt)), Vector(*back.vector)
+    out = Vector(0, -30 * math.cos(a), 30 * math.sin(a))  # in its own tilted plane: forward and up
+    keyboard_way = [Pose(tuple(b + out + Vector(0, 0, 25)), tilt), Pose(tuple(b + out), tilt), Pose(tuple(b), tilt), Pose(tuple(b)), Pose()]
+    movie.step("the keyboard: tilted, its rear under the rear lip, dropped flat, slid forward", {"keyboard": keyboard_way})
+    movie.step("its screws, from below", {name: [Pose((0, 0, -15)), Pose()] for name in screws})
+    if rubber:
+        movie.step("the rubber feet", {name: [Pose((0, 0, -10)), Pose()] for name in rubber})
+    return movie
+
+
 # %% Preview
 # Preview: the case (see-through), the keyboard and the parts in it, the bars and panels, the feet, the prototype
 if __name__ == "__main__":
@@ -838,6 +924,12 @@ if __name__ == "__main__":
             rows += [(proto["case"], "prototype: case", "lightgray", 0.15)]
     objs, names, cols, alphas = zip(*rows)
     show(*objs, names=list(names), colors=list(cols), alphas=list(alphas))
+
+# %% Assembly
+# Assembly: every part goes in, step by step, as a movie in the viewer (its controls replay it; the steps print here)
+if __name__ == "__main__":
+    SPEED = 1.0  # 2.0: twice as fast
+    assembly_movie(case).show(speed=SPEED)
 
 # %% Stack-up
 # Stack-up: what's where in z, the bottom and what sets it
@@ -909,28 +1001,30 @@ if __name__ == "__main__":
     show(*(Pos(k * 70, 0, 0) * piece for k, piece in enumerate(crops.values())), names=list(crops))
 
 # %% Export
-# Export into 3D-models/ReThink_case (STEP and 3MF), turned for printing and on the bed: the case at each of ANGLES
-# (printed on PRINTED_ON), each bar and panel (its windows a body of their own), the envelope for the README's
-# known good cell too, the legs, the crops. Not in git
+# Export (STEP and 3MF), turned for printing and on the bed. Into 3D-models/release/T420: the case at each of ANGLES
+# (printed on PRINTED_ON), each bar and panel (its windows a body of their own), the envelope for the README's known
+# good cell too, the legs. Into 3D-models/tests/T420: the crops (test prints)
 if __name__ == "__main__":
     from build123d import Compound
     from cad_tools import export
 
-    from rethink_case import EXPORTS
+    from rethink_case import RELEASE, TESTS
     from rethink_case.frames import on_bed
     from rethink_case.parts.battery import POUCH_503450
+
+    OUT, TRY = RELEASE / "T420", TESTS / "T420"
 
     EXPORT = True  # True: export on every run (a file changes only when the geometry did)
     if EXPORT:
         for angle in ANGLES:
             c = t420_case(angle)
-            export(on_bed(c.body, c.frames.kb_to_print), EXPORTS / f"T420_case_skeleton_{angle:g}deg", formats=("step", "3mf"))
+            export(on_bed(c.body, c.frames.kb_to_print), OUT / f"T420_case_{angle:g}deg", formats=("step", "3mf"))
             for name, (part, windows) in c.bars_printed().items():
                 shape = Compound([part, windows]) if windows is not None else part  # the windows: a body of their own
-                export(shape, EXPORTS / f"T420_{name.replace(': ', '_').replace(' ', '_')}_{angle:g}deg", formats=("step", "3mf"))
+                export(shape, OUT / f"T420_{name.replace(': ', '_').replace(' ', '_')}_{angle:g}deg", formats=("step", "3mf"))
             for legs in LEG_ANGLES:
                 pieces = [piece for leg, pad in c.legs_printed(legs) for piece in (leg, pad)]  # the pads: a body each
-                export(Compound(pieces), EXPORTS / f"T420_legs_{legs:g}deg_for_case_{angle:g}deg", formats=("step", "3mf"))
-        export(on_bed(envelope_for(POUCH_503450), Pos()), EXPORTS / "T420_battery_envelope_for_503450", formats=("step", "3mf"))
+                export(Compound(pieces), OUT / f"T420_legs_{legs:g}deg_for_case_{angle:g}deg", formats=("step", "3mf"))
+        export(on_bed(envelope_for(POUCH_503450), Pos()), OUT / "T420_battery_envelope_for_503450", formats=("step", "3mf"))
         for name, piece in crops.items():
-            export(piece, EXPORTS / f"T420_crop_{name.replace(' ', '_')}_{KB_ANGLE:g}deg_on_{PRINTED_ON}", formats=("step", "3mf"))
+            export(piece, TRY / f"T420_crop_{name.replace(' ', '_')}_{KB_ANGLE:g}deg_on_{PRINTED_ON}", formats=("step", "3mf"))

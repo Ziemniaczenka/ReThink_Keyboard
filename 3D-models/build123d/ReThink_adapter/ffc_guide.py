@@ -267,10 +267,10 @@ if __name__ == "__main__":
     print("collisions:", hits or "none")
 
 
-# %% Export: STEP into 3D-models/ReThink_adapter (for printing add a mesh: formats=("step", "3mf"))
+# %% Export: STEP and STL into 3D-models/release/universal (the parts every keyboard uses; 3MF: formats=("step", "3mf"))
 if __name__ == "__main__":
     EXPORT = True  # True: export on every run (a file changes only when the geometry did)
-    OUT = Path(__file__).resolve().parents[2] / "ReThink_adapter"  # ...\3D-models\ReThink_adapter
+    OUT = Path(__file__).resolve().parents[2] / "release" / "universal"  # ...\3D-models\release\universal
     if EXPORT:
         export(FfcGuide(), OUT / "ffc_guide")  # the DEFAULT parameters are the released part
         # a variant, parameters overridden: export(FfcGuide(board_t=1.2), OUT / "ffc_guide_board1.2")
