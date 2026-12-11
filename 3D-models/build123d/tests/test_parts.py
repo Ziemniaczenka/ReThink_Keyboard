@@ -79,11 +79,12 @@ def test_keepout_is_prisms(board):
 
 
 def test_one_simple_polygon_per_side(board):
-    """Each side: one polygon with few points for everything that isn't `own`; own parts a block each."""
+    """Each side: one polygon with few points for everything that isn't `own`; own parts a block each (those
+    that overlap, one block)."""
     b, _ = board
     regions = b.regions()
     for side in ("top", "bottom"):
-        shared = [r for r in regions if r.side == side and not (len(r.labels) == 1 and _own(b, r.labels[0]))]
+        shared = [r for r in regions if r.side == side and not all(_own(b, label) for label in r.labels)]
         assert len(shared) <= 1
         assert all(len(r.area.edges()) <= 16 for r in shared)
 
@@ -126,21 +127,30 @@ def test_control_board_datums():
 
 
 def test_control_board_is_a_box_per_side():
-    """User, Dec 9: simpler geometry. Over the board up to the battery connector's top (3.6), under it down to
-    the next deepest after USB-C; USB-C a pocket of its own down to its bottom. The board's ends rest on the
-    case outside the box under it."""
+    """User, Dec 9: simpler geometry. Over the board up to the button's top (2.5), the battery connector and the
+    room to plug it in a box of their own (3.6, Dec 11); under it down to the next deepest after USB-C; USB-C a
+    pocket of its own down to its bottom. The board's ends rest on the case outside the box under it. The slab:
+    the board's box, USB-C's part past the edge a box of its own (no slot behind the rest of the edge)."""
     cb = control_board()
-    regions = {(r.side, r.pocket): r for r in cb.regions()}
-    assert set(regions) == {("top", None), ("bottom", None), ("bottom", "USB-C")}
+    regions = {(r.side, r.pocket, "GWF-125186-403342B3_1" in r.labels): r for r in cb.regions()}
+    assert set(regions) == {("top", None, False), ("top", None, True), ("bottom", None, False), ("bottom", "USB-C", False)}
     assert all(len(r.area.edges()) == 4 for r in regions.values())
-    assert regions["top", None].height == pytest.approx(3.6 + 0.25, abs=0.01)
+    assert regions["top", None, False].height == pytest.approx(2.5 + 0.25, abs=0.01)
+    plug = regions["top", None, True]
+    assert plug.height == pytest.approx(3.6 + 0.25, abs=0.01) and "battery plug" in plug.labels
+    regions = {(side, pocket): r for (side, pocket, _), r in regions.items() if r is not plug}
+    edge = cb.board.bounding_box().max.Y + 0.15  # the board's rear edge, its gap
+    usb_c = next(c for c in cb.components if c.label.startswith("UB227")).shape.bounding_box()
+    room = cb.keepout()
+    assert not room.is_inside(Vector(usb_c.min.X - 2.0, edge + 0.5, -0.5))  # case behind the board's edge
+    assert room.is_inside(Vector(usb_c.center().X, edge + 0.5, -0.5))  # but USB-C's way out past it
     usb = next(c for c in cb.components if c.label.startswith("UB227")).shape.bounding_box()
     assert regions["bottom", "USB-C"].height == pytest.approx(-cb.thickness - usb.min.Z + 0.15, abs=0.01)
     assert regions["bottom", None].height < regions["bottom", "USB-C"].height - 1.0  # the shield, the RGB LED
     board = cb.board.bounding_box()
     under = regions["bottom", None].area.bounding_box()
     assert under.min.X > board.min.X + 5 and under.max.X < board.max.X - 5  # ledges at both ends
-    assert len(cb.keepout().faces()) <= 20
+    assert len(cb.keepout().faces()) <= 30  # 5 boxes and the slab with USB-C's piece past the edge
     pocket = cb.pockets()["USB-C"]
     assert (pocket - cb.keepout()).volume < 1e-6  # in the keepout
     assert (pocket & cb.keepout(pockets=False)).volume < pocket.volume - 1.0  # and deeper than the rest

@@ -94,6 +94,34 @@ def rounded(name: str, x0: float, y0: float, x1: float, y1: float, z0: float, z1
 
 
 @dataclass(frozen=True)
+class Filleted(Prism):
+    """A Prism with its corners rounded seen from above (user, Dec 10: nothing to catch on during assembly):
+    radii[i] at points[i], 0 sharp; the reflex corners too. A fillet OCCT can't make (a radius longer than an
+    edge allows) is tried at half the radius, then a quarter, then left sharp: corner by corner."""
+
+    radii: tuple[float, ...] = ()
+
+    def face(self) -> Face:
+        face = super().face()
+        for (x, y), r in sorted(zip(self.points, self.radii), key=lambda pr: -pr[1]):  # the big ones first
+            for k in range(3 if r > 0 else 0):
+                corner = [v for v in face.vertices() if abs(v.X - x) < 1e-6 and abs(v.Y - y) < 1e-6]
+                try:
+                    face = face.fillet_2d(r * 0.5**k, corner)
+                    break
+                except (RuntimeError, ValueError):
+                    continue
+        return face
+
+
+def filleted(name: str, points, z0: float, z1: float, radii) -> Prism:
+    """A Prism from its outline's points (in order), each corner rounded by its radius (one for all, or one each)."""
+    points = tuple(points)
+    radii = tuple(radii) if isinstance(radii, (tuple, list)) else (radii,) * len(points)
+    return Filleted(name, points, z0, z1, radii)
+
+
+@dataclass(frozen=True)
 class KeyboardSpec:
     """One keyboard module (see the module docstring for the frame).
 

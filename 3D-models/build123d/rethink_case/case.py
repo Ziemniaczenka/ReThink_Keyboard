@@ -11,7 +11,7 @@ The skeleton (M3), what the features (M5) go into:
                lowest room, `pocket_floor` under a part's pocket (the CB's USB-C), and low enough for the
                screw heads to sink in (its "set by" says which)
     outline    a rectangle with round corners around every room, the walls added: `side` left and right,
-               `front`, `rear`
+               `front`, `rear`. The underside's outer edge rounded (`edge`)
     body       the outline from the bottom up to the top, less the rooms, the layers and the screws' holes,
                all cut at once
     standoffs  under each screwed post the case stays solid, unless a bay's way passes there: standoffs() says
@@ -74,6 +74,7 @@ class Walls:
     pocket_floor: float = 0.8  # under a part's pocket (BoardSpec.pockets: the CB's USB-C), at least (user, Dec 9)
     corner: float = 3.0  # the outline's corners, seen from above
     min_layer: float = 1.0  # a level layer of case thinner than this between two rooms goes (5 layers of 0.2)
+    edge: float = 0.0  # the underside's outer edge rounded by this (user, Dec 10: no sharp edge; 0: none)
 
 
 @dataclass(frozen=True, eq=False)
@@ -324,7 +325,7 @@ class Case:
                 found[f"{bay.name}: {name}"] = min(low(Pos(e) * block) for e in ends) - self.walls.pocket_floor
         for bar in self.spec.bars:  # its pocket's floor
             if bar.floor:
-                found[f"bar: {bar.key}"] = min(low(_prism(b)) for b in bar.blocks) - floor
+                found[bar.key] = min(low(_prism(b)) for b in bar.blocks) - floor
         screw = self.keyboard.spec.screw
         for k, place in enumerate(self.keyboard.screw_places(), 1):
             head = place * Pos(0, 0, -screw.sink) * screw.body()  # the head with the sink under it
@@ -394,7 +395,22 @@ class Case:
         low = min(self.bottom_z(x, y) for x in (x0, x1) for y in (y0, y1)) - 1.0
         block = Pos(0, 0, low) * extrude(self.outline, amount=self.top - low, dir=(0, 0, 1))
         block = Part((block - self.bottom.location * Box(4000, 4000, 1000, align=BELOW)).wrapped)
+        block = self._edged(block) if self.walls.edge else block
         return self._profiled(block) if self.spec.profile else block
+
+    def _edged(self, block: Part) -> Part:
+        """The block with the underside's outer edge rounded by walls.edge."""
+        n = self.bottom.z_dir
+        solid = block.solids()[0]
+        under = max((f for f in solid.faces() if f.geom_type.name == "PLANE" and f.normal_at(f.center()).dot(n) < -0.999), key=lambda f: f.area)
+        try:
+            filleted = solid.fillet(self.walls.edge, under.edges())
+            if filleted.is_valid:
+                return Part(Compound([filleted]).wrapped)  # Part(solid.wrapped) has no volume
+        except ValueError:  # OCCT says no
+            pass
+        self.notes.append(f"the {self.walls.edge} fillet round the underside failed, left out")
+        return block
 
     def _profiled(self, block: Part) -> Part:
         """The block with the Profile's surface as its top in front of `start` and its outer top edges filleted
@@ -468,10 +484,11 @@ class Case:
         y) is the middle of the socket's block, which must be inside the bar. The socket in the case: the pin
         goes down into it, beta from the case's print; its block must be inside the case. The arms bend along
         whichever of X, Y, Z across the pin fits (the bar's `arms` tried first), each block clear of the bar's
-        others. A socket that fits no way is left out, with its pin, and noted (`notes`)."""
+        others and, in the case, of other bars' sockets. A socket that fits no way is left out, with its pin, and
+        noted (`notes`)."""
         from snapfit import SnapSocket, mate_location
 
-        found = {}
+        found, taken = {}, []  # taken: the sockets' blocks in the case so far
         for bar in self.spec.bars:
             if bar.socket == "bar":
                 inside = _union([_prism(b) for b in bar.blocks])
@@ -491,8 +508,10 @@ class Case:
                     off = (place * SnapSocket(size, beta).block()).bounding_box().center() - point
                     off = off - n * off.dot(n)  # the block's middle off the point, across the way in
                     place, beta = mate_location(point - off, insert=insert, print_up=up, arm_dir=arms)
-                    outside = (place * SnapSocket(size, beta).block()) - inside
-                    if outside is None or outside.volume < 1e-3:
+                    block = place * SnapSocket(size, beta).block()
+                    outside = block - inside
+                    others = bar.socket == "case" and any((common := block & t) is not None and common.volume > 1e-3 for t in taken)
+                    if (outside is None or outside.volume < 1e-3) and not others:
                         break
                 else:
                     self.notes.append(f"{bar.key}: the {size} socket at ({x:.1f}, {y:.1f}) doesn't fit in the {bar.socket} (beta {beta:g}): left out")
@@ -504,6 +523,8 @@ class Case:
             for a, b in combinations(blocks, 2):
                 if (common := a & b) is not None and common.volume > 1e-3:
                     raise ValueError(f"{bar.key}: two of its sockets overlap")
+            if bar.socket == "case":
+                taken += blocks
         return found
 
     def _sockets(self, key: str) -> list[Part]:

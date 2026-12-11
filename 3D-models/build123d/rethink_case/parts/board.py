@@ -14,15 +14,18 @@ THE KEEPOUT (semi-automatic, the user's way):
            the gap. One level per side, few points: the case over the board prints as one bridge, not
            many steps. Parts that stick out past the board's edge (the switch knob) are added as they are.
     own    components the spec names, and extras marked own, get a block of their own: a tall part (the
-           battery connector, the button) doesn't lift the whole side.
+           battery connector, the button) doesn't lift the whole side. Own parts that overlap seen from above
+           share one block (the battery connector and the room to plug it in).
     pockets  (BoardSpec.pockets) components under the board that get a block of their own, as own, and
            under which the case's floor may be thinner (Walls.pocket_floor): a deep spot like the Control
            Board's USB-C, so the floor under the rest doesn't follow it down (user, Dec 9).
     boxes  (BoardSpec.boxes) instead: on each side ONE box around everything on it, as high as the
            tallest; own blocks and pockets get a box of their own. The simplest negative: one ceiling over
            the board, one floor under its parts, and swept along the way out it stays a few boxes (the
-           Control Board, user Dec 9). The slab is the outline's box too. Under the board its ends, outside
-           the parts' box, rest on the case; lips and ledges narrower than MIN_LIP go.
+           Control Board, user Dec 9). The slab is the outline's box too, and each part past the board's
+           edge (USB-C) its own box: no slot along the rest of that edge (user, Dec 10: the board can't be
+           pushed in there). Under the board its ends, outside the parts' box, rest on the case; lips and
+           ledges narrower than MIN_LIP go.
 Prisms only (level tops, upright walls): simple for printing, fast and safe for solidsweep.
 
 THE GAPS: see clearance.py. Two sets: BOARD for the slab (the case holds the board: 0.15 at its edges,
@@ -319,15 +322,17 @@ class Board:
         return found
 
     def _slab_face(self, gaps: Gaps, parts: Gaps) -> Shape:
-        """The board's outline grown by the side gaps (clearance.grow), and the "edge" footprints grown."""
+        """The board's outline grown by the side gaps (clearance.grow), and the "edge" footprints grown. Boxes:
+        the outline's box (its notches and round corners don't matter), each edge footprint a box of its own
+        (not one box round all: that left a slot behind the board's whole edge, user Dec 10)."""
         face = grow(self.outline, gaps)
+        if self.spec.boxes:
+            b = face.bounding_box()
+            face = _rectangle(b.min.X, b.min.Y, b.max.X, b.max.Y)
         for f in self.footprints():
             if f.side == "edge":
                 face = face + _polygon(_grown([f], parts))
-        if self.spec.boxes:  # the outline's notches and round corners don't matter: its box
-            b = face.bounding_box()
-            face = _rectangle(b.min.X, b.min.Y, b.max.X, b.max.Y)
-        return face
+        return face.clean() if self.spec.boxes else face
 
     def keepout(self, board: Clearance = BOARD, parts: Clearance = PARTS, up=(0, 0, 1), pockets: bool = True) -> Part:
         """The room the board needs: the slab (board gaps) and the regions (parts gaps), for the printer's
@@ -360,10 +365,23 @@ class Board:
 
 def _own_groups(members: list[Footprint]) -> list[list[Footprint]]:
     """The own footprints, one group each, but the members of one pocket together (a part and its hand-drawn
-    room: the FFC guide's hooks): a pocket is one block."""
+    room: the FFC guide's hooks): a pocket is one block. Own footprints that overlap seen from above (their
+    boxes: a connector and the room to plug it in) are one group too."""
     own = [f for f in members if f.own]
     pockets = list(dict.fromkeys(f.pocket for f in own if f.pocket is not None))
-    return [[f] for f in own if f.pocket is None] + [[f for f in own if f.pocket == name] for name in pockets]
+    groups: list[list[Footprint]] = []
+    for f in (f for f in own if f.pocket is None):
+        joined = [g for g in groups if any(_overlap(f, h) for h in g)]
+        for g in joined:
+            groups.remove(g)
+        groups.append([h for g in joined for h in g] + [f])
+    return groups + [[f for f in own if f.pocket == name] for name in pockets]
+
+
+def _overlap(a: Footprint, b: Footprint, by: float = 0.01) -> bool:
+    """Do the two footprints' boxes overlap seen from above, or come closer than `by` (they touch)?"""
+    (ax, ay), (bx, by_) = zip(*a.points), zip(*b.points)
+    return min(ax) < max(bx) + by and min(bx) < max(ax) + by and min(ay) < max(by_) + by and min(by_) < max(ay) + by
 
 
 # --- Polygons

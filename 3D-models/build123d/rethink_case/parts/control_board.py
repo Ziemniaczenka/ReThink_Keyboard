@@ -21,9 +21,11 @@ Framework's file has the big parts only. The small ones are hand-drawn extras, t
 prototype's clearance (its 1.55 levels, less its gap): the areas where the board has small parts.
 
 Its keepout is one box per side (user, Dec 9: simpler geometry, the board slides 15 mm on its way in):
-over the board up to the battery connector's top, under it down to the shield's and the RGB LED's bottom.
-USB-C, the deepest, is a pocket of its own (user, Dec 9): only it goes down to its bottom, and the case's
-floor under it is thinner (Walls.pocket_floor). The board's ends rest on the case, outside the box under it.
+over the board up to the button's top, under it down to the shield's and the RGB LED's bottom. The battery
+connector and the room to plug it in, the tallest, are a box of their own (Dec 11: the rest of the board can
+go higher in the case, under the keyboard's rear strip). USB-C, the deepest, is a pocket of its own (user,
+Dec 9): only it goes down to its bottom, and the case's floor under it is thinner (Walls.pocket_floor). The
+board's ends rest on the case, outside the box under it.
 
 Cells: Setup → The board → Preview → Check. The last two run only when you run THIS file.
 """
@@ -69,11 +71,12 @@ CONTROL_BOARD = BoardSpec(
     extras=(
         Extra("small parts (top)", "top", SMALL_PARTS_TOP, 1.25),
         Extra("small parts (bottom)", "bottom", SMALL_PARTS_BOTTOM, 1.25),
-        Extra("battery plug", "top", BATTERY_PLUG, 3.6),
+        Extra("battery plug", "top", BATTERY_PLUG, 3.6, own=True),  # with the connector: one box of their own
     ),
+    own=("GWF-125186",),  # the battery connector: 3.6 high, the rest of the top 2.5 (the button)
     moves={"MSBR-2": ((SWITCH_TRAVEL, 0, 0),)},
     pockets={"USB-C": "UB227DH"},
-    boxes=True,  # the battery connector (3.6) sets the top box's height, the deepest part but USB-C the bottom's
+    boxes=True,  # the button (2.5) sets the top box's height, the deepest part but USB-C the bottom's
 )
 
 
