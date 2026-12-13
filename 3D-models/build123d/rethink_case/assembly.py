@@ -11,15 +11,23 @@ along its own way in (user, Dec 11).
     way_in  the poses along a way in: a bay's way out (slides) backwards, from `above` over where it ends
 
 The viewer turns an object about its own origin: each piece is a group placed at its pivot, its shapes inside
-placed back from it, so its turns are about the pivot. A track's moves add to where the group is.
+placed back from it, so its turns are about the pivot. A track's moves add to where the group is. The viewer's
+animation (three.js) reads `[ ] . : /` in a name as part of the path, so a track for "control board: bar" found no
+object (user, Dec 11: the bars stood still): in the viewer the pieces are named without them (`node`).
 """
 
+import re
 from dataclasses import dataclass
 from itertools import accumulate
 
 from build123d import Color, Compound, Pos, Shape, Vector
 
 AWAY = (0.0, 0.0, 2000.0)  # where a piece waits before its first step: out of sight
+
+
+def node(name: str) -> str:
+    """A piece's name in the viewer: "control board: bar" -> "control board - bar" (see the module docstring)."""
+    return re.sub(r"[\[\].:/]", "_", name.replace(": ", " - "))
 
 
 @dataclass(frozen=True)
@@ -89,18 +97,18 @@ class Movie:
             children = []
             for k, (shape, color, alpha) in enumerate(p.shapes):
                 child = Pos(*(-v for v in p.pivot)) * shape
-                child.label, child.color = (p.name if k == 0 else f"{p.name} ({k})"), Color(color, alpha)
+                child.label, child.color = (node(p.name) if k == 0 else f"{node(p.name)} ({k})"), Color(color, alpha)
                 children.append(child)
-            group = Compound(children=children, label=p.name)
+            group = Compound(children=children, label=node(p.name))
             group.location = Pos(*p.pivot)
             groups.append(group)
-        return Compound(children=groups, label=self.name)
+        return Compound(children=groups, label=node(self.name))
 
     def tracks(self) -> list[tuple[str, str, list[float], list]]:
         """(path, action, times, values) for the viewer: "t" moves (from where it rests), "rx"/"ry"/"rz" turns."""
         found = []
         for name, keys in self.keys.items():
-            path = f"/{self.name}/{name}"
+            path = f"/{node(self.name)}/{node(name)}"
             times = [round(t, 3) for t, _ in keys]
             found.append((path, "t", times, [list(AWAY) if p is None else list(p.at) for _, p in keys]))
             if any(p is not None and p.angle for _, p in keys):

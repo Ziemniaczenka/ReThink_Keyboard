@@ -27,6 +27,10 @@ THE KEEPOUT (semi-automatic, the user's way):
            each part past the board's edge (USB-C) has its own box: no slot along the rest of that edge (user,
            Dec 10: the board can't be pushed in there). Under the board its ends, outside the parts' box,
            rest on the case; lips and ledges narrower than MIN_LIP go.
+    rear_wall  (BoardSpec.rear_wall, with boxes) every box over the board reaches its rear edge (Y+), along its
+           outline, as high as the box: the case stands behind the board, no ledge over its rear edge (user,
+           Dec 11: it was a slot, and a ceiling of its own for the printer). In keepout() only: regions() keeps
+           the boxes as they are.
 Prisms only (level tops, upright walls): simple for printing, fast and safe for solidsweep.
 
 THE GAPS: see clearance.py. Two sets: BOARD for the slab (the case holds the board: 0.15 at its edges,
@@ -86,6 +90,7 @@ class BoardSpec:
     pockets      name -> label: components under the board that get a block of their own, with a thinner
                  floor under it (see the module docstring)
     boxes        True: one box per side around all of it instead of the hull (see the module docstring)
+    rear_wall    with boxes: the boxes over the board reach its rear edge (see the module docstring)
     """
 
     name: str
@@ -98,6 +103,7 @@ class BoardSpec:
     moves: dict[str, tuple[tuple[float, float, float], ...]] = field(default_factory=dict)
     pockets: dict[str, str] = field(default_factory=dict)
     boxes: bool = False
+    rear_wall: bool = False
 
 
 @dataclass(frozen=True)
@@ -355,9 +361,28 @@ class Board:
         slab_face = self._slab_face(gaps, part_gaps)
         t = self.thickness
         slab = Pos(0, 0, -t - gaps.z0) * extrude(slab_face, amount=t + gaps.z0 + gaps.z1, dir=(0, 0, 1))
-        blocks = [self._block(r) for r in self._regions(part_gaps, slab_face) if pockets or r.pocket is None]
+        regions = self._regions(part_gaps, slab_face)
+        blocks = [self._block(r) for r in regions if pockets or r.pocket is None]
+        blocks += [self._block(r) for r in self._to_the_rear_edge(regions, gaps)]
         room = slab + blocks if blocks else slab
         return Part(room.clean().wrapped)
+
+    def _to_the_rear_edge(self, regions: list[Region], gaps: Gaps) -> list[Region]:
+        """BoardSpec.rear_wall: behind each box over the board, the board's outline (grown by the board's side
+        gaps) up to its rear edge, as high as the box (see the module docstring)."""
+        if not (self.spec.boxes and self.spec.rear_wall):
+            return []
+        outline = grow(self.outline, gaps)
+        rear = outline.bounding_box().max.Y + 1.0
+        found = []
+        for r in regions:
+            if r.side != "top" or r.pocket is not None:
+                continue
+            b = r.area.bounding_box()
+            behind = _rectangle(b.min.X, b.max.Y - 0.1, b.max.X, rear) & outline  # 0.1 into the box: one room
+            if behind is not None and behind.area > EPS:
+                found.append(Region("top", behind, r.height, [f"{label} (to the rear edge)" for label in r.labels]))
+        return found
 
     def pockets(self, board: Clearance = BOARD, parts: Clearance = PARTS, up=(0, 0, 1)) -> dict[str, Part]:
         """The pockets' blocks (BoardSpec.pockets), by name, as in keepout()."""

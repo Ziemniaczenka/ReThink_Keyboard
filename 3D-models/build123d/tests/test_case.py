@@ -3,6 +3,7 @@ printed on its bottom or its rear (M4); its summary and crops. Its features (M5)
 its profile (M7, first try)."""
 
 import math
+import re
 
 import pytest
 from build123d import Box, Location, Pos, Rot, Vector
@@ -197,6 +198,13 @@ def test_t420_tilted_case(tilted):
     for name, room in tilted.rooms.items():  # the floor under every room, along the desk's up
         floor = tilted.walls.pocket_floor if name in pockets else tilted.walls.floor
         assert (tilted.frames.kb_to_desk * room).bounding_box().min.Z - desk.bounding_box().min.Z >= floor - 1e-3, name
+
+
+@pytest.mark.xfail(strict=True, reason="kb_angle 3: the case's sockets print at beta 87, snapfit turns their arms by the print's up "
+                   "(along Y), the blocks' long side along X: the AB bar's two don't fit by its fingers and the FFC tunnel (since M5)")
+def test_t420_tilted_snaps_fit(tilted):
+    """Every snap fit has its socket at kb_angle 3 too (a socket that doesn't fit is left out, with its pin, and noted)."""
+    assert tilted.body.is_valid and not tilted.notes
 
 
 def test_tilted_gaps_follow_the_print(tilted):
@@ -520,11 +528,18 @@ def test_t420_control_board_bar(case):
     rx = case.snaps["control board: bar"][1][0].position.X  # its right pin
     for zz in (base - 1.0, base + 1.0):  # the pit: from under its underside up into the keyboard's room
         assert not case.body.is_inside(Vector(rx, front - 2.0, zz)), zz
+    from rethink_case.cases.t420 import FINGER_R, ROUND, UNDER
+
+    pit = next(b for b in case.spec.bars if b.key == "control board: bar").pry[0]  # user, Dec 11: UNDER under the
+    xs, ys = [x for x, _ in pit.points], [y for _, y in pit.points]  # bar, short of its round corner (no slivers)
+    assert pit.r == FINGER_R and max(ys) == pytest.approx(front + UNDER) and max(xs) <= bar.bounding_box().max.X - ROUND - 0.5 + 1e-6
+    assert not case.body.is_inside(Vector(rx, front + UNDER - 0.2, base - 1.0))
 
 
 def test_t420_assembly_movie(case):
     """User, Dec 11: every part goes in, step by step, in the viewer. The movie's paths as the viewer makes them,
-    every track through the viewer's own checks; every piece moves, in time order, and ends where it rests. The
+    every track through the viewer's own checks, no `[ ] . :` in its path (user, Dec 11: the bars stood still: three.js
+    reads them as part of the path); every piece moves, in time order, and ends where it rests. The
     keyboard's pose at the end of its way out (turned about its pivot, then moved) is where the way out takes it."""
     from build123d import Axis
     from ocp_tessellate.convert import to_ocpgroup
@@ -544,6 +559,7 @@ def test_t420_assembly_movie(case):
     film = Animation(Viewer())
     for track in movie.tracks():
         film.add_track(*track)
+        assert not re.search(r"[\[\].:]", track[0]), track[0]  # three.js reads these as part of the path: no move
     assert set(movie.pieces) >= {*BARS, "control board", "battery", "adapter board", "keyboard", "screw 1", "screw 2"}
     for name, keys in movie.keys.items():
         times = [t for t, _ in keys]
@@ -554,6 +570,14 @@ def test_t420_assembly_movie(case):
     out = next(p for _, p in movie.keys["keyboard"] if p is not None and p.angle and p.at[2] == 0)  # pushed in, tilted
     moved = Pos(*out.at) * kb.body().rotate(Axis(piece.pivot, (1, 0, 0)), out.angle)
     assert tuple(moved.bounding_box().min) == pytest.approx(tuple(kb.placed().bounding_box().min), abs=1e-3)
+
+
+def test_viewer_names():
+    """three.js reads `[ ] . : /` in a node's name as part of a path (user, Dec 11: the bars didn't move)."""
+    from rethink_case.assembly import node
+
+    assert node("control board: bar") == "control board - bar"
+    assert node("a.b[1]/c:d") == "a_b_1__c_d"
 
 
 def test_export_folders():
@@ -591,16 +615,102 @@ def test_t420_adapter_board_ceiling(case):
         assert case.body.is_inside(Vector(x, k.min.Y - 0.1, k.max.Z - 0.1)), x
 
 
+def ceiling_levels(case, x0, y0, x1, y1, z0, z1) -> set[float]:
+    """The heights of the case's ceilings (flat faces looking down) that reach into the box x0..x1, y0..y1, z0..z1."""
+    from build123d import GeomType
+
+    found = set()
+    for f in case.body.faces():
+        if f.geom_type != GeomType.PLANE or f.normal_at().Z > -0.999:
+            continue
+        b = f.bounding_box()
+        if b.max.X > x0 and b.min.X < x1 and b.max.Y > y0 and b.min.Y < y1 and z0 < b.center().Z < z1:
+            found.add(round(b.center().Z, 2))
+    return found
+
+
+def test_t420_one_ceiling(case):
+    """User, Dec 11 (the first slicer test): one ceiling, not two levels to bridge, over the battery (its hole as
+    high as the cell's room), over the PicoBlade (the cable's channel as high as the plug's room; no ledge over the
+    CB's rear edge) and in front of the AB (a rectangle; open to the keyboard where the plate is over it)."""
+    assert len(ceiling_levels(case, -60.0, 6.0, 15.0, 18.0, 0.0, 3.0)) == 1  # the battery
+    assert len(ceiling_levels(case, 25.0, 4.0, 50.0, 10.0, 2.5, 4.5)) == 1  # the battery cable and the plug
+    assert len(ceiling_levels(case, 42.0, 3.0, 85.0, 17.4, 2.0, 4.5)) == 2  # the CB's top boxes: the plug's, the rest
+    assert len(ceiling_levels(case, 25.0, -142.0, 83.0, -139.5, -1.0, 0.0)) == 1  # in front of the AB
+    assert not ceiling_levels(case, 5.0, -142.0, 22.0, -140.0, -1.0, 0.5)  # under the plate: open
+
+
+def test_t420_logos(case):
+    """User, Dec 11: the logo grooved LOGO depth into the underside and into the CB's top panel's top (both print on
+    the bed: a "stealth" logo, its ceiling a bridge), the case or the panel all over it."""
+    from dataclasses import replace
+
+    from build123d import GeomType
+
+    from rethink_case.cases.t420 import LOGO_BOTTOM, LOGO_PANEL
+    from rethink_case.logo import logo_faces
+
+    def layer(logo, a, b, z, outward):  # the logo's letters from a to b into the face
+        return replace(logo, depth=b).cut(z, outward) - replace(logo, depth=a).cut(z, outward)
+
+    n = tuple(-case.bottom.z_dir)
+    z = case.bottom_z(LOGO_BOTTOM.x, LOGO_BOTTOM.y)
+    groove, under = layer(LOGO_BOTTOM, 0.1, 0.3, z, n), layer(LOGO_BOTTOM, 0.5, 0.7, z, n)
+    assert groove.volume > 100.0 and (groove & case.body).volume < 1e-3  # the groove: no case
+    assert (under & case.body).volume == pytest.approx(under.volume, rel=1e-4)  # the case under all of it
+    assert not case.notes
+    panel = case.bars["control board: top panel"]
+    top = case.keyboard.spec.lip_top
+    floors = [f for f in panel.faces() if f.geom_type == GeomType.PLANE and f.normal_at().Z > 0.999 and abs(f.center().Z - (top - 0.4)) < 1e-3]
+    assert sum(f.area for f in floors) == pytest.approx(sum(f.area for f in logo_faces(LOGO_PANEL).faces()), rel=1e-3)
+    spec = next(b for b in case.spec.bars if b.key == "control board: top panel")
+    assert all(f.bounding_box().min.X >= spec.blocks[0].points[0][0] + 1.9 for f in floors)  # on the panel
+
+
+def test_t420_print_helpers(case):
+    """User, Dec 11: for the slicer, a fuzzy skin modifier on the case's outside only (not where a panel or the
+    slider fits) and support enforcers only where a ceiling can't bridge; both on or over the bed."""
+    from rethink_case.printing import _lowest, ceilings, fuzzy_skin, supports
+
+    up, bed = Vector(*case.up), _lowest(case)
+    band = fuzzy_skin(case)
+    assert band.is_valid and min(Vector(v.X, v.Y, v.Z).dot(up) for v in band.vertices()) >= bed - 1e-6
+    x0, x1, y0, y1 = case.extent
+    assert band.is_inside(Vector(x0 + 0.5, (y0 + y1) / 2, case.top - 2.0))  # the outer wall
+    assert not band.is_inside(Vector(x0 + 3.0, (y0 + y1) / 2, case.top - 2.0))  # further in
+    for name, cut in {**case.rooms, **case.bar_pockets}.items():  # nowhere near a room or a bar's pocket: no fit
+        common = cut & band  # spoilt (the rear panel's recess, the USB-C plug's way, the slider's slot)
+        assert common is None or common.volume < 1e-3, name
+    found = ceilings(case)
+    assert any(c.kind == "bridge" for c in found)
+    enforcers = supports(case)
+    if any(c.kind == "support" for c in found):
+        assert enforcers is not None and enforcers.is_valid
+        assert min(Vector(v.X, v.Y, v.Z).dot(up) for v in enforcers.vertices()) >= bed - 1e-6
+    else:
+        assert enforcers is None
+
+
 def test_t420_adapter_board_bar(case):
-    """User, Dec 10: its pins in the middle of the shelf, as the finger cutouts; one long shallow hook on the left;
-    a slot round post 1 (it moves on the keyboard's way in)."""
-    from rethink_case.cases.t420 import AB_HOOK, POST_SLOT
+    """User, Dec 10: its pins in the middle of the shelf, the finger cutouts by them; one long shallow hook on the
+    left; a slot round post 1 (it moves on the keyboard's way in). User, Dec 11: the cutouts UNDER under its ends,
+    along their straight part (0.5 clear of the round corners: no slivers), their corners FINGER_R."""
+    from rethink_case.cases.t420 import AB_HOOK, FINGER_R, POST_SLOT, ROUND, UNDER
 
     ab = next(b for b in case.spec.bays if b.name == "adapter board")
     bar, spec = case.bars["adapter board: bar"], next(b for b in case.spec.bars if b.key == "adapter board: bar")
     pins = [place.position.Y for place, _ in case.snaps["adapter board: bar"]]
     fingers = [(f.points[0][1] + f.points[2][1]) / 2 for f in spec.pry]
-    assert pins == pytest.approx(fingers, abs=0.6)
+    assert pins == pytest.approx(fingers, abs=1.5)
+    front, (x0, x1, back) = min(y for _, y in spec.blocks[1].points), (bar.bounding_box().min.X, bar.bounding_box().max.X, bar.bounding_box().max.Y)
+    base = case.snaps["adapter board: bar"][0][0].position.Z  # the bar's underside
+    for f, end, inward in zip(spec.pry, (x0, x1), (1, -1)):
+        xs, ys = [x for x, _ in f.points], [y for _, y in f.points]
+        assert f.r == FINGER_R and front + ROUND + 0.5 - 1e-6 <= min(ys) and max(ys) <= back - ROUND - 0.5 + 1e-6, f.name
+        assert (max(xs) if inward > 0 else min(xs)) == pytest.approx(end + inward * UNDER), f.name
+        y = (min(ys) + max(ys)) / 2
+        assert not case.body.is_inside(Vector(end + inward * (UNDER - 0.2), y, base - 1.0)), f.name  # under the bar
+        assert bar.is_inside(Vector(end + inward * (UNDER - 0.2), y, base + 0.5)), f.name
     board = (ab.at * ab.part.board).bounding_box()
     z = bar.bounding_box().max.Z - 0.5
     assert bar.is_inside(Vector(15.0, board.max.Y - AB_HOOK + 0.1, z)) and not bar.is_inside(Vector(15.0, board.max.Y - AB_HOOK - 0.1, z))

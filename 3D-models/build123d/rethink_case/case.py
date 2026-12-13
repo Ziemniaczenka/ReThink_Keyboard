@@ -33,6 +33,7 @@ Features (M5):
                opening rounded, a fillet along the outer top edges
     feet       (Feet) what it stands on: rubber pressed into slots along the front, swappable legs at the rear
                (snap fits: the pin on the leg, the socket in the case), one set per angle: legs(angle)
+    logo       (CaseSpec.logo, logo.py) grooved into the underside: a "stealth" logo (user, Dec 11)
 
 Checks (checks.py and here): valid, the parts at rest don't touch it, no way out cuts the case's top outside
 the keyboard's opening, rooms closer than a wall, standoffs, overhangs, the printer.
@@ -52,6 +53,7 @@ from rethink_case.checks import H2D, Printer, fits, overhangs, problems
 from rethink_case.clearance import KEYBOARD
 from rethink_case.frames import Frames, on_bed
 from rethink_case.keyboard import Keyboard, Post, Prism
+from rethink_case.logo import Logo
 from rethink_case.moves import Move, Slide
 
 EPS = 1e-6
@@ -239,6 +241,7 @@ class CaseSpec:
     cuts: tuple[tuple[str, Prism], ...] = ()  # other negatives by name (in K): cable channels
     feet: Feet | None = None
     profile: Profile | None = None
+    logo: Logo | None = None  # grooved into the underside
 
 
 @dataclass
@@ -475,7 +478,24 @@ class Case:
         body = self.cut - sockets if sockets else self.cut
         if self.spec.feet:
             body = body - self.feet_negatives
+        if self.logo_cut is not None:
+            body = body - self.logo_cut
         return Part((body + pins).clean().wrapped) if pins else Part(body.wrapped)
+
+    @cached_property
+    def logo_cut(self) -> Part | None:
+        """The logo's groove in the underside (spec.logo: its `up` as you look at the underside), or None. Noted if
+        there is less than 1 of case over it (a room comes too close)."""
+        logo = self.spec.logo
+        if logo is None:
+            return None
+        n = -self.bottom.z_dir  # out of the underside
+        cut = logo.cut(self.bottom_z(logo.x, logo.y), outward=tuple(n))
+        over = Pos(*(n * -1.0)) * cut  # 1 further in: case all through
+        missing = over - self.cut
+        if missing is not None and missing.volume > 1e-3:
+            self.notes.append(f"the logo at ({logo.x:g}, {logo.y:g}) has less than 1 of case over it ({missing.volume:.1f} mm3 missing): move it")
+        return cut
 
     # --- Features (M5)
     @cached_property

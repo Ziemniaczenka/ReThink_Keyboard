@@ -44,9 +44,13 @@ def up_in(model_to_world: Location) -> Vector:
 
 def on_bed(shape: Shape, model_to_print: Location) -> Shape:
     """`shape` turned for printing and set on the bed: lowest point at z = 0, centered in X and Y."""
-    turned = model_to_print * shape
-    bb = turned.bounding_box()
-    return Pos(-bb.center().X, -bb.center().Y, -bb.min.Z) * turned
+    return bed_location(shape, model_to_print) * shape
+
+
+def bed_location(shape: Shape, model_to_print: Location) -> Location:
+    """What on_bed() does to `shape`: to place other shapes with it (the slicer's modifiers for the case)."""
+    bb = (model_to_print * shape).bounding_box()
+    return Pos(-bb.center().X, -bb.center().Y, -bb.min.Z) * model_to_print
 
 
 @dataclass(frozen=True)

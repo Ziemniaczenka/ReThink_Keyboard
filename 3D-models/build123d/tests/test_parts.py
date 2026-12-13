@@ -131,7 +131,8 @@ def test_control_board_is_a_box_per_side():
     room to plug it in a box of their own (3.6, Dec 11); under it down to the next deepest after USB-C; USB-C a
     pocket of its own down to its bottom. The board's ends rest on the case outside the box under it. The slab:
     the board's outline (user, Dec 11: the case right behind its edge), USB-C's part past the edge a box of its
-    own, the switch's notch filled where the boxes over and under the board both reach."""
+    own, the switch's notch filled where the boxes over and under the board both reach. The boxes over it reach its
+    rear edge (user, Dec 11: no ledge, no slot)."""
     cb = control_board()
     regions = {(r.side, r.pocket, "GWF-125186-403342B3_1" in r.labels): r for r in cb.regions()}
     assert set(regions) == {("top", None, False), ("top", None, True), ("bottom", None, False), ("bottom", "USB-C", False)}
@@ -147,8 +148,10 @@ def test_control_board_is_a_box_per_side():
     assert room.is_inside(Vector(usb_c.center().X, edge + 0.5, -0.5))  # but USB-C's way out past it
     left = cb.board.bounding_box().min.X + 20.0
     rear = max(v.Y for v in cb.outline.vertices() if v.X < left)  # the board's rear edge away from USB-C's bump
-    for z in (1.0, -0.5, -2.0):  # over, beside and under the board: the case 0.15 behind its edge
-        assert room.is_inside(Vector(left, rear + 0.1, z)) == (z < 0) and not room.is_inside(Vector(left, rear + 0.2, z)), z
+    for z in (1.0, -0.5, -2.0):  # over (no ledge: user, Dec 11), beside and under the board: the case 0.15 behind its edge
+        assert room.is_inside(Vector(left, rear + 0.1, z)) and not room.is_inside(Vector(left, rear + 0.2, z)), z
+    px = plug.area.bounding_box().center().X  # behind the battery plug's box too, as high as it
+    assert room.is_inside(Vector(px, rear + 0.1, plug.height - 0.3)) and not room.is_inside(Vector(px, rear + 0.2, plug.height - 0.3))
     knob = cb.datums["slide_switch"].position  # in the switch's notch: room where the boxes over and under reach
     assert room.is_inside(Vector(knob.X - 4.0, knob.Y - 0.5, -0.5))
     usb = next(c for c in cb.components if c.label.startswith("UB227")).shape.bounding_box()

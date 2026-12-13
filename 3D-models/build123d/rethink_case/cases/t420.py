@@ -1,4 +1,4 @@
-"""The T420 case (M3, M4, M5 fifth try, M7 first try: off): the keyboard (keyboards/t420.py) and the parts under
+"""The T420 case (M3, M4, M5 sixth try, M7 first try: off): the keyboard (keyboards/t420.py) and the parts under
 it, laid out as in the Fusion prototype (user, Dec 9: "prototype layout is good and optimal"), with its features.
 
 Layout, in the keyboard frame K (keyboard.py), from the prototype's assembly (ReThink_T420.step):
@@ -16,11 +16,13 @@ Layout, in the keyboard frame K (keyboard.py), from the prototype's assembly (Re
                    of 20, then up
 Walls: the prototype's, the rear 0.6 thicker (the rear panel's sockets), the floor 2.15 (user, Dec 10: thicker;
 the AB bar's sockets under it, the rear panel's wall under the USB-C), the underside's edge chamfered 1.0 (user,
-Dec 11: a chamfer prints better). The case right behind the CB's edge (its outline: no slot behind it). Angles:
+Dec 11: a chamfer prints better). The case right behind the CB's edge (its outline: no slot behind it, no ledge
+over it: the boxes over the board reach its rear edge). One ceiling where two levels lay side by side (user, Dec
+11, from the slicer: over the battery, over its cable and the CB's battery plug, over the AB's front edge). Angles:
 kb_angle 0 (flat: the user's choice, Dec 10, the angle from the rear legs) and 3. Printed on its bottom (as it
 stands on the desk). All stay parameters.
 
-Features (M5 fifth try; user Dec 10: rounded corners, the bars simpler, the battery's envelope a case):
+Features (M5 sixth try; user Dec 10: rounded corners, the bars simpler, the battery's envelope a case):
     bars           a flat plate per board and for the battery (BAR thick, printed on its top face, the pins up),
                    its corners rounded (nothing to catch on), an M pin at each end into a socket in the case, the
                    case open over it up to the keyboard. The boards' bars: the underside on the part's top,
@@ -28,8 +30,10 @@ Features (M5 fifth try; user Dec 10: rounded corners, the bars simpler, the batt
                    can't slide out), a cutout under the top skin for the FFC cables (through the rib: the bar
                    bridges them). The CB's: one rectangle in front of the board, from the flat bay to past the
                    board's right end (it covers the FFC cables), its right hook wide (user, Dec 11); it lifts from
-                   the empty way in front of it (the finger room). The AB's: behind the board on the shelf round post 1, a slot round the post (it
-                   moves on the keyboard's way in), its pins in the middle between finger cutouts at its sides.
+                   the empty way in front of it (the finger room) and a pit in front of its right end. The AB's:
+                   behind the board on the shelf round post 1, a slot round the post (it moves on the keyboard's
+                   way in), its pins in the middle between finger cutouts at its ends. The finger cutouts go
+                   UNDER under the bar, their corners FINGER_R, clear of the bar's round corners (user, Dec 11)
                    The battery's: a plain bar in front of the envelope (it only stops it sliding out), under the
                    keyboard's cables
     envelope       round the battery (user, Dec 10): a solid block that fills the hole, a pocket for the cell
@@ -37,9 +41,10 @@ Features (M5 fifth try; user Dec 10: rounded corners, the bars simpler, the batt
                    edges rounded; as high as the hole: it can't lift. One per cell; it slides in with the cell
     flat bay       between the battery and the CB (user, Dec 10): a flat floor at the CB bar's underside, the
                    bars' sockets in it, the CB's room's wall as high as the board, a channel for the battery
-                   cable behind it to the CB's battery connector
+                   cable behind it to the CB's battery connector, as high as the plug's box (one ceiling)
     AB's ceiling   one level over the AB (user, Dec 10: no 2 steps to support), a rectangle lower over its front
-                   edge (AB_LIP), 0.5 of case over its sides
+                   edge (AB_LIP), 0.5 of case over its sides, square corners (a ceiling). Where the keyboard's
+                   plate is over the AB's front edge, open up to it (no thin flap under the plate)
     CB top panel   a rounded island in the case's top, as long as the rear panel: 4 windows over the status LEDs
                    (a tunnel each in one block; translucent caps), a button over the tact switch on 4 bridges at
                    45° from its round corners, hidden under its skin (a lower level in the case stops it, a
@@ -89,6 +94,7 @@ from rethink_case.clearance import BOARD, KEYBOARD  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import Prism, box, filleted, rounded  # noqa: E402
 from rethink_case.keyboards.t420 import t420  # noqa: E402
+from rethink_case.logo import Logo  # noqa: E402
 from rethink_case.moves import Slide  # noqa: E402
 from rethink_case.parts.adapter_board import adapter_board  # noqa: E402
 from rethink_case.parts.battery import Battery, framework_battery  # noqa: E402
@@ -139,6 +145,8 @@ CLEAR = 0.5  # a socket's block this far from a room
 HALF = 4.25  # an M socket's block (8.5 x 7.0 at beta 90): its half, either way
 BAR_SKIN = 0.8  # a bar's top over the cutout for the FFC cables (bridged)
 FINGER = 10.0  # the cutouts to lift a bar by (user, Dec 10: a finger, open up to the keyboard)
+FINGER_R = 0.5  # their corners, seen from above (user, Dec 11: smaller: a big one left slivers where it met the bar)
+UNDER = 1.0  # how far they go under the bar (user, Dec 11: more than FINGER_R, the walls cross the bar's edge straight)
 POST_SLOT = (0.5, 1.5)  # post 1 moves this far forward and back through the AB bar on the keyboard's way in
 FFC_FLOOR = 2.0  # the FFC cables' tunnel goes down to this over the underside (user, Dec 10: 1 to 2; Dec 11: 2)
 AB_LIP = 2.0  # the AB's ceiling lower over its front edge (a rectangle): the rest one level
@@ -188,6 +196,12 @@ PROFILE = None  # M7 first try (off, user Dec 10: they'll sketch a better one): 
 # edge=1.0) for the palm rest 2.5 lower at the front, 1.5 more in front of the arrow keys, the case's corners at the
 # opening rounded R2, the outer top edges R1
 LEG_ANGLES = ()  # the rear legs Export writes, a set per angle (degrees more than kb_angle): off
+LOGO_BOTTOM = Logo(-70.0, -90.0, 80.0, up=(0.0, -1.0, 0.0))  # grooved 0.4 into the underside (user, Dec 11: a big
+# one, "stealth": the groove's ceiling prints as a bridge, a texture unlike the bed's). Its middle (x, y) and width;
+# up: it reads right with the case turned over towards you (its front away). Under the keyboard's left half: clear
+# of the screws, the AB, the battery and the feet. None: no logo
+LOGO_PANEL = 18.0  # mm wide (less if it doesn't fit): grooved into the CB's top panel left of its windows (user,
+# Dec 11: a small one above the keyboard, stealth too: the panel prints on its top face). 0: none
 
 
 def adapter_board_at(kb, ab) -> Pos:
@@ -255,9 +269,9 @@ def _open_over(name: str, x0: float, y0: float, x1: float, y1: float, z0: float,
 
 
 def _finger(name: str, x: float, y: float, z0: float, z1: float) -> Prism:
-    """A cutout to lift a bar by: FINGER square round (x, y), from under the bar's underside up into the
-    keyboard's room."""
-    return rounded(name, x - FINGER / 2, y - FINGER / 2, x + FINGER / 2, y + FINGER / 2, z0, z1 + 0.1, 2.0)
+    """A cutout to lift a bar by: FINGER square round (x, y), its corners FINGER_R, from under the bar's underside
+    up into the keyboard's room."""
+    return rounded(name, x - FINGER / 2, y - FINGER / 2, x + FINGER / 2, y + FINGER / 2, z0, z1 + 0.1, FINGER_R)
 
 
 def _ffc_way(bay, label: str) -> tuple[float, float]:
@@ -297,8 +311,10 @@ def control_board_bar(kb, bay, left_y: float) -> BarSpec:
         cuts=(box("FFC cables", c0, front - 1.0, c1, back + 1.0, b.min.Z - 1.0, top - BAR_SKIN),),
         snaps=((lx, left_y, base), (rx, (front + back) / 2, base)),
         # past the CB's way in front of it, the case stood up to the keyboard in front of its right end (user,
-        # Dec 11: no finger room there): a pit, from under its underside up into the keyboard's room
-        pry=(rounded("right finger", room.max.X - 0.2, front - 5.0, x1 + BAR_GAP + 0.05, front - 0.05, base - 1.5, strip + 0.1, 1.0),),
+        # Dec 11: no finger room there): a pit, from under its underside up into the keyboard's room. UNDER under
+        # the bar, its left end as far into the CB's way, its right end short of the bar's round corner: its walls
+        # cross the bar's edge and the way's straight (user, Dec 11: no slivers from the corners' rounds)
+        pry=(rounded("right finger", room.max.X - UNDER, front - 5.0, x1 - ROUND - 0.5, front + UNDER, base - 1.5, strip + 0.1, FINGER_R),),
         room=(_open_over("over the bar", x0, front, x1, back, top, strip),),
         snap=SNAP,
         socket="case",
@@ -330,9 +346,12 @@ def adapter_board_bar(kb, bay, tunnel: float) -> BarSpec:
     ahead, behind = POST_SLOT
     back = max(py + TAB + 1.0, post.y + behind + r + 2.0)  # 2 of bar behind post 1's slot
     plate = _block(kb, "plate").z0 - KEYBOARD.floor  # the case's top there: under the plate
-    reach = 1.0  # the finger cutouts under the bar's ends
+    reach = UNDER  # the finger cutouts under the bar's ends
     side = 7.0 / 2 + 0.65  # the socket's block (its short side along X) and room to the fingers and the tunnel
     lx, rx = x0 + reach + side, (tunnel + x1 - reach) / 2
+    # the fingers by the pins, but along the bar's straight ends, 0.5 clear of its round corners (user, Dec 11: a
+    # finger's edge through a corner's round left a sliver)
+    fy = min(max(py, front + ROUND + 0.5 + FINGER / 2), back - ROUND - 0.5 - FINGER / 2)
     dl, dr = front - (b.max.Y - AB_HOOK), front - (b.max.Y - LIP)  # how far each hook reaches from the plate
     hooks = (  # their 45° sides clear of the plate's round corners and of the FFC cables' way
         (max(b.min.X + 1.0, x0 + ROUND + dl + 0.3), (b.min.X + c0) / 2 + 7.0, b.max.Y - AB_HOOK),  # the left two of
@@ -351,7 +370,7 @@ def adapter_board_bar(kb, bay, tunnel: float) -> BarSpec:
             box("FFC cables", c0, front - 1.0, c1, back + 1.0, b.min.Z - 1.0, top - BAR_SKIN),
         ),
         snaps=((lx, py, base), (rx, py, base)),
-        pry=(_finger("left finger", x0 + reach - FINGER / 2, py, base - 1.5, plate), _finger("right finger", x1 - reach + FINGER / 2, py, base - 1.5, plate)),
+        pry=(_finger("left finger", x0 + reach - FINGER / 2, fy, base - 1.5, plate), _finger("right finger", x1 - reach + FINGER / 2, fy, base - 1.5, plate)),
         room=(_open_over("over the bar", x0, front, x1, back, top, plate),),
         snap=SNAP,
         arms=(1.0, 0.0, 0.0),  # the socket's block's short side along X: between the fingers and the tunnel
@@ -451,7 +470,7 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
     level), so it stops there before it presses the switch too hard. One M snap at its right end, in the middle
     of its depth (user, Dec 10); a tongue at its left end goes under the case's top. It goes on after the CB and
     the rear panel: tilted TILT_IN, the tongue first, then the right end pressed down: the holes for the tunnels
-    and the plunger take the turn, HOLE round them."""
+    and the plunger take the turn, HOLE round them. The logo (LOGO_PANEL) grooved into its top, left of the windows."""
     from build123d import Axis, Kind, RectangleRounded, extrude, offset
 
     top, part = kb.spec.lip_top, bay.part
@@ -491,6 +510,9 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
     pivot = Axis((x0, 0, z0 + 0.8), (0, 1, 0))  # the tongue's top at the pocket's left end: it turns there
     grown = [_extruded(rounded("tunnels", *_grown(tunnels, HOLE), tunnels.r + HOLE)), _extruded(box("plunger", *_grown(plunger, HOLE)))]
     turned = [g.rotate(pivot, -a) for a in (1.5, 3.0, 4.5, TILT_IN) for g in grown]  # the right end up
+    free = (x0 + ISLAND, leds[0].X - w / 2 - wall - HOLE - ISLAND)  # the logo: between the panel's rounded left
+    width = min(LOGO_PANEL, free[1] - free[0])  # end and the windows' hole in the case, ISLAND from each
+    logo = (Logo(sum(free) / 2, yc, width).cut(top),) if LOGO_PANEL > 0 and width > 5.0 else ()
     return BarSpec(
         bay.name,
         name="control board: top panel",
@@ -503,6 +525,7 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
         cuts=(
             *(rounded(f"tunnel {i}", p.X - w / 2, p.Y - w / 2, p.X + w / 2, p.Y + w / 2, bottom - 1.0, top + 1.0, 0.8) for i, p in enumerate(leds, 1)),
             (ring + pockets) - bridges,  # the slot round the button and the bridges' pockets, the bridges left
+            *logo,  # grooved into its top (LOGO_PANEL)
         ),
         windows=tuple(rounded(f"cap {i}", p.X - w / 2, p.Y - w / 2, p.X + w / 2, p.Y + w / 2, top - cap, top, 0.8) for i, p in enumerate(leds, 1)),
         room=(stop, grown[0] + grown[1:] + turned),  # the lower level under the button and its bridges; the holes
@@ -758,8 +781,12 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up) -> tuple[tuple
     cable's channel from the flat bay (the envelope's notch opens into it) back to the CB's battery connector,
     over the wall beside the board. The AB's ceiling one level (user, Dec 10: no 2 steps to support): over the
     board, as high as its room goes when it's lifted over post 1's boss; over its front edge (AB_LIP) a
-    rectangle as high as its room at rest (user, Dec 10: simpler to support). The rooms with the gaps for the
-    printer's `up` (in K)."""
+    rectangle as high as its room at rest (user, Dec 10: simpler to support), as wide as the room over the board;
+    where the keyboard's plate is over that edge, open up into the keyboard's room (user, Dec 11: one rectangle,
+    no jog). The battery cable's channel as high as the CB's battery plug's box (one ceiling). The rooms with the
+    gaps for the printer's `up` (in K)."""
+    from build123d import Box, Location
+
     (c0, c1), (d0, d1) = _ffc_way(ab, "FH34SRJ"), _ffc_way(cb, "FP243A")
     a, c = _placed(ab, ab.part.board), cb.keepout(up, pockets=False).bounding_box()
     cb_way = c.min.Y + sum(m.vector[1] for m in cb.removal if isinstance(m, Slide))  # its room's front
@@ -771,16 +798,26 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up) -> tuple[tuple
     plug = next(r for r in cb.part.regions(up=cb.up(up)) if "battery plug" in r.labels)  # with the connector
     p, at = plug.area.bounding_box(), cb.at.position
     plug_top = _placed(cb, cb.part.board).max.Z + plug.height
-    cable = box("battery cable", hx1 - 0.3, -0.5, c.min.X + 1.5, p.max.Y + at.Y - 0.3, base + 0.2, plug_top - 0.3)
+    # as high as the plug's box: one ceiling over both (user, Dec 11: two levels 0.3 apart printed as two bridges)
+    cable = box("battery cable", hx1 - 0.3, -0.5, c.min.X + 1.5, p.max.Y + at.Y - 0.3, base + 0.2, plug_top)
     k = ab.keepout(up).bounding_box()
     lift = next(m.vector[2] for m in ab.removal if isinstance(m, Slide) and m.vector[2] > 0)
     # clear of the AB room's faces (OCCT got faces lying on each other wrong: a self-intersection): 0.5 in from its
-    # sides (a ledge over the board's side edges), 1.0 in from its rear, one layer over its top when lifted
-    over = rounded("over the adapter board", k.min.X + 0.5, k.min.Y + AB_LIP, k.max.X - 0.5, k.max.Y - 1.0, a.max.Z, k.max.Z + lift + 0.2, 1.0)
+    # sides (a ledge over the board's side edges), 1.0 in from its rear, one layer over its top when lifted. Its
+    # corners square: a ceiling (user, Dec 11: it bridges better)
+    x0, x1 = k.min.X + 0.5, k.max.X - 0.5
+    over = box("over the adapter board", x0, k.min.Y + AB_LIP, x1, k.max.Y - 1.0, a.max.Z, k.max.Z + lift + 0.2)
     top = next(r for r in ab.part.regions(up=ab.up(up)) if r.side == "top" and r.pocket is None).area.bounding_box()
-    t0, t1 = top.min.X + ab.at.position.X - 0.05, top.max.X + ab.at.position.X + 0.05  # just past its parts' room
-    front = box("over the adapter board's front", t0, k.min.Y - 0.05, t1, k.min.Y + AB_LIP + 0.5, a.max.Z + 0.05, k.max.Z + 0.05)
-    return (("FFC cables", ffc), ("flat bay", flat), ("battery cable", cable), ("over the adapter board", over), ("over the adapter board's front", front))
+    t0 = top.min.X + ab.at.position.X - 0.05  # just past its parts' room
+    # over its front edge one rectangle as wide as the room over it (user, Dec 11: the slicer's bridge had a jog):
+    # where the keyboard's plate is over the edge, open up into the keyboard's room (the case there was a thin flap
+    # under the plate, thinned away along the AB parts' slanted outline)
+    plate = _block(kb, "plate")
+    lip_y = k.min.Y + AB_LIP / 2
+    kx = (plate.face() & Box(400.0, 0.2, 2.0).moved(Location((0.0, lip_y, 0.0)))).bounding_box().max.X + KEYBOARD.side
+    under = box("under the keyboard over the adapter board's front", t0, k.min.Y - 0.05, kx, k.min.Y + AB_LIP + 0.5, a.max.Z + 0.05, plate.z0 - KEYBOARD.floor + 0.1)
+    front = box("over the adapter board's front", kx - 0.1, k.min.Y - 0.05, x1, k.min.Y + AB_LIP + 0.5, a.max.Z + 0.05, k.max.Z + 0.05)
+    return (("FFC cables", ffc), ("flat bay", flat), ("battery cable", cable), ("over the adapter board", over), ("over the adapter board's front", front), ("under the keyboard over the adapter board's front", under))
 
 
 @lru_cache
@@ -793,9 +830,13 @@ def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     home = battery_home(kb, battery)
     hx0, hy0, hx1, hy1, hz0, hz1 = home
     ahead = math.ceil(hy1 - BAR_GAP - lip)  # the envelope's rear out from under the lip
-    hole = box("battery hole", hx0, hy0 - ahead, hx1, hy1, hz0, hz1)  # with the envelope's way forward
+    up = tuple(Frames.printed_on(kb_angle, on).print_up)
+    battery_way = (Slide((0, -ahead, 0)), Slide((0, 0, LIFT)))
+    cell_top = Bay("battery", battery, BATTERY_AT, battery_way).keepout(up).bounding_box().max.Z  # with its swell
+    # with the envelope's way forward; up to the cell's room: one ceiling (user, Dec 11: two levels, two bridges)
+    hole = box("battery hole", hx0, hy0 - ahead, hx1, hy1, hz0, max(hz1, cell_top))
     cb_bay = Bay("control board", cb, CONTROL_BOARD_AT, (Slide((0, -forward, 0)), Slide((0, 0, LIFT))))
-    battery_bay = Bay("battery", battery, BATTERY_AT, (Slide((0, -ahead, 0)), Slide((0, 0, LIFT))), hole)
+    battery_bay = Bay("battery", battery, BATTERY_AT, battery_way, hole)
     ab_bay = Bay("adapter board", ab, ab_at, adapter_board_way(kb, ab, ab_at))
     board = _placed(cb_bay, cb.board)
     base = board.max.Z + BAR_GAP  # the CB bar's underside: the flat bay's floor
@@ -815,10 +856,9 @@ def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     left_y = board.min.Y - BOARD.side - TAB - 0.1  # the CB bar's left pin: at its rear, behind the battery bar's
     ffc = _ffc_way(ab_bay, "FH34SRJ")
     bars = (control_board_bar(kb, cb_bay, left_y), envelope, battery_bar, adapter_board_bar(kb, ab_bay, ffc[1]), *panels)
-    up = tuple(Frames.printed_on(kb_angle, on).print_up)
     cuts = channels(kb, cb_bay, ab_bay, battery_bay, base, bottom, up)
     profile = front_profile(kb, **PROFILE) if PROFILE else None
-    return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, FEET, profile))
+    return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, FEET, profile, logo=LOGO_BOTTOM))
 
 
 def envelope_for(cell: Battery):
@@ -900,6 +940,7 @@ if __name__ == "__main__":
     LEG_ANGLE = 3.5  # the legs shown: for this angle more (one of LEG_ANGLES)
     SHOW_ROOMS = False  # True: every room too (what the case is cut by)
     SHOW_PROTOTYPE = True  # True: the Fusion prototype's case, to compare (reference/, if you have it)
+    SHOW_PRINTING = True  # True: the slicer's helpers too (printing.py): the fuzzy skin's band, the supports
 
     start = time.time()
     case = t420_case()
@@ -917,6 +958,12 @@ if __name__ == "__main__":
     if SHOW_ROOMS:
         rows += [(room, f"{name}: room", colors[name], 0.2) for name, room in case.rooms.items()]
         rows += [(layer.solid, f"layer: {layer.under} / {layer.over}", "red", 0.6) for layer in case.layers]
+    if SHOW_PRINTING:
+        from rethink_case.printing import fuzzy_skin, supports
+
+        rows += [(fuzzy_skin(case), "printing: fuzzy skin", "violet", 0.3)]
+        if (enforcers := supports(case)) is not None:
+            rows += [(enforcers, "printing: supports", "green", 0.8)]
     if SHOW_PROTOTYPE:
         from rethink_case.keyboards.t420 import prototype
 
@@ -971,6 +1018,13 @@ if __name__ == "__main__":
     for o in overhangs(body, case.up)[:8]:
         c = o.center
         print(f"  {o.area:8.0f} mm2, worst {o.worst:4.0f}°, around ({c.X:7.1f}, {c.Y:7.1f}, {c.Z:5.1f})")
+    from rethink_case.printing import ceilings
+
+    found = ceilings(case)
+    print("ceilings (faces that look down while printing):", ", ".join(f"{sum(c.kind == k for c in found)} {k}" for k in ("bridge", "ledge", "support")))
+    for c in (c for c in found if c.kind == "support"):  # the supports file holds their loose parts
+        m = c.face.center()
+        print(f"  needs support: {sum(p.area for p in c.loose):6.0f} of {c.face.area:6.0f} mm2, {c.size[0]:5.1f} x {c.size[1]:5.1f}, around ({m.X:7.1f}, {m.Y:7.1f}, {m.Z:5.1f})")
 
 # %% Angles
 # Angles: every kb_angle x print direction of STUDY in a table, and the cases side by side on the desk. The first
@@ -985,6 +1039,8 @@ if __name__ == "__main__":
             size = " x ".join(f"{v:.0f}" for v in s["size"])
             print(f"{angle:4g} {on:7} {str(s['valid']):5} {s['front']:6.1f} {s['rear']:6.1f} {s['set_by']:14} {s['volume']:5.0f} {s['filament']:6.0f} "
                   f"{size:>21} {s['ceilings']:9.0f} {s['slopes']:7.0f}" + ("" if s["fits"] else "  doesn't fit"))  # fmt: skip
+            for note in c.notes:
+                print(f"{'':13}note: {note}")
         c = t420_case(angle)  # on the desk: as printed on PRINTED_ON
         at = Pos(0, len(rows) * 100, 0) * c.frames.kb_to_desk
         rows += [(at * c.body, f"case at {angle:g}°", "khaki", 1), (at * c.keyboard.body(), f"keyboard at {angle:g}°", "gray", 1)]
@@ -1002,29 +1058,60 @@ if __name__ == "__main__":
 
 # %% Export
 # Export (STEP and 3MF), turned for printing and on the bed. Into 3D-models/release/T420: the case at each of ANGLES
-# (printed on PRINTED_ON), each bar and panel (its windows a body of their own), the envelope for the README's known
-# good cell too, the legs. Into 3D-models/tests/T420: the crops (test prints)
+# (printed on PRINTED_ON) with the slicer's helpers in its place (printing.py: ..._fuzzy_skin a modifier, ..._supports
+# support enforcers), each bar and panel (its windows a body of their own; one file when it's the same at every angle,
+# user Dec 11), the envelope for the README's known good cell too, the legs. Into 3D-models/tests/T420: the crops
 if __name__ == "__main__":
     from build123d import Compound
     from cad_tools import export
 
     from rethink_case import RELEASE, TESTS
-    from rethink_case.frames import on_bed
+    from rethink_case.checks import same
+    from rethink_case.frames import bed_location, on_bed
     from rethink_case.parts.battery import POUCH_503450
+    from rethink_case.printing import fuzzy_skin, supports
 
     OUT, TRY = RELEASE / "T420", TESTS / "T420"
+    FORMATS = ("step", "3mf")
+
+    def remove(*stems: str) -> None:
+        """Delete the files an earlier export wrote under these names (now they're written under others)."""
+        for stem in stems:
+            for fmt in FORMATS:
+                if (old := OUT / f"{stem}.{fmt}").exists():
+                    old.unlink()
+                    print(f"  {old.name}: removed")
 
     EXPORT = True  # True: export on every run (a file changes only when the geometry did)
     if EXPORT:
+        pieces = {}  # file name -> {angle: the piece as it prints}
         for angle in ANGLES:
             c = t420_case(angle)
-            export(on_bed(c.body, c.frames.kb_to_print), OUT / f"T420_case_{angle:g}deg", formats=("step", "3mf"))
+            place = bed_location(c.body, c.frames.kb_to_print)  # the helpers go with the case: the same move
+            for note in c.notes:  # e.g. a snap fit left out: its bar exports without the pin
+                print(f"  T420 at {angle:g}°: {note}")
+            stem = f"T420_case_{angle:g}deg"
+            export(place * c.body, OUT / stem, formats=FORMATS)
+            export(place * fuzzy_skin(c), OUT / f"{stem}_fuzzy_skin", formats=FORMATS)
+            if (enforcers := supports(c)) is not None:
+                export(place * enforcers, OUT / f"{stem}_supports", formats=FORMATS)
+            else:
+                remove(f"{stem}_supports")
             for name, (part, windows) in c.bars_printed().items():
                 shape = Compound([part, windows]) if windows is not None else part  # the windows: a body of their own
-                export(shape, OUT / f"T420_{name.replace(': ', '_').replace(' ', '_')}_{angle:g}deg", formats=("step", "3mf"))
+                pieces.setdefault(f"T420_{name.replace(': ', '_').replace(' ', '_')}", {})[angle] = shape
             for legs in LEG_ANGLES:
-                pieces = [piece for leg, pad in c.legs_printed(legs) for piece in (leg, pad)]  # the pads: a body each
-                export(Compound(pieces), OUT / f"T420_legs_{legs:g}deg_for_case_{angle:g}deg", formats=("step", "3mf"))
-        export(on_bed(envelope_for(POUCH_503450), Pos()), OUT / "T420_battery_envelope_for_503450", formats=("step", "3mf"))
+                pads = [piece for leg, pad in c.legs_printed(legs) for piece in (leg, pad)]  # the pads: a body each
+                export(Compound(pads), OUT / f"T420_legs_{legs:g}deg_for_case_{angle:g}deg", formats=FORMATS)
+        for stem, shapes in pieces.items():  # the same at every angle: one file without the angle
+            first = next(iter(shapes.values()))
+            if all(same(first, shape) for shape in shapes.values()):
+                export(first, OUT / stem, formats=FORMATS)
+                remove(*(f"{stem}_{angle:g}deg" for angle in shapes))
+            else:
+                for angle, shape in shapes.items():
+                    export(shape, OUT / f"{stem}_{angle:g}deg", formats=FORMATS)
+                remove(stem)
+        export(on_bed(envelope_for(POUCH_503450), Pos()), OUT / "T420_battery_envelope_for_503450", formats=FORMATS)
         for name, piece in crops.items():
-            export(piece, TRY / f"T420_crop_{name.replace(' ', '_')}_{KB_ANGLE:g}deg_on_{PRINTED_ON}", formats=("step", "3mf"))
+            export(piece, TRY / f"T420_crop_{name.replace(' ', '_')}_{KB_ANGLE:g}deg_on_{PRINTED_ON}", formats=FORMATS)

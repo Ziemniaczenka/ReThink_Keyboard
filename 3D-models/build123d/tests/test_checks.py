@@ -59,3 +59,14 @@ def test_fits_the_h2d():
     assert fits(Box(310, 310, 5), Location())[0]
     assert not fits(Box(310, 310, 5), Location(), two_materials=True)[0]
     assert fits(Box(310, 40, 5), Location(), two_materials=True)[0]  # turned a quarter
+
+
+def test_same():
+    """User, Dec 11: a part that doesn't change between angles is exported once."""
+    from rethink_case.checks import same
+
+    a = Box(10, 10, 10)
+    assert same(a, Box(10, 10, 10))
+    assert not same(a, Pos(0.01, 0, 0) * Box(10, 10, 10))  # moved
+    assert not same(a, Box(10, 10, 10.01))  # bigger
+    assert not same(a, Box(10, 10, 10) - Pos(0, 0, 5) * Box(1, 1, 1))  # a notch: the box isn't

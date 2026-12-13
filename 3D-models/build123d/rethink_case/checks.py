@@ -63,6 +63,20 @@ def differences(ours: Shape, theirs: Shape, min_volume: float = 0.5) -> tuple[li
     return pieces(ours - theirs), pieces(theirs - ours)
 
 
+def same(a: Shape, b: Shape, tolerance: float = 1e-3) -> bool:
+    """Whether a and b are the same shape where they are, to `tolerance` (mm, mm³): the same volume and bounding
+    box, and nothing of either outside the other. To export a part once when it doesn't change (user, Dec 11)."""
+    if abs(a.volume - b.volume) > tolerance:
+        return False
+    ba, bb = a.bounding_box(), b.bounding_box()
+    if any(abs(u - v) > tolerance for u, v in zip((*ba.min, *ba.max), (*bb.min, *bb.max))):
+        return False
+    for rest in (a - b, b - a):
+        if rest is not None and rest.volume > tolerance:
+            return False
+    return True
+
+
 def gap(a: Shape, b: Shape) -> float:
     """The smallest distance between the two shapes (mm). 0 if they touch or overlap."""
     return a.distance_to(b)
