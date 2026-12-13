@@ -225,6 +225,14 @@ class Keyboard:
             moving = [swept(m, list(self.spec.removal)) for m in moving]  # and solidsweep likes simple prisms
         return _union(moving + grown(self.spec.room))
 
+    def room_of(self, name: str, clearance: Clearance = KEYBOARD, up=(0, 0, 1)) -> Part:
+        """One block's or extra's part of the pocket, as keepout() makes it (grown, swept along the way out): what
+        a bar beside it leaves open is then the case's hole (user, Dec 13: post 1's slot in the AB bar)."""
+        g = clearance.gaps(up)
+        b = next(b for b in (*self.spec.blocks, *self.spec.extras) if b.name == name)
+        room = _prism(grow(b.face(), g), b.z0 - g.z0, b.z1 + g.z1)
+        return swept(room, list(self.spec.removal)) if self.spec.removal else room
+
     def placed(self, moves: list[Move] | None = None) -> Part:
         """The keyboard where the moves take it (default: the whole way out), for checks."""
         body = self.body()

@@ -13,7 +13,7 @@ The skeleton (M3), what the features (M5) go into:
     outline    a rectangle with round corners around every room, the walls added: `side` left and right,
                `front`, `rear`. The underside's outer edge chamfered (`edge`)
     body       the outline from the bottom up to the top, less the rooms, the layers and the screws' holes,
-               all cut at once
+               all cut at once; the convex corners inside rounded (walls.round, Case.rounded)
     standoffs  under each screwed post the case stays solid, unless a bay's way passes there: standoffs() says
                which. That post's boss then goes onto the bar that fills the way (as in the prototype)
 
@@ -46,10 +46,10 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from itertools import accumulate, combinations, product
 
-from build123d import Align, Box, Compound, Cylinder, Face, Kind, Location, Part, Plane, Pos, RectangleRounded, Shape, Vector, extrude, offset
+from build123d import Align, Box, Compound, Cylinder, Edge, Face, Kind, Location, Part, Plane, Pos, RectangleRounded, Shape, Vector, extrude, offset
 
 from rethink_case import cache
-from rethink_case.checks import H2D, Printer, fits, overhangs, problems
+from rethink_case.checks import H2D, Printer, faults, fits, overhangs, problems
 from rethink_case.clearance import KEYBOARD
 from rethink_case.frames import Frames, on_bed
 from rethink_case.keyboard import Keyboard, Post, Prism
@@ -63,6 +63,7 @@ SHELL = 0.8  # mm of walls, top and bottom skins all round, for the filament est
 INFILL = 0.15  # inside the shell
 BAR_GAP = 0.1  # mm: around a bar in its pocket, and over it (under it none: it rests on the case)
 PETG = 1.27  # g/cm³
+LOGO_COVER = 0.8  # mm of case over the logo's groove at least (4 layers of 0.2): its ceiling, a bridge
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,10 @@ class Walls:
     corner: float = 3.0  # the outline's corners, seen from above
     min_layer: float = 1.0  # a level layer of case thinner than this between two rooms goes (5 layers of 0.2)
     edge: float = 0.0  # the underside's outer edge chamfered by this (user, Dec 10: no sharp edge; Dec 11: a chamfer; 0: none)
+    round: float = 0.0  # the convex corners inside rounded by this (Case.rounded; user, Dec 13: round the bars and the
+    # FFC tunnel; 0: none)
+    rim: float = 0.0  # the convex level edges inside where a floor drops down a wall rounded by this (Case.rounded;
+    # user, Dec 13: not a ceiling's, not where something fits; 0: none)
 
 
 @dataclass(frozen=True, eq=False)
@@ -166,6 +171,8 @@ class BarSpec:
     arms: tuple[float, float, float] | None = None  # the way its snaps' arms should bend, tried first
     pocket: tuple = ()  # its pocket in the case, when growing its blocks isn't right (a panel in the rear face:
     # its pins start on the pocket's floor, so that floor is the panel's face)
+    over: tuple = ()  # rooms over it that join its pocket (fused with it: their walls go on from the pocket's; user,
+    # Dec 13: a room of its own, a little bigger, left 0.05 ledges round the pocket's top)
     outside: tuple = ()  # pieces of it outside the case's outline (a handle standing proud): kept, not cut to it
 
     @property
@@ -242,6 +249,8 @@ class CaseSpec:
     feet: Feet | None = None
     profile: Profile | None = None
     logo: Logo | None = None  # grooved into the underside
+    pin_up: tuple[float, float, float] | None = None  # the case's print the pins on the bars are placed for (in K;
+    # default: this one): the flat case's, so a bar is the same at every angle, only its sockets turn (user, Dec 13)
 
 
 @dataclass
@@ -471,30 +480,81 @@ class Case:
 
     @cached_property
     def body(self) -> Part:
-        """The case (see the module docstring), in K: with the snap fits' pins and sockets."""
+        """The case (see the module docstring), in K: with the snap fits' pins and sockets, the feet, the logo."""
+        specs = {bar.key: bar for bar in self.spec.bars}
+        pins = [pin for k, pins in self.snap_pins.items() if specs[k].socket == "bar" for pin in pins]
+        body = self.plain - self.logo_cut if self.logo_cut is not None else self.plain
+        return Part((body + pins).clean().wrapped) if pins else Part(body.wrapped)
+
+    @cached_property
+    def rounded(self) -> Part:
+        """`cut` with its convex edges inside rounded (user, Dec 13: no sharp edges round the bars and the FFC tunnel;
+        a round takes case away, so nothing fits worse). First the corners (walls.round, _corner_rounds): each
+        vertical convex edge between two walls, flat or round, inside the outline (not its outer faces), under the
+        top, over the underside, away from the snap fits' sockets, loses what lies between its walls and a circle
+        that touches both: r, r/2 or r/4, as its walls allow (else it stays sharp). Then the rims (walls.rim,
+        _rim_rounds): each level convex edge where a floor drops down a wall, the same way, in chains of one radius,
+        fading out where a chain ends in sight (user, Dec 13: no round's end to see): not a ceiling's (one level to
+        bridge, user Dec 11), not where a bar sits (its fit). Each kind cut at once (OCCT's fillet doesn't manage
+        this many on one body); where OCCT's checks find a fault, the pieces there stay out (else noted, all left
+        out)."""
+        r, rim = self.walls.round, self.walls.rim
+        if not r and not rim:
+            return self.cut
+        from snapfit import SnapSocket
+
+        specs = {bar.key: bar for bar in self.spec.bars}
+        blocks = [(place * SnapSocket(size, beta).block()).bounding_box() for k, snaps in self.snaps.items() if specs[k].socket == "case" for (place, beta), size in zip(snaps, self.snap_sizes[k])]
+        bottom = self.cut.bounding_box().min.Z  # the bosses under the keyboard's posts: they sit on them (standoffs())
+        blocks += [(Pos(p.x, p.y, (bottom + p.z0) / 2) * Box(7.0, 7.0, p.z0 - bottom)).bounding_box() for p in self.keyboard.posts]
+        outline = self.outline.outer_wire()
+        shape = self.cut
+        for kind, radius in (("corners", r), ("rims", rim)):
+            if not radius:
+                continue
+            if kind == "corners":
+                tools = _corner_rounds(shape, (radius, radius / 2, radius / 4), outline, self.top, self.bottom_z, blocks)
+            else:
+                parts = [_solid(b).bounding_box() for bar in self.spec.bars for b in bar.blocks]  # where they fit
+                tools = _rim_rounds(shape, (radius, radius / 2), outline, self.top, self.bottom_z, blocks, parts)
+            for _ in range(3):  # where OCCT finds a fault, the pieces there stay out
+                if not tools:
+                    break
+                done = Part((shape - tools).clean().wrapped)
+                bad = faults(done)
+                if not bad:
+                    shape = done
+                    break
+                kept = [t for t in tools if not any(t.bounding_box().intersects(b, tolerance=0.05) for b in bad)]
+                if len(kept) == len(tools):
+                    self.notes.append(f"the {radius} round of the {kind} inside failed, left out")
+                    break
+                tools = kept
+            else:
+                self.notes.append(f"the {radius} round of the {kind} inside failed, left out")
+        return shape
+
+    @cached_property
+    def plain(self) -> Part:
+        """The case without its logo and the pins on it: the snap fits' sockets and the feet's slots cut."""
         specs = {bar.key: bar for bar in self.spec.bars}
         sockets = [s for k in self.snaps if specs[k].socket == "case" for s in self._sockets(k)]
-        pins = [pin for k, pins in self.snap_pins.items() if specs[k].socket == "bar" for pin in pins]
-        body = self.cut - sockets if sockets else self.cut
-        if self.spec.feet:
-            body = body - self.feet_negatives
-        if self.logo_cut is not None:
-            body = body - self.logo_cut
-        return Part((body + pins).clean().wrapped) if pins else Part(body.wrapped)
+        body = self.rounded - sockets if sockets else self.rounded
+        return Part((body - self.feet_negatives).wrapped) if self.spec.feet else Part(body.wrapped)
 
     @cached_property
     def logo_cut(self) -> Part | None:
         """The logo's groove in the underside (spec.logo: its `up` as you look at the underside), or None. Noted if
-        there is less than 1 of case over it (a room comes too close)."""
+        there is less than LOGO_COVER of case over it (a room or a socket comes too close)."""
         logo = self.spec.logo
         if logo is None:
             return None
         n = -self.bottom.z_dir  # out of the underside
         cut = logo.cut(self.bottom_z(logo.x, logo.y), outward=tuple(n))
-        over = Pos(*(n * -1.0)) * cut  # 1 further in: case all through
-        missing = over - self.cut
+        over = Pos(*(n * -LOGO_COVER)) * cut - cut  # from the groove's floor LOGO_COVER further in: case all through
+        missing = over - self.plain
         if missing is not None and missing.volume > 1e-3:
-            self.notes.append(f"the logo at ({logo.x:g}, {logo.y:g}) has less than 1 of case over it ({missing.volume:.1f} mm3 missing): move it")
+            self.notes.append(f"the logo at ({logo.x:g}, {logo.y:g}) has less than {LOGO_COVER:g} of case over it ({missing.volume:.1f} mm3 missing): move it")
         return cut
 
     # --- Features (M5)
@@ -506,7 +566,12 @@ class Case:
         goes down into it, beta from the case's print; its block must be inside the case. The arms bend along
         whichever of X, Y, Z across the pin fits (the bar's `arms` tried first), each block clear of the bar's
         others and, in the case, of other bars' sockets. A socket that fits no way is left out, with its pin, and
-        noted (`notes`)."""
+        noted (`notes`).
+
+        The pins on the bars are placed for spec.pin_up (the flat case's print): the block's middle at (x, y) there,
+        its arms chosen there. Printed another way the socket turns round its pin (snapfit: below beta 90 the
+        print's up sets the arms) and the pin stays (user, Dec 13: the pins don't depend on the angle); a socket
+        that doesn't fit then is left out and noted."""
         from snapfit import SnapSocket, mate_location
 
         found, taken = {}, []  # taken: the sockets' blocks in the case so far
@@ -514,29 +579,39 @@ class Case:
             if bar.socket == "bar":
                 inside = _union([_prism(b) for b in bar.blocks])
                 inside = inside - [_solid(c) for c in bar.cuts] if bar.cuts else inside
-                up = bar.print_up
+                up = pin_up = bar.print_up
             else:
                 inside, up = self.cut, self.up
+                pin_up = self.spec.pin_up or up
             insert, n = bar.way_in, Vector(*bar.way_in).normalized()
             found[bar.key], ways = [], ((1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
             sizes = self.snap_sizes[bar.key] = []
+
+            def fits(block) -> bool:
+                outside = block - inside
+                others = bar.socket == "case" and any((common := block & t) is not None and common.volume > 1e-3 for t in taken)
+                return (outside is None or outside.volume < 1e-3) and not others
+
             for x, y, *rest in bar.snaps:
                 point, size = Vector(x, y, rest[0] if rest else bar.underside), rest[1] if len(rest) > 1 else bar.snap
                 for arms in ((bar.arms,) if bar.arms else ()) + ways:
                     if abs(Vector(*arms).normalized().dot(n)) > 0.99:
                         continue  # the arms bend across the pin
-                    place, beta = mate_location(point, insert=insert, print_up=up, arm_dir=arms)
+                    place, beta = mate_location(point, insert=insert, print_up=pin_up, arm_dir=arms)
                     off = (place * SnapSocket(size, beta).block()).bounding_box().center() - point
                     off = off - n * off.dot(n)  # the block's middle off the point, across the way in
-                    place, beta = mate_location(point - off, insert=insert, print_up=up, arm_dir=arms)
-                    block = place * SnapSocket(size, beta).block()
-                    outside = block - inside
-                    others = bar.socket == "case" and any((common := block & t) is not None and common.volume > 1e-3 for t in taken)
-                    if (outside is None or outside.volume < 1e-3) and not others:
+                    pin = point - off  # the pin's axis
+                    place, beta = mate_location(pin, insert=insert, print_up=pin_up, arm_dir=arms)
+                    if fits(place * SnapSocket(size, beta).block()):
                         break
                 else:
                     self.notes.append(f"{bar.key}: the {size} socket at ({x:.1f}, {y:.1f}) doesn't fit in the {bar.socket} (beta {beta:g}): left out")
                     continue
+                if (Vector(*pin_up) - Vector(*up)).length > 1e-9:  # printed another way: the socket turns round the pin
+                    place, beta = mate_location(pin, insert=insert, print_up=up, arm_dir=arms)
+                    if not fits(place * SnapSocket(size, beta).block()):
+                        self.notes.append(f"{bar.key}: the {size} socket at ({x:.1f}, {y:.1f}) doesn't fit in the {bar.socket} at beta {beta:g} (its pin stays where the flat case has it): left out")
+                        continue
                 found[bar.key].append((place, beta))
                 sizes.append(size)
                 inside = inside - (place * SnapSocket(size, beta).block())  # the next one keeps clear of it
@@ -594,11 +669,13 @@ class Case:
 
     @cached_property
     def bar_pockets(self) -> dict[str, Part]:
-        """Bar -> its pocket in the case: every block BAR_GAP bigger round about and over it, not under it."""
+        """Bar -> its pocket in the case: every block BAR_GAP bigger round about and over it, not under it, with
+        the rooms over it (BarSpec.over)."""
         found = {}
         for bar in self.spec.bars:
             grown = [_lifted(b, BAR_GAP) for b in bar.blocks]
-            found[bar.key] = _union([_solid(p) for p in bar.pocket] if bar.pocket else [_prism(b, BAR_GAP) for b in grown])
+            pocket = [_solid(p) for p in bar.pocket] if bar.pocket else [_prism(b, BAR_GAP) for b in grown]
+            found[bar.key] = _union(pocket + [_solid(o) for o in bar.over])
         return found
 
     # --- Feet
@@ -814,11 +891,14 @@ class Case:
 
     def crop(self, x0: float, x1: float, y0: float, y1: float, printed: bool = True) -> Part:
         """The body within x0..x1, y0..y1 (in K, its whole height): a test print of one place. printed:
-        turned for printing and on the bed, as the case prints."""
-        low = min(self.bottom_z(x, y) for x in (x0, x1) for y in (y0, y1)) - 1.0
-        box = Pos((x0 + x1) / 2, (y0 + y1) / 2, low) * Box(x1 - x0, y1 - y0, self.top + 1.0 - low, align=UP_FROM_BASE)
-        piece = Part((self.body & box).clean().wrapped)
+        turned for printing and on the bed, as the case prints (its slicer's helpers: printing.py, crop=)."""
+        piece = Part((self.body & self.crop_box(x0, x1, y0, y1)).clean().wrapped)
         return Part(on_bed(piece, self.frames.kb_to_print).wrapped) if printed else piece
+
+    def crop_box(self, x0: float, x1: float, y0: float, y1: float) -> Part:
+        """What crop() keeps (in K): x0..x1, y0..y1, from 1 under the underside there to 1 over the top."""
+        low = min(self.bottom_z(x, y) for x in (x0, x1) for y in (y0, y1)) - 1.0
+        return Pos((x0 + x1) / 2, (y0 + y1) / 2, low) * Box(x1 - x0, y1 - y0, self.top + 1.0 - low, align=UP_FROM_BASE)
 
     def stackup(self) -> list[tuple[str, float, float]]:
         """What's where in z (K): the keyboard and every part (the highest first), every room (up to the case's
@@ -837,6 +917,627 @@ class Case:
 
 
 # --- helpers
+def _flat(v: Vector) -> Vector | None:
+    """v seen from above, unit (None: straight up or down)."""
+    v = Vector(v.X, v.Y, 0)
+    return v.normalized() if v.length > 1e-9 else None
+
+
+def _turn(v: Vector, angle: float) -> Vector:
+    """v turned counterclockwise (seen from above) by `angle` radians."""
+    c, s = math.cos(angle), math.sin(angle)
+    return Vector(c * v.X - s * v.Y, s * v.X + c * v.Y, v.Z)
+
+
+@dataclass
+class _Wall:
+    """A wall at a vertical corner, seen from above at the corner p: flat ("line", at `level`: out . x for its points
+    x) or round about a vertical axis ("arc": middle c, radius R, case on side s, 1 inside the circle, -1 outside;
+    way 1 counterclockwise, -1 not)."""
+
+    face: Face
+    kind: str
+    out: Vector  # out of the case at p
+    along: Vector  # away from p along the wall
+    c: Vector | None = None
+    R: float = 0.0
+    s: int = 1
+    way: int = 1
+    level: float = 0.0
+
+    def at(self, p: Vector, dist: float) -> Vector:
+        """The point `dist` along the wall from p (at p's height)."""
+        if self.kind == "line":
+            return p + self.along * dist
+        return self.c + _turn(p - self.c, self.way * dist / self.R)
+
+    def out_at(self, q: Vector) -> Vector:
+        return self.out if self.kind == "line" else _flat(q - self.c) * self.s
+
+    def key(self) -> tuple:
+        k = (self.kind, round(self.along.X, 4), round(self.along.Y, 4))
+        return k + ((round(self.c.X, 4), round(self.c.Y, 4), round(self.R, 4)) if self.kind == "arc" else ())
+
+
+def _wall_at(w: Face, p: Vector) -> _Wall | None:
+    """Wall `w` at its vertical corner p (p at a height on the corner's edge), or None (another kind of face)."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+
+    from build123d import GeomType
+
+    if w.geom_type == GeomType.PLANE:
+        n = w.normal_at()
+        if abs(n.Z) > 1e-6:
+            return None
+        out = _flat(n)
+        d = Vector(-out.Y, out.X, 0)
+        o = BRepAdaptor_Surface(w.wrapped).Plane().Location()
+        return _Wall(w, "line", out, d if w.distance_to(p + d * 0.02) < 1e-4 else -d, level=out.X * o.X() + out.Y * o.Y())
+    if w.geom_type != GeomType.CYLINDER:
+        return None
+    cyl = BRepAdaptor_Surface(w.wrapped).Cylinder()
+    if abs(cyl.Axis().Direction().Z()) < 0.999:
+        return None
+    c, R = Vector(cyl.Location().X(), cyl.Location().Y(), 0), cyl.Radius()  # c at z 0: at() keeps p's height
+    radial = _flat(p - c)
+    out = _flat(w.normal_at(p))
+    s = 1 if out.dot(radial) > 0 else -1
+    wall = _Wall(w, "arc", out, Vector(-radial.Y, radial.X, 0), c, R, s, 1)
+    if w.distance_to(wall.at(p, 0.02)) > 1e-4:
+        wall = _Wall(w, "arc", out, Vector(radial.Y, -radial.X, 0), c, R, s, -1)
+    return wall
+
+
+def _meet(p: Vector, w1: _Wall, w2: _Wall) -> Vector:
+    """Where walls w1 and w2 meet, seen from above (at z 0), nearest p: the corner from the walls themselves, not from
+    its edge's ends (they may lie a few micrometres off: a round would then touch beside the wall, a sliver face)."""
+    if w1.kind == "line" and w2.kind == "line":
+        a, b = w1.out, w2.out
+        det = a.X * b.Y - a.Y * b.X
+        return Vector((w1.level * b.Y - a.Y * w2.level) / det, (a.X * w2.level - w1.level * b.X) / det, 0) if abs(det) > 1e-9 else p
+    if w1.kind == "arc" and w2.kind == "arc":
+        span = w2.c - w1.c
+        dist = span.length
+        if dist < 1e-9:
+            return p
+        u = span / dist
+        a = (w1.R**2 - w2.R**2 + dist**2) / (2.0 * dist)
+        h = w1.R**2 - a**2
+        found = [w1.c + u * a + Vector(-u.Y, u.X, 0) * k * math.sqrt(h) for k in (1, -1)] if h >= 0 else []
+    else:
+        line, arc = (w1, w2) if w1.kind == "line" else (w2, w1)
+        foot = arc.c + line.out * (line.level - line.out.dot(arc.c))  # the arc's middle on the line
+        h = arc.R**2 - (foot - arc.c).length ** 2
+        found = [foot + line.along * k * math.sqrt(h) for k in (1, -1)] if h >= 0 else []
+    return min(found, key=lambda q: (q - _flat0(p)).length) if found else p
+
+
+def _corner_circle(p: Vector, w1: _Wall, w2: _Wall, r: float):
+    """The circle of radius r in the convex corner at p that touches both walls: (its middle, where it touches each
+    wall, how far along each wall that is), or None (no such circle)."""
+    if w1.kind == "line" and w2.kind == "line":
+        half = math.radians(w1.along.get_angle(w2.along) / 2)
+        reach = r / math.tan(half)
+        return p + (w1.along + w2.along).normalized() * (r / math.sin(half)), (p + w1.along * reach, p + w2.along * reach), (reach, reach)
+    if w1.kind == "arc" and w2.kind == "arc":  # its middle as far from each arc's middle as from the arc, less r
+        rho, c = (w1.R - w1.s * r, w2.R - w2.s * r), (_flat0(w1.c), _flat0(w2.c))
+        span = c[1] - c[0]
+        dist = span.length
+        if min(rho) <= 1e-9 or dist < 1e-9 or dist > rho[0] + rho[1] or dist < abs(rho[0] - rho[1]):
+            return None
+        u = span / dist
+        a = (rho[0] ** 2 - rho[1] ** 2 + dist**2) / (2.0 * dist)
+        h = math.sqrt(max(0.0, rho[0] ** 2 - a**2))
+        best = None
+        for q in (c[0] + u * a + Vector(-u.Y, u.X, 0) * h, c[0] + u * a - Vector(-u.Y, u.X, 0) * h):
+            touches, reach = [], []
+            for w, cw in zip((w1, w2), c):
+                touch = cw + _flat(q - cw) * w.R
+                s, t = _flat(p - cw), _flat(touch - cw)
+                turn = math.atan2(s.X * t.Y - s.Y * t.X, s.dot(t)) * w.way  # along the wall, away from p
+                if turn <= 1e-9:
+                    break
+                touches.append(touch)
+                reach.append(turn * w.R)
+            else:
+                if best is None or sum(reach) < sum(best[2]):
+                    best = (q, tuple(touches), tuple(reach))
+        return best
+    line, arc = (w2, w1) if w1.kind == "arc" else (w1, w2)
+    rho = arc.R - arc.s * r  # the middle's distance from the arc's middle
+    if rho <= 1e-9:
+        return None
+    w0 = p - line.out * r - arc.c
+    b = w0.dot(line.along)
+    disc = b * b - (w0.dot(w0) - rho * rho)
+    if disc < 0:
+        return None
+    for t in sorted((-b - math.sqrt(disc), -b + math.sqrt(disc))):
+        if t <= 1e-6:
+            continue
+        q = p - line.out * r + line.along * t
+        touch = arc.c + (q - arc.c).normalized() * arc.R
+        u, v = _flat(p - arc.c), _flat(touch - arc.c)
+        turn = math.atan2(u.X * v.Y - u.Y * v.X, u.dot(v))  # counterclockwise from p to where it touches
+        if turn * arc.way <= 1e-9:
+            continue
+        on_line, on_arc = p + line.along * t, abs(turn) * arc.R
+        if w1.kind == "arc":
+            return q, (touch, on_line), (on_arc, t)
+        return q, (on_line, touch), (t, on_arc)
+    return None
+
+
+def _corner_piece(p: Vector, walls: list, q: Vector, touches, r: float, m: float = 0.05):
+    """What a corner's round takes away, seen from above (at z 0): between the walls (m out of them) and the circle
+    (middle q, radius r) that touches them at `touches`."""
+    from build123d import Circle, Edge, Wire
+
+    def flat0(v: Vector) -> Vector:
+        return Vector(v.X, v.Y, 0)
+
+    corner = flat0(p + (walls[0].out + walls[1].out) * m)
+
+    def path(w: _Wall, touch: Vector, back: bool) -> list:  # the corner to m out of where the circle touches w
+        end = flat0(touch + w.out_at(touch) * m)
+        if w.kind == "line":
+            return [Edge.make_line(end, corner) if back else Edge.make_line(corner, end)]
+        u, v = _flat(p - w.c), _flat(touch - w.c)
+        start = flat0(w.c + u * (w.R + w.s * m))
+        mid = flat0(w.c + _turn(u, math.atan2(u.X * v.Y - u.Y * v.X, u.dot(v)) / 2) * (w.R + w.s * m))
+        if back:
+            return [Edge.make_three_point_arc(end, mid, start), Edge.make_line(start, corner)]
+        return [Edge.make_line(corner, start), Edge.make_three_point_arc(start, mid, end)]
+
+    t0, t1 = flat0(touches[0] + walls[0].out_at(touches[0]) * m), flat0(touches[1] + walls[1].out_at(touches[1]) * m)
+    edges = path(walls[0], touches[0], False) + [Edge.make_line(t0, flat0(q)), Edge.make_line(flat0(q), t1)] + path(walls[1], touches[1], True)
+    outline = Face(Wire(edges))
+    return outline - Pos(q.X, q.Y) * Circle(r)
+
+
+def _past_round(p: Vector, walls: list, faces_of) -> tuple[Vector, list]:
+    """A corner at p (seen from above) where a flat wall meets a small round about a boss (the case inside it) that
+    runs on into another flat wall (user, Dec 13: a pocket's round corner cut short by a room's wall stayed sharp):
+    the corner where the flat walls would meet instead, so its round takes the small one's place. Else as it is."""
+    from OCP.TopoDS import TopoDS
+
+    from build123d import GeomType
+
+    if sorted(w.kind for w in walls) != ["arc", "line"]:
+        return p, walls
+    arc, line = (walls[0], walls[1]) if walls[0].kind == "arc" else (walls[1], walls[0])
+    far = [e for e in arc.face.edges() if e.geom_type == GeomType.LINE and abs(e.tangent_at(0.5).Z) > 0.999 and (_flat0(e.position_at(0)) - p).length > 1e-4]
+    if len(far) != 1:
+        return p, walls
+    q = far[0].position_at(0.5)
+    u, v = _flat(p - arc.c), _flat(q - arc.c)
+    if arc.s != 1 and arc.R * (1.0 - math.cos(math.atan2(u.X * v.Y - u.Y * v.X, u.dot(v)))) > 0.02:
+        return p, walls  # a round of the room's (the case outside it) more than a sliver off its tangent: as it is
+    after = [Face(TopoDS.Face(f)) for f in faces_of.FindFromKey(far[0].wrapped) if not f.IsSame(arc.face.wrapped)]
+    flat = _wall_at(after[0], q) if len(after) == 1 else None
+    if flat is None or flat.kind != "line" or flat.out.dot(arc.out_at(q)) < 1.0 - 1e-6:  # on into it, smoothly
+        return p, walls
+    if abs(line.out.dot(flat.along)) < 1e-6:  # parallel
+        return p, walls
+    corner = _meet(p, line, flat)  # where they'd meet: p + along t1, q + along t2
+    t1, t2 = (corner - p).dot(line.along), (corner - _flat0(q)).dot(flat.along)
+    # behind both ends (round a boss: in the room); a room's round: behind its end, by the flat wall's (the sliver
+    # between the round and the flat wall's line inside what the corner's piece takes, 0.05 out of its walls)
+    if t2 > -1e-6 or (t1 > -1e-6 if arc.s == 1 else abs(t1) > 0.03):
+        return p, walls
+    return corner, [line, flat]
+
+
+def _flat0(v: Vector) -> Vector:
+    """v at z 0."""
+    return Vector(v.X, v.Y, 0)
+
+
+def _corner_rounds(shape: Part, radii: tuple[float, ...], outline, top: float, bottom_z, keep_out) -> list[Part]:
+    """What rounds `shape`'s convex vertical corners (Case.rounded): a prism per corner, its whole height (edges above
+    each other on the same walls: one corner), what lies between its walls and a circle that touches both: the first
+    of `radii` its walls are long enough for, each its reach and 0.05, the next corner along a wall twice its reach
+    away (user, Dec 13: two overlapping rounds made a cusp). Walls flat or round about a vertical axis, in any pair
+    (user, Dec 13: a flat one meeting a round one stayed sharp); a small round that runs on into a flat wall rounded
+    as the corner the flat walls would make (_past_round). The corner where the walls meet (_meet), not at its edge's
+    ends. Not on `outline` (the outer wire, seen from above), at the top, the underside (bottom_z(x, y)) or in a box
+    of `keep_out`; not where it would leave less than 0.3 of case over or under it (a flake)."""
+    from OCP.BRepOffset import BRepOffset_Analyse
+    from OCP.ChFiDS import ChFiDS_TypeOfConcavity
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopoDS import TopoDS
+    from OCP.collections import IndexedDataMap_TopoDS_Shape_List_TopoDS_Shape_TopTools_ShapeMapHasher as EdgeFaces
+
+    from build123d import GeomType
+
+    faces_of = EdgeFaces()
+    TopExp.MapShapesAndAncestors_s(shape.wrapped, TopAbs_EDGE, TopAbs_FACE, faces_of)
+    convexity = BRepOffset_Analyse(shape.wrapped, 0.01)
+    pieces, exact = {}, {}  # (x, y, the walls' keys) -> [(z0, z1, walls)], the corner (where the walls meet)
+    for e in shape.edges():
+        if e.geom_type != GeomType.LINE or abs(e.tangent_at(0.5).Z) < 0.999:
+            continue
+        kinds = convexity.Type(e.wrapped)
+        if kinds.Size() == 0 or kinds.First().Type() != ChFiDS_TypeOfConcavity.ChFiDS_Convex:
+            continue
+        a, b = e.position_at(0), e.position_at(1)
+        z0, z1 = min(a.Z, b.Z), max(a.Z, b.Z)
+        if z1 > top - 0.01 or z0 < bottom_z(a.X, a.Y) + 0.05 or outline.distance_to(Vector(a.X, a.Y, 0)) < 0.6:
+            continue
+        if any(k.min.X - 0.5 < a.X < k.max.X + 0.5 and k.min.Y - 0.5 < a.Y < k.max.Y + 0.5 and k.min.Z - 0.5 < z1 and z0 < k.max.Z + 0.5 for k in keep_out):
+            continue
+        faces = [Face(TopoDS.Face(f)) for f in faces_of.FindFromKey(e.wrapped)]
+        mid = Vector(a.X, a.Y, (z0 + z1) / 2)
+        walls = [_wall_at(f, mid) for f in faces] if len(faces) == 2 else [None]
+        if any(w is None for w in walls):
+            continue
+        p, walls = _past_round(Vector(a.X, a.Y, 0), walls, faces_of)
+        p = _meet(p, *walls)
+        walls.sort(key=_Wall.key)
+        key = (round(p.X, 4), round(p.Y, 4), walls[0].key(), walls[1].key())
+        pieces.setdefault(key, []).append((z0, z1, walls))
+        exact.setdefault(key, p)
+    stacks = []  # (p, z0, z1, [(z0, z1, walls)]): pieces right above each other, one corner
+    for key, found in pieces.items():
+        found.sort(key=lambda piece: piece[0])
+        run = [found[0]]
+        for piece in found[1:]:
+            if abs(piece[0] - run[-1][1]) < 1e-6:
+                run.append(piece)
+            else:
+                stacks.append((exact[key], run))
+                run = [piece]
+        stacks.append((exact[key], run))
+    def ahead(w: _Wall, p: Vector, z0: float, z1: float) -> float:  # along w from p to the next corner on it, its
+        gap = math.inf  # heights overlapping: both rounded, each takes as much (user, Dec 13: two overlapping made a cusp)
+        for c, run in stacks:
+            if (c - p).length < 1e-6 or run[-1][1] < z0 + 1e-6 or run[0][0] > z1 - 1e-6:
+                continue
+            if w.kind == "line":
+                on, t = abs((c - p).dot(w.out)) < 1e-3, (c - p).dot(w.along)
+            else:
+                u, v = _flat(p - w.c), _flat(c - w.c)
+                on, t = abs((c - w.c).length - w.R) < 1e-3, (math.atan2(u.X * v.Y - u.Y * v.X, u.dot(v)) * w.way) % (2 * math.pi) * w.R
+            if on and t > 1e-6:
+                gap = min(gap, t)
+        return gap
+
+    found = []
+    for p, run in stacks:
+        z0, z1 = run[0][0], run[-1][1]
+        walls = run[0][2]
+        angle = walls[0].along.get_angle(walls[1].along)  # degrees: the case's corner
+        if not 10.0 < angle < 170.0:
+            continue
+        gaps = [ahead(walls[k], p, z0, z1) for k in (0, 1)]
+        for r in radii:
+            circle = _corner_circle(Vector(p.X, p.Y, 0), walls[0], walls[1], r)
+            if circle is None:
+                continue
+            q, touches, reach = circle
+            need = [reach[k] + 0.05 for k in (0, 1)]
+            if any(2.0 * reach[k] + 0.05 > gaps[k] for k in (0, 1)) or not all(piece[2][k].face.distance_to(piece[2][k].at(Vector(p.X, p.Y, z), need[k])) < 1e-4 for piece in run for k in (0, 1) for z in (piece[0] + 0.02, (piece[0] + piece[1]) / 2, piece[1] - 0.02)):
+                continue
+            inward = p + (walls[0].along + walls[1].along).normalized() * (0.2 * r)  # in what it takes away
+            if any(shape.is_inside(Vector(inward.X, inward.Y, z + s * 0.02)) and not shape.is_inside(Vector(inward.X, inward.Y, z + s * 0.3)) for z, s in ((z1, 1.0), (z0, -1.0))):
+                break  # case over it (or under it) thinner than 0.3: a flake would be left there, it stays sharp
+            try:
+                piece = _corner_piece(p, walls, q, touches, r)
+            except Exception:  # OCCT can't make it: the next radius
+                continue
+            # up: a face drawn clockwise faces down, and extrude follows the face (user, Dec 13: rounds under corners)
+            found.append(Part((Pos(0, 0, z0) * extrude(piece, amount=z1 - z0, dir=(0, 0, 1))).wrapped))
+            break
+    return found
+
+
+@dataclass
+class _Rim:
+    """A level convex edge where a floor drops down a wall (_rim_rounds), and the radii it takes."""
+
+    edge: Edge
+    floor: Face
+    wall: Face
+    radii: list
+    ends: list  # at its start and its end: ("smooth" | "mitre", the other rim) or ("end", how it ends)
+
+
+def _rim_rounds(shape: Part, radii: tuple[float, ...], outline, top: float, bottom_z, keep_out, parts, stats: dict | None = None) -> list[Part]:
+    """What rounds `shape`'s convex level edges where a floor (a flat face looking up) drops down a wall (flat, or
+    round about a vertical axis): Case.rounded. Each loses what lies between the floor, the wall and a circle that
+    touches both, along the edge. Rims that run into each other make a chain, one radius all along: the first of
+    `radii` every one of them takes (the floor r + 0.05 wide, no drop 2r + 0.1 in: a round from its other side too,
+    a knife edge; the wall r + 0.3 tall; round a boss (the case inside the arc) no more than its radius). Where two
+    meet at a floor's corner pointing in, the round turns about the corner (_rim_turn); at one pointing out (its
+    vertical edge sharp) both end on the plane halfway between their walls (a mitre: a ridge). Where a chain would
+    end showing (the floor going on past its end, or a lip there: user, Dec 13, a round's end showing, a step where
+    the radius changes), where case stands over the floor in the round's way near an end (a raised corner on its
+    wall), where an arc would need a mitre or three rims meet: the round fades out on a line (_rim_piece), set back
+    from what's in its way. A rim that can't (an arc, a line shorter than 2r and its set back for each end) stays
+    sharp, its neighbours fade out there. Not on `outline` (seen from above), at the top, near the underside
+    (bottom_z(x, y)), near a box of `keep_out` (the sockets), in a box of `parts` (the bars: where they sit, they
+    fit). A ceiling's edges stay sharp: a round there would change what bridges. stats: filled with the rims, the
+    chains, the fades (how many set back) and what was dropped, if given."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+    from OCP.BRepOffset import BRepOffset_Analyse
+    from OCP.ChFiDS import ChFiDS_TypeOfConcavity
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_IN, TopAbs_VERTEX
+    from OCP.TopExp import TopExp
+    from OCP.TopoDS import TopoDS
+    from OCP.collections import IndexedDataMap_TopoDS_Shape_List_TopoDS_Shape_TopTools_ShapeMapHasher as Ancestors
+    from OCP.gp import gp_Pnt
+
+    from build123d import GeomType
+
+    faces_of, edges_of = Ancestors(), Ancestors()
+    TopExp.MapShapesAndAncestors_s(shape.wrapped, TopAbs_EDGE, TopAbs_FACE, faces_of)
+    TopExp.MapShapesAndAncestors_s(shape.wrapped, TopAbs_VERTEX, TopAbs_EDGE, edges_of)
+    convexity = BRepOffset_Analyse(shape.wrapped, 0.01)
+    classifier = BRepClass3d_SolidClassifier(shape.wrapped)
+    up = Vector(0, 0, 1)
+    stats = stats if stats is not None else {}
+
+    def inside(v: Vector) -> bool:
+        classifier.Perform(gp_Pnt(v.X, v.Y, v.Z), 1e-7)
+        return classifier.State() == TopAbs_IN
+
+    def near(box, b, m: float) -> bool:
+        return box.min.X - m < b.max.X and b.min.X < box.max.X + m and box.min.Y - m < b.max.Y and b.min.Y < box.max.Y + m and box.min.Z - m < b.max.Z and b.min.Z < box.max.Z + m
+
+    rims = []
+    for e in shape.edges():
+        line = e.geom_type == GeomType.LINE
+        b = e.bounding_box()
+        if not (line or e.geom_type == GeomType.CIRCLE) or b.size.Z > 1e-6 or b.min.Z > top - 0.01:
+            continue
+        kinds = convexity.Type(e.wrapped)
+        if kinds.Size() == 0 or kinds.First().Type() != ChFiDS_TypeOfConcavity.ChFiDS_Convex:
+            continue
+        faces = [Face(TopoDS.Face(f)) for f in faces_of.FindFromKey(e.wrapped)]
+        if len(faces) != 2:
+            continue
+        ups = [f.geom_type == GeomType.PLANE and f.normal_at().Z > 0.999 for f in faces]
+        if sum(ups) != 1:
+            continue
+        floor, wall = (faces[0], faces[1]) if ups[0] else (faces[1], faces[0])
+        if wall.geom_type == GeomType.PLANE:
+            if abs(wall.normal_at().Z) > 1e-6:
+                continue
+        elif wall.geom_type != GeomType.CYLINDER or line or abs(BRepAdaptor_Surface(wall.wrapped).Cylinder().Axis().Direction().Z()) < 0.999:
+            continue
+        if (not line and e.radius < 0.1) or (line and e.length < 0.05):
+            continue
+        ps = [e.position_at(u) for u in ((0.0, 0.25, 0.5, 0.75) if e.is_closed else (0.1, 0.5, 0.9))]  # not its ends
+        if any(b.min.Z < bottom_z(p.X, p.Y) + 0.3 or outline.distance_to(Vector(p.X, p.Y, 0)) < 0.6 for p in ps):
+            continue
+        if any(near(k, b, max(radii) + 0.3) for k in keep_out) or any(near(k, b, 0.05) for k in parts):
+            continue
+        outs = [_flat(wall.normal_at(p)) for p in ps]  # out of the wall, into the room
+        if any(o is None for o in outs):
+            continue
+        boss = not line and outs[1].dot(_flat(ps[1] - e.arc_center)) > 0  # an arc round case inside it
+        takes = []
+        for r in radii:
+            if boss and e.radius < r - 1e-9:
+                continue
+            # the floor r + 0.05 wide (a wall may rise behind it), the case under it 2r + 0.1 wide (no drop there: a
+            # round from its other side too, a knife edge), the wall r + 0.3 tall (the case's own faces, whichever)
+            if all(inside(p - o * (r + 0.05) - up * 0.01) and not inside(p - o * (r + 0.05) + up * 0.01) and inside(p - o * (2 * r + 0.1) - up * 0.01) and inside(p - o * 0.01 - up * (r + 0.3)) and not inside(p + o * 0.01 - up * (r + 0.3)) for p, o in zip(ps, outs)):
+                takes.append(r)
+        if takes:
+            rims.append(_Rim(e, floor, wall, takes, [None, None]))
+
+    def rim_of(edge) -> int | None:
+        return next((k for k, rim in enumerate(rims) if rim.edge.wrapped.IsSame(edge.wrapped)), None)
+
+    def away(edge, u: float) -> Vector:  # along the edge, away from its end u, seen from above
+        t = _flat(edge.tangent_at(u))
+        return t if u == 0.0 else -t
+
+    fades = set()  # (rim, end): its round fades out there (its end would show, or the rims there can't meet)
+    turns = {}  # {k, j}: where their round turns about a corner pointing in (the corner, into the case from each wall)
+    at = {}  # (rim, end): its end, away from it along the rim, out of the wall there (seen from above)
+    for k, rim in enumerate(rims):
+        e = rim.edge
+        if e.is_closed:
+            continue
+        for end, u in enumerate((0.0, 1.0)):
+            v = e.position_at(u)
+            vertex = min(e.vertices(), key=lambda x: (Vector(x) - v).length)  # its end (a vertex's tolerance may be wide)
+            others = [rim_of(Edge(TopoDS.Edge(x))) for x in edges_of.FindFromKey(vertex.wrapped) if not x.IsSame(e.wrapped)]
+            others = sorted({j for j in others if j is not None})  # the map lists an edge once per face it's on
+            d = away(e, u)
+            out = _flat(rim.wall.normal_at(v))
+            at[(k, end)] = (v, d, out)
+            if not others:  # its chain ends here: what's past the end, in the round's profile and over it (a wall, no lip)
+                past = v - d * 0.03
+                lo = min(radii)
+                under = any(inside(past - out * (i * lo) - up * (h * lo)) for i, h in ((0.2, 0.2), (0.1, 0.4), (0.4, 0.1)))
+                over = all(inside(past - out * (f * lo) + up * h) for f in (0.2, 0.8) for h in (0.1 * lo, max(radii) + 0.1))
+                rim.ends[end] = ("end", "wall" if under and over else "shows" if under else "clear")
+                if under and not over:
+                    fades.add((k, end))
+                continue
+            if len(others) > 1:
+                rim.ends[end] = ("end", "three rims")
+                fades.add((k, end))
+                continue
+            j = others[0]
+            other = rims[j].edge
+            dj = away(other, 0.0 if (other.position_at(0.0) - v).length < (other.position_at(1.0) - v).length else 1.0)
+            if d.dot(dj) < -1 + 1e-6:
+                kind = "smooth"  # on along the same round
+            elif inside(v + (d + dj).normalized() * 0.05 - up * 0.01):
+                kind = "mitre"  # the floor's corner points out: a ridge, halfway between the walls
+                if e.geom_type != GeomType.LINE or other.geom_type != GeomType.LINE or d.get_angle(dj) < 20.0:
+                    rim.ends[end] = ("end", "a corner")  # an arc there, or too sharp: both fade out
+                    fades.add((k, end))
+                    continue
+            else:
+                kind = "turn"  # the floor's corner points in: the round turns about the corner (a rolling ball's)
+                turns[frozenset((k, j))] = (v, -out, -_flat(rims[j].wall.normal_at(v)))
+            rim.ends[end] = (kind, j)
+
+    alive, dropped, setbacks = set(range(len(rims))), {}, {}
+    big = max(radii)
+    probes = ((0.5 * big, 0.03), (big + 0.02, 0.03), (0.5 * big, 0.05 + 0.3 * big))  # in, up: where a piece reaches
+
+    def setback(k: int, end: int) -> float:  # how far before its end the round must be gone: case over the floor in its way
+        if (k, end) not in setbacks:
+            v, d, out = at[(k, end)]
+            steps = [0.02] + [0.25 * i for i in range(1, int(min(3.0 * big, rims[k].edge.length) / 0.25) + 1)]
+            hits = [x for x in steps if any(inside(v + d * x - out * w + up * h) for w, h in probes)]
+            setbacks[(k, end)] = hits[-1] + 0.25 if hits else 0.0
+        return setbacks[(k, end)]
+
+    def fading(k: int) -> list:  # at each end: None, or how far before it the round has faded out (user, Dec 13: no end
+        out = []  # to see): where its end would show, case stands in its way, or it runs into a rim left sharp
+        for end, kind in enumerate(rims[k].ends):
+            if kind is None:
+                out.append(None)
+            elif (k, end) in fades or (kind[0] != "end" and kind[1] not in alive) or (kind[0] == "end" and setback(k, end) > 0):
+                out.append(setback(k, end))
+            else:
+                out.append(None)
+        return out
+
+    while True:  # rims that can't fade out where they must stay sharp; then their neighbours fade there: again
+        chain = {k: k for k in alive}
+
+        def root(k: int) -> int:
+            while chain[k] != k:
+                chain[k] = chain[chain[k]]
+                k = chain[k]
+            return k
+
+        for k in alive:
+            for end in rims[k].ends:
+                if end is not None and end[0] != "end" and end[1] in alive:
+                    chain[root(k)] = root(end[1])
+        groups = {}
+        for k in sorted(alive):
+            groups.setdefault(root(k), []).append(k)
+        sizes, out = {}, {}
+        for g, members in groups.items():
+            common = [r for r in radii if all(r in rims[k].radii for k in members)]
+            if not common:
+                out.update((k, "no radius for all") for k in members)
+                continue
+            sizes[g] = common[0]
+            for k in members:
+                fade = [f for f in fading(k) if f is not None]
+                if fade and rims[k].edge.geom_type != GeomType.LINE:
+                    out[k] = "an arc would fade out"
+                elif fade and rims[k].edge.length < sum(2.0 * common[0] + f for f in fade):
+                    out[k] = "too short to fade out"
+        if not out:
+            break
+        alive -= set(out)
+        for why in out.values():
+            dropped[why] = dropped.get(why, 0) + 1
+    tools = []
+    for g, members in groups.items():
+        r = sizes[g]
+        try:
+            made = [t for k in members for t in _rim_piece(rims[k], r, [end if f is None else ("fade", f) for f, end in zip(fading(k), rims[k].ends)], rims, up)]
+            made += [_rim_turn(*turns[pair], r, up) for pair in turns if pair <= set(members)]
+        except Exception:  # OCCT can't make one: its chain stays sharp
+            dropped["OCCT"] = dropped.get("OCCT", 0) + len(members)
+            continue
+        tools += made
+    fade = [f for k in alive for f in fading(k) if f is not None]
+    stats.update(rims=len(rims), chains=len(groups), dropped=dropped, fades=len(fade), set_back=sum(f > 0 for f in fade))
+    return tools
+
+
+def _rim_turn(v: Vector, a: Vector, b: Vector, r: float, up: Vector) -> Part:
+    """Where two rims meet at a floor's corner pointing in (_rim_rounds): their round's profile turned about the
+    corner's vertical line, from `a` to `b` (into the case from each wall, seen from above): what a ball rolling along
+    both leaves (smooth, round a line or an arc alike). The rims' own pieces end at the corner."""
+    from build123d import Axis, Edge, Wire, revolve
+
+    if a.cross(b).Z < 0:
+        a, b = b, a  # counterclockwise from a to b
+    angle = a.get_angle(b)
+    p = lambda rho, z: v + a * rho + up * z  # noqa: E731
+    k = 1.0 - math.sqrt(0.5)
+    profile = Face(Wire([Edge.make_line(p(0, -r), p(0, 0.05)), Edge.make_line(p(0, 0.05), p(r, 0.05)), Edge.make_line(p(r, 0.05), p(r, 0)),
+                         Edge.make_three_point_arc(p(r, 0), p(k * r, -k * r), p(0, -r))]))
+    return Part(revolve(profile, Axis(tuple(v), (0, 0, 1)), angle).wrapped)
+
+
+def _rim_piece(rim: _Rim, r: float, ends: list, rims: list, up: Vector) -> list[Part]:
+    """_rim_rounds' pieces for one rim, its `ends` as rim.ends or ("fade", None): along a line (a box less a cylinder,
+    on past a mitre's end and cut there; where it fades out, the last 4r (less on a short line) its profile moving out
+    of the corner, up and out of the wall, till the circle takes nothing: no end to see), or round an arc (both turned
+    about its axis, counterclockwise from its start; the circle cut at the axis: a ball's part round a boss no bigger
+    than r)."""
+    from build123d import Align, Axis, Box, Edge, GeomType, Solid, Wire, revolve
+
+    e, wall = rim.edge, rim.wall
+
+    def piece(p: Vector, out: Vector) -> Face:  # the profile's box at p, 0.05 out of the floor and the wall
+        d = -out
+        pts = [p + (out + up) * 0.05, p + d * r + up * 0.05, p + d * r - up * r, p - up * r + out * 0.05]
+        return Face(Wire.make_polygon([tuple(q) for q in pts], close=True))
+
+    if e.geom_type == GeomType.LINE:
+        a, b = e.position_at(0), e.position_at(1)
+        t = (b - a).normalized()
+        out = _flat(wall.normal_at(e.position_at(0.5)))
+        fade = [end[0] == "fade" for end in ends]
+        back = [end[1] if f else 0.0 for end, f in zip(ends, fade)]  # where it has faded out: this far before the end
+        run = min(4.0 * r, ((b - a).length - sum(back)) / max(1, sum(fade)))  # how long a fade out is
+        on = [4.0 * r + 0.2 if end[0] == "mitre" else -run - x if f else 0.0 for end, f, x in zip(ends, fade, back)]  # on past a mitre
+        start, length = a - t * on[0], (b - a).length + on[0] + on[1]
+        tools = []
+        if length > 1e-6:
+            tool = extrude(piece(start, out), amount=length, dir=tuple(t))
+            c = start - out * r - up * r - t * 1.0
+            tool = tool - Solid.make_cylinder(r, length + 2.0, Plane(origin=tuple(c), z_dir=tuple(t)))
+            for (kind, j), v, d in ((ends[0], a, t), (ends[1], b, -t)):
+                if kind != "mitre":
+                    continue
+                other = rims[j]
+                n_this, n_other = -out, -_flat(other.wall.normal_at(v))  # into the case from each wall
+                k = n_this - n_other  # the plane halfway between the walls: as far from one as from the other
+                k = k.normalized() * (1.0 if k.dot(d) > 0 else -1.0)  # towards this rim's side
+                tool = tool & (Plane(origin=tuple(v), z_dir=tuple(k)) * Box(50.0, 50.0, 50.0, align=(Align.CENTER, Align.CENTER, Align.MIN)))
+            tools.append(tool)
+        shift = 1.15 * r * (1.0 - math.sqrt(0.5))  # out of the wall and up: the circle clear of the corner (past r(1 - 1/√2))
+        for f, full, d in ((fade[0], a + t * (run + back[0]), -t), (fade[1], b - t * (run + back[1]), t)):
+            if not f:
+                continue
+            disk = Face(Wire([Edge.make_circle(r, Plane(origin=tuple(full - out * r - up * r), z_dir=tuple(d)))]))
+            way = d * run + (out + up) * shift  # the profile from its full round to the end, moving out of the corner
+            tools.append(extrude(piece(full, out) - disk, amount=way.length, dir=tuple(way.normalized())))
+        return [Part(tool.wrapped) for tool in tools]
+    c = e.arc_center
+    if e.is_closed:
+        p, span = e.position_at(0), 360.0
+    else:
+        pts = [e.position_at(u) for u in (0.0, 0.5, 1.0)]
+        a0, am, a1 = (math.degrees(math.atan2(q.Y - c.Y, q.X - c.X)) for q in pts)
+        span = (a1 - a0) % 360.0
+        p = pts[0] if (am - a0) % 360.0 < span else pts[2]
+        span = span if p is pts[0] else 360.0 - span
+    if span < 0.5:
+        raise ValueError("a sliver of an arc")
+    out, radial = _flat(wall.normal_at(p)), _flat(p - c)
+    middle = p - out * r - up * r  # the circle's
+    normal = radial.cross(up)
+    disk = Face(Wire([Edge.make_circle(r, Plane(origin=tuple(middle), z_dir=tuple(normal)))]))
+    gap = (Vector(middle.X, middle.Y, 0) - Vector(c.X, c.Y, 0)).length  # the circle's middle from the axis
+    if gap < r - 1e-6:  # the circle crosses the axis: only its part on this side (round a small boss: a ball's part)
+        axis_low, axis_high = Vector(c.X, c.Y, middle.Z - r - 1.0), Vector(c.X, c.Y, middle.Z + r + 1.0)
+        side = Face(Wire.make_polygon([tuple(q) for q in (axis_low, axis_high, axis_high + radial * (2 * r + 1.0), axis_low + radial * (2 * r + 1.0))], close=True))
+        disk = disk & side
+    axis = Axis((c.X, c.Y, 0.0), (0, 0, 1))
+    return [Part((revolve(piece(p, out), axis, span) - revolve(disk, axis, span)).wrapped)]
+
+
 def _prism(prism, grow: float = 0.0) -> Part:
     """A Prism or Post (in K) as a solid, its outline `grow` bigger (square corners). A solid as it is, or
     `grow` bigger all round."""

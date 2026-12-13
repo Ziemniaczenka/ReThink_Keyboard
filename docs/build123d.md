@@ -2,7 +2,7 @@
 
 The 3D-printed parts are written in Python with [build123d](https://github.com/gumyr/build123d). Every dimension is a parameter: change a number, rerun the file, and it exports a new STEP file.
 
-The exported parts are in [3D-models/release](../3D-models/release/): a folder per keyboard (`T420/`: the case and the parts that go on it) and `universal/` for the parts every ReThink uses (the FFC guide). You only need the steps below to change a part.
+The exported parts go into [3D-models/release](../3D-models/release/): a folder per keyboard (`T420/`: the case and the parts that go on it) and `universal/` for the parts every ReThink uses (the FFC guide). While the cases are prereleases, the keyboards' folders are not kept in git: run the case's file to export them. You only need the steps below to change a part.
 
 ## Files
 
@@ -17,16 +17,16 @@ The exported parts are in [3D-models/release](../3D-models/release/): a folder p
 | `3D-models/build123d/rethink_case/keyboard.py` | a ThinkPad keyboard as a few blocks: its pocket in the case (swept along the way it goes in) and a fit gauge |
 | `3D-models/build123d/rethink_case/keyboards/` | one file per keyboard (`t420.py`): its numbers. Run it to see the keyboard and its pocket, compare them with the Fusion prototype, export its fit gauge (into `3D-models/tests/T420/`, not kept in git) and watch it go in |
 | `3D-models/build123d/rethink_case/case.py` | the case: the parts' bays and their ways out, the stack-up (the bottom from the lowest part, parallel to the desk), the outline from the wall thicknesses, the body, its checks; the bars and panels that hold the parts (separate prints with snap fits), cable channels, the feet (front rubber, rear legs per angle), the top's profile in front of the keyboard |
-| `3D-models/build123d/rethink_case/cases/` | one file per case (`t420.py`): where the parts sit, the walls, the angles, the bars, panels, feet and profile. Run it to see the case, its stack-up and checks, a table of keyboard angles × print directions, test crops, and watch it go together (Assembly), and export the case with its slicer helpers, each bar and panel, the legs (into `3D-models/release/T420/`) and the crops (into `3D-models/tests/T420/`, not kept in git) |
+| `3D-models/build123d/rethink_case/cases/` | one file per case (`t420.py`): where the parts sit, the walls, the angle (0 for now: the rear legs will tilt the case), the bars, panels, feet and profile. Run it to see the case, its stack-up and checks, a table of keyboard angles × print directions, test crops, and watch it go together (Assembly), and export the case with its slicer helpers, each bar and panel, the legs (into `3D-models/release/T420/`) and the crops (into `3D-models/tests/T420/`, not kept in git) |
 | `3D-models/build123d/tests/` | tests of the case generator: run `pytest` in `3D-models/build123d` |
 | `3D-models/build123d/.cache/` | not in git: STEP files read once, sweeps, downloads. Delete it to clear it |
 | `3D-models/build123d/requirements.txt` | packages to install |
 | `3D-models/build123d/requirements.lock.txt` | the exact versions the parts were made with |
 | `3D-models/build123d/rethink_case/assembly.py` | the assembly as an animation in the viewer: the parts go in one step after another |
-| `3D-models/build123d/rethink_case/logo.py` | the ReThink logo as a shallow groove in a face that prints on the bed (the case's underside, the CB's top panel) |
+| `3D-models/build123d/rethink_case/logo.py` | the ReThink logo as a shallow groove in a face that prints on the bed (the case's underside, as big as on the prototype; the CB's top panel) |
 | `3D-models/build123d/rethink_case/assets/` | the logo's SVG: a copy of `docs/assets/ReThink_logo.svg`, so each can change on its own |
 | `3D-models/build123d/rethink_case/printing.py` | what the slicer needs besides the case: a fuzzy skin modifier for its outside, support enforcers where a ceiling can't bridge |
-| `3D-models/release/` | exported STEP files to print (for CAD and for slicers): a folder per keyboard, `universal/` for the FFC guide |
+| `3D-models/release/` | exported STEP files to print (for CAD and for slicers): a folder per keyboard (not in git while they're prereleases), `universal/` for the FFC guide |
 | `3D-models/tests/` | not in git: test prints (fit gauges, crops of the case), a folder per keyboard |
 
 The board the parts are fitted to is the KiCad STEP export in `circuit/ReThink_adapter/`.
@@ -92,9 +92,9 @@ Only STEP files are committed. They hold the exact geometry, and PrusaSlicer (2.
 
 Parts in two materials (the CB's panels: translucent caps on their windows; the legs: a TPU pad) are exported with the second material as a body of its own. In Bambu Studio or OrcaSlicer, split the object into parts and give those bodies the second filament.
 
-A part that is the same at every keyboard angle is exported once, without the angle in its name (`T420_battery_envelope`); the others once per angle (`T420_case_3deg`).
+The case's files have its keyboard angle in their names (`T420_case_0deg`). For now only 0° is exported: the rear legs will tilt the case. With more angles in `ANGLES`, a part that is the same at every angle is exported once, without the angle in its name (`T420_battery_envelope`); the others once per angle.
 
-The case comes with two helper files, in the same place as the case (`T420_case_3deg_fuzzy_skin`, `T420_case_3deg_supports`). Let the slicer place nothing on its own:
+The case comes with two helper files, in the same place as the case (`T420_case_0deg_fuzzy_skin`, `T420_case_0deg_supports`). Let the slicer place nothing on its own:
 
 1. Import the case and both helpers at once. When the slicer asks, load them as one object with several parts.
 2. Right-click the fuzzy skin part and change its type to a modifier. Turn fuzzy skin on in its settings (outer walls). It covers the case's outside, but not where a panel or the slider fits.

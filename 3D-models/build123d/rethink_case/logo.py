@@ -5,9 +5,10 @@ lines look unlike the bed's surface round it. On the case's underside (it prints
 panel (it prints on its top face).
 
 The logo is a copy of docs/assets/ReThink_logo.svg (assets/ReThink_logo.svg), kept apart from the docs so either can
-change on its own. build123d's import_svg reads its letters as faces (lines and a few Bezier curves); each outline is
-drawn again as a polygon (the curves in short steps, points closer than 0.01 as one): the SVG has edges 0.0002 long,
-and OCCT's self-intersection check gives up on a body with those in it.
+change on its own. build123d's import_svg reads its letters as faces (lines and a few Bezier curves). Each outline is
+drawn again (_redrawn): the SVG has edges 0.0002 long, and OCCT's self-intersection check gives up on a body with those
+in it. Its lines stay lines; each run of curves that meet without a corner becomes one smooth spline through points
+about 0.25 apart (user, Dec 13: the R and the e were polygons, their faces showed); points closer than 0.02 are one.
 """
 
 import math
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from build123d import Compound, Face, GeomType, Part, Plane, Pos, Vector, Wire, extrude, import_svg
+from build123d import Compound, Edge, Face, GeomType, Part, Plane, Pos, Vector, Wire, extrude, import_svg
 
 LOGO = Path(__file__).parent / "assets" / "ReThink_logo.svg"
 DEPTH = 0.4  # two layers of 0.2: the first one leaves it out, the next bridges it
@@ -25,33 +26,61 @@ DEPTH = 0.4  # two layers of 0.2: the first one leaves it out, the next bridges 
 def logo_faces(width: float) -> Compound:
     """The logo's faces, `width` wide, its middle at the origin, in the XY plane, read as usual (x right, y up)."""
     faces = [f for shape in import_svg(LOGO) for f in shape.faces()]
-    logo = Compound([Face(_polygon(f.outer_wire()), [_polygon(w) for w in f.inner_wires()]) for f in faces])
+    logo = Compound([Face(_redrawn(f.outer_wire()), [_redrawn(w) for w in f.inner_wires()]) for f in faces])
     logo = logo.scale(width / logo.bounding_box().size.X)  # first: scale() works on the geometry, not its place
     b = logo.bounding_box()
     return Pos(-b.center().X, -b.center().Y) * logo
 
 
-def _polygon(wire: Wire, step: float = 0.25, close: float = 0.01) -> Wire:
-    """The wire as a polygon: its lines as they are, its curves in steps of about `step`; points closer than
-    `close` (mm in the SVG) as one."""
-    runs = []
+def _redrawn(wire: Wire, step: float = 0.25, close: float = 0.02, corner: float = 20.0) -> Wire:
+    """The wire drawn again without its tiny edges (mm in the SVG): its lines as they are; each run of curves that
+    meet at less than `corner` degrees one spline through points about `step` apart (smooth: no faces show); points
+    closer than `close` as one."""
+    runs = []  # each edge's points along it, and whether it is a line
     for e in wire.order_edges():
-        k = 1 if e.geom_type == GeomType.LINE else max(4, math.ceil(e.length / step))
-        runs.append([e.position_at(i / k) for i in range(k + 1)])
+        line = e.geom_type == GeomType.LINE
+        k = 1 if line else max(4, math.ceil(e.length / step))
+        runs.append(([e.position_at(i / k) for i in range(k + 1)], line))
     if len(runs) > 1:  # the first edge's way round: its end towards the second
-        ends = (runs[1][0], runs[1][-1])
-        if min((runs[0][0] - q).length for q in ends) < min((runs[0][-1] - q).length for q in ends):
-            runs[0].reverse()
-    points = []
-    for run in runs:
-        if points and (run[-1] - points[-1]).length < (run[0] - points[-1]).length:
+        ends = (runs[1][0][0], runs[1][0][-1])
+        if min((runs[0][0][0] - q).length for q in ends) < min((runs[0][0][-1] - q).length for q in ends):
+            runs[0][0].reverse()
+    points, corners = [], []  # corners[i]: the outline turns at points[i] (a line or a spline ends there)
+    for run, line in runs:
+        if not points:
+            points, corners = [run[0]], [line]
+        elif (run[-1] - points[-1]).length < (run[0] - points[-1]).length:
             run = run[::-1]  # each edge on from where the last one ended
-        for p in run:
-            if not points or (p - points[-1]).length > close:
+        if len(points) > 1 and (line or _turn(points[-1] - points[-2], run[1] - run[0]) > corner):
+            corners[-1] = True  # where it meets the last edge: at a line, or where two curves turn
+        for p in run[1:]:
+            if (p - points[-1]).length > close:  # else one point: a tiny edge goes
                 points.append(p)
-    if (points[0] - points[-1]).length <= close:
+                corners.append(False)
+        corners[-1] = corners[-1] or line
+    if (points[0] - points[-1]).length <= close:  # closed: the last point is the first
         points.pop()
-    return Wire.make_polygon(points, close=True)
+        corners[0] = corners[0] or corners.pop()
+    if not corners[0] and len(points) > 2:  # where the outline closes: a corner if it turns
+        corners[0] = _turn(points[0] - points[-1], points[1] - points[0]) > corner
+    if not any(corners):  # one smooth loop
+        return Wire([Edge.make_spline(points, periodic=True)])
+    start = corners.index(True)
+    points, corners = points[start:] + points[:start], corners[start:] + corners[:start]
+    points.append(points[0])
+    corners.append(True)
+    edges, i = [], 0
+    while i < len(points) - 1:
+        j = next(k for k in range(i + 1, len(points)) if corners[k])
+        run = points[i : j + 1]
+        edges.append(Edge.make_line(run[0], run[1]) if len(run) == 2 else Edge.make_spline(run))
+        i = j
+    return Wire(edges)
+
+
+def _turn(a: Vector, b: Vector) -> float:
+    """The angle between two directions, in degrees."""
+    return a.get_angle(b) if a.length > 1e-12 and b.length > 1e-12 else 0.0  # get_angle: degrees
 
 
 @dataclass(frozen=True)

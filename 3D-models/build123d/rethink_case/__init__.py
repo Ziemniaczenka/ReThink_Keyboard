@@ -14,7 +14,8 @@
 Where a variant's file writes its STEP and 3MF files (user, Dec 11), in 3D-models:
     RELEASE   the parts to print, a folder per keyboard (release/T420) and one for the parts every keyboard
               uses (release/universal: the adapter board's FFC guide)
-    TESTS     test geometry, a folder per keyboard (tests/T420): fit gauges, crops of the case
+    TESTS     test geometry, a folder per keyboard (tests/T420): fit gauges, crops of the case (each with the
+              slicer's helpers, as the case)
 Import them in the cell that exports: a module-level LIB of another file's cells (the Interactive Window shares
 one console) can't send them elsewhere.
 """

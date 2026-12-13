@@ -33,6 +33,22 @@ def problems(shape: Shape) -> list[str]:
     return found
 
 
+
+def faults(shape: Shape) -> list:
+    """Where `shape` isn't right: the bounding boxes of what BRepAlgoAPI_Check finds (faces that cross, edges too
+    small), the solids but the biggest, the whole shape if BRepCheck finds it invalid. Empty: valid, one solid."""
+    if not BRepCheck_Analyzer(shape.wrapped).IsValid():
+        return [shape.bounding_box()]
+    solids = sorted(shape.solids(), key=lambda s: s.volume)
+    found = [s.bounding_box() for s in solids[:-1]]
+    check = BRepAlgoAPI_Check(shape.wrapped, True, True)
+    if not check.IsValid():
+        for r in check.Result():
+            for faulty in (*r.GetFaultyShapes1(), *r.GetFaultyShapes2()):
+                found.append(Shape.cast(faulty).bounding_box())
+        found = found or [shape.bounding_box()]
+    return found
+
 # %% Collisions and gaps
 def overlaps(parts: dict[str, Shape], others: dict[str, Shape] | None = None, min_volume: float = 1e-4) -> dict[tuple[str, str], float]:
     """The pairs that share more than `min_volume` mm³, with that volume.
