@@ -1,10 +1,14 @@
-"""What the slicer needs besides the case (user, Dec 11): two helper bodies, exported with the case, in its place.
+"""What the slicer needs besides the case (user, Dec 11): two helper bodies, exported with the case, in its place,
+in the same file (user, Dec 14: files of their own were dropped onto the bed, each by itself).
 
     fuzzy_skin()  a modifier for the case's outside: a band round its outline, FUZZ into the case and 1 out of it,
-                  from the bed to 1 over the top; less round anything cut into the case within FUZZ of the outside
-                  (the rear panel's recess, the slider's slot): fuzzy skin there would spoil a fit
+                  from the bed to 1 over the top; less anything cut into the case within FUZZ of the outside (the
+                  rear panel's recess, the slider's slot): fuzzy skin on its walls would spoil a fit. Its own shape
+                  LINE bigger, not a box round it (user, Dec 13: fuzzy right up to it, round the rear panel's
+                  corners too)
     supports()    support enforcers under the parts of ceilings that can't bridge (ceilings()), nowhere else: the
                   slicer's own supports also go under ceilings that bridge, and into the snap fits' sockets
+    printed()     the case and both helpers as they print: one Compound, exported with parts=SLICER_PARTS
 
 A ceiling is a face that looks down (within 10° of straight down) while the case prints, not on the bed. An edge of
 it is held when the face on its other side goes down from it (a wall under it); where that face goes up, the room
@@ -23,21 +27,32 @@ nothing, so a ceiling it cuts across is held on one side less (a bridge in the c
 Both stay on or over the crop's bed.
 
 In the slicer (Bambu Studio, OrcaSlicer):
-    1. import the case and both files at once, as one object with several parts (they're placed with the case)
-    2. the fuzzy skin part: its type a modifier, fuzzy skin on in its settings (the outer walls)
-    3. the supports part: its type a support enforcer; supports on, a manual type (only on the enforcers)
-    4. the preview: the supports stand on the floor under those ceilings; one in a snap fit's socket: paint a blocker
+    1. open the 3MF: one object with the parts "case", "fuzzy skin" (a modifier, fuzzy skin on: the outer walls) and
+       "supports" (support enforcers). Imported as geometry only, Bambu Studio resets the modifier's settings: turn
+       its fuzzy skin on by hand. A STEP has no types: set them by hand
+    2. supports on, a manual type (only on the enforcers)
+    3. the preview: the supports stand on the floor under those ceilings; one in a snap fit's socket: paint a blocker
 """
 
 import math
 from dataclasses import dataclass
 
-from build123d import Align, Box, Face, GeomType, Kind, Part, Plane, Pos, Rectangle, Side, SlotCenterToCenter, Vector, Wire, extrude, offset
+from build123d import Align, Box, Compound, Face, GeomType, Kind, Part, Plane, Pos, Rectangle, Side, SlotCenterToCenter, Vector, Wire, extrude, offset
 
 FUZZ = 1.5  # mm: the fuzzy skin's band into the case from its outline (an outer wall is 0.4-0.5; the underside's
 # chamfer goes 1.0 in)
 BRIDGE = 25.0  # mm: the longest bridge without support (PETG on a Bambu Lab printer manages 25-30)
 LEDGE = 2.0  # mm: a flat ledge this wide or less prints without support (its first lines droop a little)
+LINE = 0.5  # mm: the fuzzy skin this far from a cut's walls: their outer wall (a line 0.42-0.45 wide) plain, the rest
+# of the outside fuzzy right up to it
+INTO = 0.5  # mm: the enforcers this far into the case. A slicer cuts each layer at its middle and supports what hangs in
+# a layer only where an enforcer is in that same cut: the first layer of a ceiling is cut up to a layer's height over
+# it (user, Dec 14: 0.1 left out the level ceilings at 0.2 layers, not at 0.16). More than the thickest layer
+SLICER_PARTS = {  # printed()'s bodies -> (type, settings) in Bambu Studio and OrcaSlicer, for cad_tools.export()
+    "case": ("normal_part", {}),
+    "fuzzy skin": ("modifier_part", {"fuzzy_skin": "external"}),  # the outer walls
+    "supports": ("support_enforcer", {}),
+}
 
 
 @dataclass
@@ -158,11 +173,11 @@ def _loose(face: Face, holding: list, ledge: float) -> list[Face]:
 
 def supports(case, crop: tuple[float, float, float, float] | None = None) -> Part | None:
     """Support enforcers (in K): under what needs support of each ceiling (its `loose` part), a slab from 1 under
-    it to 0.1 into the case (the slicer supports the ceiling inside it). None: nothing needs support. crop: for the
-    crop of this box (case.crop), its own ceilings (see the module docstring)."""
+    it to INTO the case. None: nothing needs support. crop: for the crop of this box (case.crop), its own ceilings
+    (see the module docstring)."""
     body, cuts = _body(case, crop)
     up = Vector(*case.up).normalized()
-    slabs = [Pos(*(up * 0.1)) * extrude(p, amount=1.1, dir=tuple(-up)) for c in _ceilings(case, body, cuts) for p in c.loose]
+    slabs = [Pos(*(up * INTO)) * extrude(p, amount=1.0 + INTO, dir=tuple(-up)) for c in _ceilings(case, body, cuts) for p in c.loose]
     if not slabs:
         return None
     joined = slabs[0] + slabs[1:] if len(slabs) > 1 else slabs[0]
@@ -191,12 +206,42 @@ def fuzzy_skin(case, depth: float = FUZZ, crop: tuple[float, float, float, float
     cuts += [_solid(c) for _, c in case.spec.cuts]
     cuts += list(case.feet_negatives) if case.spec.feet else []
     near = []
-    for cut in cuts:  # whatever comes within `depth` of the outside: a box round where it does, 0.5 bigger
+    for cut in cuts:  # whatever comes within `depth` of the outside: what of it does, LINE bigger
         hit = cut & band
         if hit is not None and hit.volume > 1e-3:
-            b = hit.bounding_box()
-            near.append(Pos(b.center()) * Box(b.size.X + 1.0, b.size.Y + 1.0, b.size.Z + 1.0))
+            near.append(_grown(hit, LINE))
     return Part((band - near).clean().wrapped) if near else Part(band.wrapped)
+
+
+def printed(case, label: str = "case", crop: tuple[float, float, float, float] | None = None) -> Compound:
+    """The case (or the crop of this box) as it prints, turned and on the bed, with its helpers in their places. Its
+    children: "case", "fuzzy skin" and "supports" (the helpers it has). `label`: the object's name in the slicer."""
+    from rethink_case.frames import bed_location
+
+    body, _ = _body(case, crop)
+    place = bed_location(body, case.frames.kb_to_print)  # the helpers go with the body: the same move
+    bodies = []
+    for name, shape in {"case": body, "fuzzy skin": fuzzy_skin(case, crop=crop), "supports": supports(case, crop=crop)}.items():
+        if shape is not None:
+            shape = place * shape  # a copy: the label isn't the case's
+            shape.label = name
+            bodies.append(shape)
+    return Compound(label=label, children=bodies)
+
+
+def _grown(shape: Part, by: float) -> Part:
+    """`shape` `by` bigger all round, its edges sharp (OCCT's offset); where that fails, its bounding box `by` bigger
+    (more of the outside plain, never less)."""
+    from OCP.BRepCheck import BRepCheck_Analyzer
+
+    try:
+        grown = offset(shape, by, kind=Kind.INTERSECTION)
+        if BRepCheck_Analyzer(grown.wrapped).IsValid() and grown.volume > shape.volume:
+            return Part(grown.wrapped)
+    except Exception:  # noqa: BLE001 (OCCT's offset raises several kinds)
+        pass
+    b = shape.bounding_box()
+    return Part((Pos(b.center()) * Box(b.size.X + 2 * by, b.size.Y + 2 * by, b.size.Z + 2 * by)).wrapped)
 
 
 def _lowest(case, body: Part | None = None) -> float:

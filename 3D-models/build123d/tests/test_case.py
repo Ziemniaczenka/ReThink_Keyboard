@@ -417,7 +417,8 @@ def test_t420_top_panel(case):
     edge = switch.Y + 0.8 - BUTTON[0] / 2 - BUTTON[1] / 2  # the slot in front of the button
     assert not panel.is_inside(Vector(switch.X, edge, top - 0.1)) and not panel.is_inside(Vector(switch.X, edge, z0 + 0.1))
     assert not case.body.is_inside(Vector(switch.X, switch.Y + 0.8, z0 - STOP / 2))  # the lower level
-    assert case.body.is_inside(Vector(switch.X + 1.5, switch.Y + 0.8, z0 - STOP - 0.3))  # its floor
+    # its floor (beside the plunger's hole: its mouth rounded 1.0 (Walls.rim), its edge 1.4 from the switch)
+    assert case.body.is_inside(Vector(switch.X + 2.5, switch.Y + 0.8, z0 - STOP - 0.3))
     assert panel.bounding_box().max.Z == pytest.approx(top, abs=1e-3)
     assert SKIN < PANEL
     h, by = BUTTON[0] / 2, switch.Y + 0.8  # bigger, its corners round (user, Dec 11)
@@ -681,6 +682,43 @@ def test_rim_ends_before_a_round_corner():
     assert done.is_inside(Vector(2.9, -2.95, 5.02)) and not done.is_inside(Vector(0, -2.95, 4.95))
 
 
+def test_rims_turn_up_vertical_rounds():
+    """User, Dec 13 (vertical meeting horizontal): a window through a wall, its corners rounded (their rounds rise from
+    the sill): the sill's rims turn up into them about the corners' lines (a rolling ball's: no fade, no end to see)
+    when their radii match. A smaller round on the sill: the corners asked for one as small (refit), then both
+    turn."""
+    from build123d import Box, Pos, Rectangle
+
+    from rethink_case.case import _corner_rounds, _rim_rounds
+
+    outline = Rectangle(20, 20).wire()
+    body = Pos(0, 0, 1) * Box(20, 20, 2) + Pos(0, 0, 5) * Box(20, 4, 6) - Pos(0, 0, 6) * Box(4, 4, 2)  # the wall z 2..8,
+    # y -2..2 (its top the case's), its window x -2..2, z 5..7
+
+    def rounded(r: float, rim: float, caps=None):
+        made, stats = {}, {}
+        shape = body - _corner_rounds(body, (r, r / 2), outline, 8.0, lambda x, y: 0.0, [], caps, made)
+        return shape, _rim_rounds(shape, (rim, rim / 2), outline, 8.0, lambda x, y: 0.0, [], [], stats), made, stats
+
+    def turned(r: float) -> float:  # the volume a rim of r takes, from corner to corner, and its turns at both ends
+        return r * r * (1 - math.pi / 4) * 4.0 + 2 * (math.pi / 2) * r**3 * (5 / 6 - math.pi / 4)
+
+    shape, tools, made, stats = rounded(1.0, 1.0)
+    assert len(made) == 4 and set(made.values()) == {1.0}
+    assert stats["feet"] == 4 and stats["feet_faded"] == 0 and stats["fades"] == 0 and stats["radii"] == {1.0: 2}
+    done = shape - tools
+    assert done.is_valid and _caps(done) == 0 and min(f.area for f in done.faces()) > 1e-3
+    assert shape.volume - done.volume == pytest.approx(2 * turned(1.0), rel=1e-6)
+    assert not done.is_inside(Vector(2.1, 1.95, 4.95)) and done.is_inside(Vector(2.5, 1.0, 4.0))  # round under the corner
+    shape, tools, made, stats = rounded(1.0, 0.5)  # the sill's round smaller: it fades out, the corners asked for 0.5
+    assert stats["feet"] == 0 and stats["feet_faded"] == 4
+    assert sorted((round(x, 4), round(y, 4), round(z, 4), r) for (x, y, z), r in stats["refit"]) == [(x, y, 5.0, 0.5) for x in (-2.0, 2.0) for y in (-2.0, 2.0)]
+    shape, tools, made, stats = rounded(1.0, 0.5, {key: 0.5 for key in made})
+    assert set(made.values()) == {0.5} and stats["feet"] == 4 and stats["fades"] == 0 and not stats["refit"]
+    done = shape - tools
+    assert done.is_valid and _caps(done) == 0 and shape.volume - done.volume == pytest.approx(2 * turned(0.5), rel=1e-6)
+
+
 def test_corner_rounds_past_a_small_round():
     """User, Dec 13 (the CB room's end): a pocket's small round corner (R 0.4) cut short by a room's wall left a sharp
     edge where the wall meets it. The corner where the flat walls would meet is rounded instead, its round taking
@@ -859,7 +897,9 @@ def test_t420_logos(case):
 def test_t420_inside_corners_rounded(case):
     """User, Dec 13: the convex corners inside the case rounded (Walls.round), round the bars and the FFC tunnel;
     not where something fits (the snap fits' sockets) nor the outline. The level edges where a floor drops down a
-    wall too (Walls.rim; user, Dec 13: not a ceiling's, not where a bar sits; no round's end to see, no sliver)."""
+    wall too (Walls.rim; user, Dec 13: not a ceiling's, not where a bar sits; no round's end to see, no sliver; at
+    least 0.5, mostly 1; turning up into a corner's round where it rises from a rim's end). case.cut as it was (OCCT's
+    Boolean changed it: Dec 13)."""
     from build123d import GeomType
     from OCP.BRepAdaptor import BRepAdaptor_Surface
 
@@ -879,17 +919,23 @@ def test_t420_inside_corners_rounded(case):
         return found
 
     assert rounds(case.rounded, -150, -160, 150, 30) - rounds(case.cut, -150, -160, 150, 30) >= 50
-    assert rounds(case.rounded, 45.0, -90.0, 80.0, -25.0) - rounds(case.cut, 45.0, -90.0, 80.0, -25.0) >= 8  # the FFC tunnel
-    assert 5.0 < case.cut.volume - case.rounded.volume < 200.0
+    # the FFC tunnel (8 corners; a rim as tall as its step takes a corner's round whole: a torus, at (47.5, -31.65))
+    assert rounds(case.rounded, 45.0, -90.0, 80.0, -25.0) - rounds(case.cut, 45.0, -90.0, 80.0, -25.0) >= 6
+    assert 5.0 < case.cut.volume - case.rounded.volume < 400.0
     assert not any("round" in n for n in case.notes)
-    tori = sum(f.geom_type == GeomType.TORUS for f in case.rounded.faces())  # the rims round the corners' arcs
-    level = 0  # along lines, r or r/2: one radius a chain
+    tori = [BRepAdaptor_Surface(f.wrapped).Torus() for f in case.rounded.faces() if f.geom_type == GeomType.TORUS]
+    up = sum(abs(t.Axis().Direction().Z()) < 1e-6 for t in tori)  # about a level line: a rim turning up a corner's round
+    level = {case.walls.rim: 0, case.walls.rim / 2: 0}  # along lines, rim or rim/2: one radius a chain
     for f in case.rounded.faces():
         if f.geom_type == GeomType.CYLINDER:
             a = BRepAdaptor_Surface(f.wrapped).Cylinder()
-            level += min(abs(a.Radius() - case.walls.rim), abs(a.Radius() - case.walls.rim / 2)) < 1e-6 and abs(a.Axis().Direction().Z()) < 1e-6
+            for radius in level:
+                level[radius] += abs(a.Radius() - radius) < 1e-6 and abs(a.Axis().Direction().Z()) < 1e-6
     fades = sum(f.geom_type == GeomType.EXTRUSION for f in case.rounded.faces())  # where a chain ends in sight
-    assert case.walls.rim == 0.5 and tori >= 30 and level >= 60 and fades >= 30
+    assert case.walls.rim == 1.0 and len(tori) >= 30 and up >= 10 and level[1.0] >= 40 and level[0.5] >= 20 and fades >= 20
+    from OCP.BRepCheck import BRepCheck_Analyzer
+
+    assert BRepCheck_Analyzer(case.cut.wrapped).IsValid()
     assert _caps(case.rounded) == 0  # user, Dec 13: no round's end to see (the rims fade out)
     assert sum(f.area < 1e-3 for f in case.rounded.faces()) <= sum(f.area < 1e-3 for f in case.cut.faces())  # no slivers
     from snapfit import SnapSocket
@@ -915,6 +961,13 @@ def test_t420_print_helpers(case):
     for name, cut in {**case.rooms, **case.bar_pockets}.items():  # nowhere near a room or a bar's pocket: no fit
         common = cut & band  # spoilt (the rear panel's recess, the USB-C plug's way, the slider's slot)
         assert common is None or common.volume < 1e-3, name
+    # user, Dec 13: right up to the rear panel's recess, round its corners too (not a box round it): LINE from its
+    # walls, at its bounding box's corner (its corner round ISLAND: 0.8 from it)
+    b = case.bar_pockets["control board: rear panel"].bounding_box()
+    y = y1 - 0.2  # in the rear wall
+    assert band.is_inside(Vector(b.max.X, y, b.min.Z)) and band.is_inside(Vector(b.min.X, y, b.max.Z))
+    assert band.is_inside(Vector(b.max.X + 0.6, y, (b.min.Z + b.max.Z) / 2))
+    assert not band.is_inside(Vector(b.max.X + 0.4, y, (b.min.Z + b.max.Z) / 2))  # its wall's line plain
     found = ceilings(case)
     assert any(c.kind == "bridge" for c in found)
     enforcers = supports(case)
@@ -956,6 +1009,49 @@ def test_crop_print_helpers(case, name):
     assert volume(enforcers) >= inside - 10.0  # crumbs (under 5 mm2) at the cut
     if name == "flat bay":  # it cuts across ceilings that bridge in the case: there they hang free
         assert volume(enforcers) > inside + 100.0
+
+
+@pytest.mark.parametrize("crop", [None, *CROPS.values()], ids=["case", *CROPS])
+def test_enforcers_in_the_ceilings_first_layer(case, crop):
+    """User, Dec 14 (the CB crop sliced: no support over the board): a slicer cuts each layer at its middle, and an
+    enforcer counts only in the layers whose cut it's in. At every layer height the enforcers are in the cut where a
+    ceiling that needs support starts, under all of what needs it."""
+    from rethink_case.printing import _body, _lowest, ceilings, supports
+
+    up, bed = Vector(*case.up).normalized(), _lowest(case, _body(case, crop)[0])
+    enforcers = supports(case, crop=crop)
+    for ceiling in ceilings(case, crop=crop):
+        for piece in ceiling.loose:
+            at = piece.center() if piece.is_inside(piece.center(), 1e-4) else piece.position_at(0.5, 0.5)
+            if not piece.is_inside(at, 1e-4):  # a hole in its middle: next to an edge
+                edge = max(piece.edges(), key=lambda e: e.length)
+                side = edge.tangent_at(0.5).cross(piece.normal_at()).normalized() * 0.05
+                at = next(p for p in (edge.position_at(0.5) + side, edge.position_at(0.5) - side) if piece.is_inside(p, 1e-4))
+            over = at.dot(up) - bed
+            for layer in (0.08, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.4):
+                cut = (math.floor(over / layer - 0.5 + 1e-9) + 1 + 0.5) * layer  # the first one over it
+                assert 0 < cut - over <= layer + 1e-6
+                assert enforcers.is_inside(at + up * (cut - over), 1e-4), (layer, tuple(at))
+
+
+@pytest.mark.parametrize("crop", [None, *CROPS.values()], ids=["case", *CROPS])
+def test_printed_in_one_piece(case, crop):
+    """User, Dec 14: the case (a crop) and its helpers in one file, the helpers where they belong: all made the same
+    move, the body on the bed. The case's own body keeps its place and label."""
+    from rethink_case.printing import SLICER_PARTS, fuzzy_skin, printed, supports
+
+    here = {"case": case.crop(*crop, printed=False) if crop else case.body, "fuzzy skin": fuzzy_skin(case, crop=crop), "supports": supports(case, crop=crop)}
+    here = {name: shape for name, shape in here.items() if shape is not None}
+    whole = printed(case, "T420", crop=crop)
+    assert whole.label == "T420" and whole.is_valid
+    assert [child.label for child in whole.children] == list(here) and set(here) <= set(SLICER_PARTS)
+    body, *helpers = whole.children
+    assert body.bounding_box().min.Z == pytest.approx(0.0, abs=1e-5)
+    move = body.center() - (case.frames.kb_to_print * here["case"]).center()
+    for child in helpers:
+        assert child.bounding_box().min.Z >= -1e-5
+        assert (child.center() - (case.frames.kb_to_print * here[child.label]).center() - move).length < 1e-5, child.label
+    assert case.body.label != "case"
 
 
 def test_loose_band_round_a_line():

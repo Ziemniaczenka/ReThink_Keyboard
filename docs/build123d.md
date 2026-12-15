@@ -94,12 +94,11 @@ Parts in two materials (the CB's panels: translucent caps on their windows; the 
 
 The case's files have its keyboard angle in their names (`T420_case_0deg`). For now only 0° is exported: the rear legs will tilt the case. With more angles in `ANGLES`, a part that is the same at every angle is exported once, without the angle in its name (`T420_battery_envelope`); the others once per angle.
 
-The case comes with two helper files, in the same place as the case (`T420_case_0deg_fuzzy_skin`, `T420_case_0deg_supports`). Let the slicer place nothing on its own:
+The case and each test crop come with two helpers for the slicer, in the same file and already in place (`T420_case_0deg.3mf`). The file is one object with up to three parts: `case`, `fuzzy skin` and `supports`. Use the 3MF for these. The STEP file holds the same bodies, but it can't store what each part is for.
 
-1. Import the case and both helpers at once. When the slicer asks, load them as one object with several parts.
-2. Right-click the fuzzy skin part and change its type to a modifier. Turn fuzzy skin on in its settings (outer walls). It covers the case's outside, but not where a panel or the slider fits.
-3. Change the supports part's type to a support enforcer. Turn supports on with a manual type, so supports go only where the enforcers are: under the ceilings that can't bridge. The slicer's automatic supports also go under ceilings that bridge and into the snap fits' sockets, and they are hard to remove.
-4. Check the support preview: the supports stand on the floor under those ceilings. If one lands in a snap fit's socket, paint a support blocker over it.
+1. Open the 3MF in Bambu Studio or OrcaSlicer. The part list shows `fuzzy skin` as a modifier with fuzzy skin on for the outer walls. It covers the case's outside, but not where a panel or the slider fits. If Bambu Studio imported the file as geometry only, it resets that setting: turn fuzzy skin on again for that part.
+2. `supports` is a support enforcer. Turn supports on with a manual type, so supports go only where the enforcers are: under the ceilings that can't bridge. The slicer's automatic supports also go under ceilings that bridge and into the snap fits' sockets, and they are hard to remove.
+3. Check the support preview: the supports stand on the floor under those ceilings. If one lands in a snap fit's socket, paint a support blocker over it.
 
 If your slicer needs a mesh, export one: `export(FfcGuide(), OUT / "ffc_guide", formats=("step", "3mf"))`. 3MF is smaller than STL and stores the unit (mm). `export()` meshes to 0.01 mm by default, far finer than a printer can show.
 

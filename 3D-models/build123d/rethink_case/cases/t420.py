@@ -180,7 +180,7 @@ REAR_PANEL = 1.2  # the CB's rear panel: its thickness, in a recess in the rear 
 REAR_LOW = 1.7  # its bottom over the case's underside (the case under it 1.6: the underside's edge is chamfered 1.0)
 RGB_WINDOW = 3.0  # the RGB LED's window: a rounded square (user, Dec 10), its tunnel as big
 CAP = 0.8  # the RGB window's translucent cap: its thickness
-OVERMOLD = (12.0, 6.5, 0.6)  # a recess round the USB-C opening for the plug's overmold: width, height, depth. The
+OVERMOLD = (12.0, 6.5, 0)#0.6)  # a recess round the USB-C opening for the plug's overmold: width, height, depth. The
 # receptacle's mouth is 2.2 behind the rear face (the prototype's 1.6): the overmold goes 0.6 in, the plug as deep
 # as on the prototype. None: no recess
 TONGUE = (1.5, 0.8, 5.0)  # the rear panel's tongue at its left end: how far under the case, thick, high
@@ -196,12 +196,12 @@ FEET = Feet(  # rubber in 2 slots along the front; the legs off (user, Dec 10: t
     slots=((-120.0, -40.0), (40.0, 120.0)),
     legs=(),
 )
-WALLS = Walls(rear=2.05, floor=2.15, edge=1.0, round=1.0, rim=0.5)  # the prototype's, the rear 0.6 thicker: the rear panel's
+WALLS = Walls(rear=2.05, floor=2.15, edge=1.0, round=1.0, rim=1.0)  # the prototype's, the rear 0.6 thicker: the rear panel's
 # recess and the case in front of it. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its
 # underside (-2.9). The underside's edge chamfered (user, Dec 11: 1.0, a chamfer prints better than a fillet). The
 # convex corners inside rounded 1.0 (0.5 where a wall is short; user, Dec 13: round the bars and the FFC tunnel), the
-# level edges where a floor drops down a wall 0.5 (user, Dec 13: not a ceiling's, not where a bar sits; 0.5: the
-# steps are low, and it goes round the corners' 1.0 arcs)
+# level edges where a floor drops down a wall 1.0, 0.5 where that doesn't fit (user, Dec 13: not a ceiling's, not
+# where a bar sits; at least 0.5, 1 where it fits; a 1.0 step all round)
 PROFILE = None  # M7 first try (off, user Dec 10: they'll sketch a better one): dict(drop=2.5, dip=1.5, corner=2.0,
 # edge=1.0) for the palm rest 2.5 lower at the front, 1.5 more in front of the arrow keys, the case's corners at the
 # opening rounded R2, the outer top edges R1
@@ -1080,34 +1080,28 @@ if __name__ == "__main__":
 # the slicer's helpers in its place (user, Dec 13: printing.py, crop=): the fuzzy skin's band, the supports
 if __name__ == "__main__":
     from rethink_case.checks import problems
-    from rethink_case.frames import bed_location
-    from rethink_case.printing import fuzzy_skin, supports
+    from rethink_case.printing import printed
 
-    crops = {}  # name -> {"": the crop, "_fuzzy_skin": its modifier, "_supports": its enforcers}, as they print
-    for name, box in CROPS.items():
-        piece = case.crop(*box, printed=False)
-        place = bed_location(piece, case.frames.kb_to_print)  # the helpers go with the crop: the same move
-        helpers = {"_fuzzy_skin": fuzzy_skin(case, crop=box), "_supports": supports(case, crop=box)}
-        crops[name] = {"": place * piece} | {suffix: place * h for suffix, h in helpers.items() if h is not None}
-        size = crops[name][""].bounding_box().size
-        print(f"{name:18} {size.X:5.1f} x {size.Y:5.1f} x {size.Z:5.1f}, {piece.volume / 1000:5.1f} cm3, problems: {problems(piece) or 'none'}, "
-              f"helpers: {', '.join(suffix[1:] for suffix in crops[name] if suffix) or 'none'}")
-    rows, x = [], 0.0
-    for name, files in crops.items():  # side by side, 10 apart
-        at = Pos(x - files[""].bounding_box().min.X, 0, 0)
-        x += files[""].bounding_box().size.X + 10.0
-        rows += [(at * files[""], name, "khaki", 1)]
-        rows += [(at * files["_fuzzy_skin"], f"{name}: fuzzy skin", "violet", 0.3)] if "_fuzzy_skin" in files else []
-        rows += [(at * files["_supports"], f"{name}: supports", "green", 0.8)] if "_supports" in files else []
+    LOOKS = {"case": ("khaki", 1), "fuzzy skin": ("violet", 0.3), "supports": ("green", 0.8)}
+    crops, rows, x = {}, [], 0.0  # crops: name -> the crop and its helpers as they print (printed())
+    for name, extent in CROPS.items():  # not `box`: the cells share one namespace (box() makes the rooms)
+        crops[name] = printed(case, f"T420 crop: {name}", crop=extent)
+        piece, *helpers = crops[name].children
+        bb = piece.bounding_box()
+        print(f"{name:18} {bb.size.X:5.1f} x {bb.size.Y:5.1f} x {bb.size.Z:5.1f}, {piece.volume / 1000:5.1f} cm3, problems: {problems(piece) or 'none'}, "
+              f"helpers: {', '.join(h.label for h in helpers) or 'none'}")
+        at = Pos(x - bb.min.X, 0, 0)  # side by side, 10 apart
+        x += bb.size.X + 10.0
+        rows += [(at * piece, name, *LOOKS["case"])] + [(at * h, f"{name}: {h.label}", *LOOKS[h.label]) for h in helpers]
     objs, names, cols, alphas = zip(*rows)
     show(*objs, names=list(names), colors=list(cols), alphas=list(alphas))
 
 # %% Export
 # Export (STEP and 3MF), turned for printing and on the bed. Into 3D-models/release/T420: the case at each of ANGLES
-# (printed on PRINTED_ON) with the slicer's helpers in its place (printing.py: ..._fuzzy_skin a modifier, ..._supports
-# support enforcers), each bar and panel (its windows a body of their own; one file when it's the same at every angle,
-# user Dec 11), the envelope for the README's known good cell too, the legs. Into 3D-models/tests/T420: the crops,
-# each with its helpers in its place (the Crops cell's; user, Dec 13)
+# (printed on PRINTED_ON) with the slicer's helpers, one file (user, Dec 14): one object with the parts "case", "fuzzy
+# skin" (a modifier) and "supports" (support enforcers), see printing.py; each bar and panel (its windows a body of
+# their own; one file when it's the same at every angle, user Dec 11), the envelope for the README's known good cell
+# too, the legs. Into 3D-models/tests/T420: the crops, each with its helpers as the case (the Crops cell's)
 if __name__ == "__main__":
     import re
 
@@ -1116,9 +1110,9 @@ if __name__ == "__main__":
 
     from rethink_case import RELEASE, TESTS
     from rethink_case.checks import same
-    from rethink_case.frames import bed_location, on_bed
+    from rethink_case.frames import on_bed
     from rethink_case.parts.battery import POUCH_503450
-    from rethink_case.printing import fuzzy_skin, supports
+    from rethink_case.printing import SLICER_PARTS, printed
 
     OUT, TRY = RELEASE / "T420", TESTS / "T420"
     FORMATS = ("step", "3mf")
@@ -1139,16 +1133,11 @@ if __name__ == "__main__":
         remove("T420_case_*deg*", keep=ANGLES)  # angles parked (user, Dec 13)
         for angle in ANGLES:
             c = t420_case(angle)
-            place = bed_location(c.body, c.frames.kb_to_print)  # the helpers go with the case: the same move
             for note in c.notes:  # e.g. a snap fit left out: its bar exports without the pin
                 print(f"  T420 at {angle:g}°: {note}")
             stem = f"T420_case_{angle:g}deg"
-            export(place * c.body, OUT / stem, formats=FORMATS)
-            export(place * fuzzy_skin(c), OUT / f"{stem}_fuzzy_skin", formats=FORMATS)
-            if (enforcers := supports(c)) is not None:
-                export(place * enforcers, OUT / f"{stem}_supports", formats=FORMATS)
-            else:
-                remove(f"{stem}_supports")
+            export(printed(c, f"T420 case {angle:g}deg"), OUT / stem, formats=FORMATS, parts=SLICER_PARTS)
+            remove(f"{stem}_fuzzy_skin", f"{stem}_supports")  # files of their own before Dec 14
             for name, (part, windows) in c.bars_printed().items():
                 shape = Compound([part, windows]) if windows is not None else part  # the windows: a body of their own
                 pieces.setdefault(f"T420_{name.replace(': ', '_').replace(' ', '_')}", {})[angle] = shape
@@ -1166,12 +1155,11 @@ if __name__ == "__main__":
                 remove(stem, f"{stem}_*deg", keep=ANGLES)
         export(on_bed(envelope_for(POUCH_503450), Pos()), OUT / "T420_battery_envelope_for_503450", formats=FORMATS)
         made = set()
-        for name, files in crops.items():  # "..._fuzzy_skin" and "..._supports" with the crop, as for the case
+        for name, crop in crops.items():
             stem = f"T420_crop_{name.replace(' ', '_')}_{KB_ANGLE:g}deg_on_{PRINTED_ON}"
-            for suffix, shape in files.items():
-                export(shape, TRY / f"{stem}{suffix}", formats=FORMATS)
-                made.add(f"{stem}{suffix}")
-        for old in sorted(TRY.glob("T420_crop_*")):  # crops that aren't in CROPS any more, helpers a crop lost
+            export(crop, TRY / stem, formats=FORMATS, parts=SLICER_PARTS)
+            made.add(stem)
+        for old in sorted(TRY.glob("T420_crop_*")):  # crops that aren't in CROPS any more, helpers' own files (Dec 13)
             if old.stem not in made:
                 old.unlink()
                 print(f"  {old.name}: removed")
