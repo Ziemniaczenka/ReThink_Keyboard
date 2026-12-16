@@ -20,7 +20,7 @@ The skeleton (M3), what the features (M5) go into:
 Features (M5):
 
     bars       (BarSpec) a separate print that holds a bay's part once it's in: a strap across its way out
-               against its edge, lips over the edge, snap fits (snapfit.py: the socket in the bar, the pin
+               against its edge, lips over the edge, snap fits (snapshroom.py: the socket in the bar, the pin
                standing on the case), a notch in the case to lift it by, room for cables. It goes in after the
                part, from above, and comes out upwards once the keyboard is off. A tray (the battery's) is a
                bar too: it fills a bay's bigger hole (Bay.hole) around the part. So are the panels (the CB's
@@ -151,7 +151,7 @@ class BarSpec:
             the case): the pin on the part, the socket in the case. The sockets' arms bend along X or Y,
             whichever fits
     pry     notches in the case beside it, deeper than its underside: a screwdriver lifts it from there
-    snap    the snap fit's size (snapfit's table: "S", "M", "L")
+    snap    the snap fit's size (SnapShroom's table: "S", "M", "L")
     """
 
     bay: str
@@ -175,6 +175,8 @@ class BarSpec:
     over: tuple = ()  # rooms over it that join its pocket (fused with it: their walls go on from the pocket's; user,
     # Dec 13: a room of its own, a little bigger, left 0.05 ledges round the pocket's top)
     outside: tuple = ()  # pieces of it outside the case's outline (a handle standing proud): kept, not cut to it
+    supports: tuple = ()  # support enforcers for its print (in K): under what hangs in the air as it prints (a
+    # panel's tongue; user, Dec 15), exported with it (printing.printed_bar)
 
     @property
     def key(self) -> str:
@@ -252,6 +254,8 @@ class CaseSpec:
     logo: Logo | None = None  # grooved into the underside
     pin_up: tuple[float, float, float] | None = None  # the case's print the pins on the bars are placed for (in K;
     # default: this one): the flat case's, so a bar is the same at every angle, only its sockets turn (user, Dec 13)
+    sharp: tuple[Prism, ...] = ()  # places (in K) where the edges stay sharp: no corner or rim round in them (user,
+    # Dec 16: a ledge's round not wanted)
 
 
 @dataclass
@@ -281,7 +285,7 @@ class Case:
             raise ValueError(f"{spec.name}: two bars with one name")
         self.spec = spec
         self.notes: list[str] = []  # what a feature had to leave out (a socket that doesn't fit, a fillet that failed)
-        self.snap_sizes: dict[str, list[str]] = {}  # bar -> each of its snaps' size (snapfit's table), as `snaps`
+        self.snap_sizes: dict[str, list[str]] = {}  # bar -> each of its snaps' size (SnapShroom's table), as `snaps`
         self.keyboard = spec.keyboard
         self.frames = spec.frames
         self.walls = spec.walls
@@ -504,7 +508,7 @@ class Case:
         r, rim = self.walls.round, self.walls.rim
         if not r and not rim:
             return self.cut
-        from snapfit import SnapSocket
+        from snapshroom import SnapSocket
 
         specs = {bar.key: bar for bar in self.spec.bars}
         blocks = [(place * SnapSocket(size, beta).block()).bounding_box() for k, snaps in self.snaps.items() if specs[k].socket == "case" for (place, beta), size in zip(snaps, self.snap_sizes[k])]
@@ -512,6 +516,8 @@ class Case:
         blocks += [(Pos(p.x, p.y, (bottom + p.z0) / 2) * Box(7.0, 7.0, p.z0 - bottom)).bounding_box() for p in self.keyboard.posts]
         outline = self.outline.outer_wire()
         parts = [_solid(b).bounding_box() for bar in self.spec.bars for b in bar.blocks]  # where they fit
+        sharp = [_solid(p).bounding_box() for p in self.spec.sharp]  # where the user wants none
+        blocks, parts = blocks + sharp, parts + sharp
 
         def cut(shape: Part, tools: list, what: str, notes: list) -> Part:  # where OCCT finds a fault, those pieces stay out
             for _ in range(3):
@@ -574,7 +580,7 @@ class Case:
     # --- Features (M5)
     @cached_property
     def snaps(self) -> dict[str, list[tuple[Location, float]]]:
-        """Bar -> where each snap fit goes (the joint's frame, snapfit.mate_location) and the socket's beta. The
+        """Bar -> where each snap fit goes (the joint's frame, snapshroom.mate_location) and the socket's beta. The
         socket in the bar (socket "bar"): the pin goes up into it, beta from the bar's print_up; the snap's (x,
         y) is the middle of the socket's block, which must be inside the bar. The socket in the case: the pin
         goes down into it, beta from the case's print; its block must be inside the case. The arms bend along
@@ -583,10 +589,10 @@ class Case:
         noted (`notes`).
 
         The pins on the bars are placed for spec.pin_up (the flat case's print): the block's middle at (x, y) there,
-        its arms chosen there. Printed another way the socket turns round its pin (snapfit: below beta 90 the
+        its arms chosen there. Printed another way the socket turns round its pin (snapshroom: below beta 90 the
         print's up sets the arms) and the pin stays (user, Dec 13: the pins don't depend on the angle); a socket
         that doesn't fit then is left out and noted."""
-        from snapfit import SnapSocket, mate_location
+        from snapshroom import SnapSocket, mate_location
 
         found, taken = {}, []  # taken: the sockets' blocks in the case so far
         for bar in self.spec.bars:
@@ -639,14 +645,14 @@ class Case:
 
     def _sockets(self, key: str) -> list[Part]:
         """The bar's snap fits' socket negatives, where they go."""
-        from snapfit import SnapSocketNegative
+        from snapshroom import SnapSocketNegative
 
         return [Part((place * SnapSocketNegative(size, beta)).wrapped) for (place, beta), size in zip(self.snaps[key], self.snap_sizes[key])]
 
     @cached_property
     def snap_pins(self) -> dict[str, list[Part]]:
         """Bar -> its snap fits' pins: on the case's floor in its pocket (socket "bar"), or on the bar."""
-        from snapfit import SnapPin
+        from snapshroom import SnapPin
 
         return {k: [Part((place * SnapPin(size)).wrapped) for (place, _), size in zip(snaps, self.snap_sizes[k])] for k, snaps in self.snaps.items()}
 
@@ -712,7 +718,7 @@ class Case:
         """Each rear leg's snap fit: the joint's frame (the pin goes up into the case) and the socket's beta. The
         arms bend along whichever of X, Y fits; the socket's block must be inside the case, clear of other
         sockets."""
-        from snapfit import SnapSocket, mate_location
+        from snapshroom import SnapSocket, mate_location
 
         feet, up = self.spec.feet, self.frames.desk_up
         others = [s for b in self.spec.bars if b.socket == "case" for s in self._sockets(b.key)]
@@ -735,7 +741,7 @@ class Case:
         """Cut from the body: the front slots (the mouth narrower: it holds the rubber), each leg's recess (its
         footprint BAR_GAP bigger) and socket."""
         from build123d import Polyline, make_face
-        from snapfit import SnapSocketNegative
+        from snapshroom import SnapSocketNegative
 
         feet = self.spec.feet
         w, h = feet.rubber
@@ -761,7 +767,7 @@ class Case:
         """The rear legs that tilt the case `angle` degrees more (its rear up) on the desk: leg -> (its body
         with the pin, its pad), in K. Its underside is the desk: through the front rubber's bottom, `angle` to
         the case's underside. angle 0: as high as the rubber."""
-        from snapfit import SnapPin
+        from snapshroom import SnapPin
 
         feet = self.spec.feet
         front = self._slot_planes()[0][0].origin  # on the front rubber's middle line
@@ -810,15 +816,21 @@ class Case:
                 found[bar.key] = hit.volume
         return found
 
+    def bar_place(self, key: str) -> Location:
+        """Where a bar (and its windows, its supports) goes to print, from K: turned so its print_up is up, in the
+        middle of the bed, on it."""
+        bar = next(b for b in self.spec.bars if b.key == key)
+        turn = Plane((0, 0, 0), x_dir=(1, 0, 0) if abs(bar.print_up[0]) < 0.5 else (0, 1, 0), z_dir=bar.print_up).location.inverse()
+        shapes = [turn * self.bars[key]] + ([turn * self.windows[key]] if key in self.windows else [])
+        bb = Compound(shapes).bounding_box()
+        return Pos(-bb.center().X, -bb.center().Y, -bb.min.Z) * turn
+
     def bars_printed(self, spacing: float = 5.0) -> dict[str, tuple[Part, Part | None]]:
         """Bar -> (the part, its windows or None) as it prints: turned so its print_up is up, on the bed."""
         found = {}
         for bar in self.spec.bars:
-            turn = Plane((0, 0, 0), x_dir=(1, 0, 0) if abs(bar.print_up[0]) < 0.5 else (0, 1, 0), z_dir=bar.print_up).location.inverse()
-            part, windows = turn * self.bars[bar.key], self.windows.get(bar.key)
-            bb = (part + windows).bounding_box() if windows is not None else part.bounding_box()
-            to_bed = Pos(-bb.center().X, -bb.center().Y, -bb.min.Z)
-            found[bar.key] = (to_bed * part, to_bed * (turn * windows) if windows is not None else None)
+            place, windows = self.bar_place(bar.key), self.windows.get(bar.key)
+            found[bar.key] = (place * self.bars[bar.key], place * windows if windows is not None else None)
         return found
 
     def bars_plate(self, spacing: float = 5.0) -> Part:
@@ -903,15 +915,17 @@ class Case:
             "faces": len(body.faces()),
         }
 
-    def crop(self, x0: float, x1: float, y0: float, y1: float, printed: bool = True) -> Part:
-        """The body within x0..x1, y0..y1 (in K, its whole height): a test print of one place. printed:
-        turned for printing and on the bed, as the case prints (its slicer's helpers: printing.py, crop=)."""
-        piece = Part((self.body & self.crop_box(x0, x1, y0, y1)).clean().wrapped)
+    def crop(self, x0: float, x1: float, y0: float, y1: float, z0: float | None = None, printed: bool = True) -> Part:
+        """The body within x0..x1, y0..y1 (in K, its whole height; from z0 up if given: a slice of the top, the
+        walls' start and the ceilings over them, user Dec 15): a test print of one place. printed: turned for
+        printing and on the bed, as the case prints (its slicer's helpers: printing.py, crop=)."""
+        piece = Part((self.body & self.crop_box(x0, x1, y0, y1, z0)).clean().wrapped)
         return Part(on_bed(piece, self.frames.kb_to_print).wrapped) if printed else piece
 
-    def crop_box(self, x0: float, x1: float, y0: float, y1: float) -> Part:
-        """What crop() keeps (in K): x0..x1, y0..y1, from 1 under the underside there to 1 over the top."""
-        low = min(self.bottom_z(x, y) for x in (x0, x1) for y in (y0, y1)) - 1.0
+    def crop_box(self, x0: float, x1: float, y0: float, y1: float, z0: float | None = None) -> Part:
+        """What crop() keeps (in K): x0..x1, y0..y1, from 1 under the underside there (or from z0) to 1 over the
+        top."""
+        low = min(self.bottom_z(x, y) for x in (x0, x1) for y in (y0, y1)) - 1.0 if z0 is None else z0
         return Pos((x0 + x1) / 2, (y0 + y1) / 2, low) * Box(x1 - x0, y1 - y0, self.top + 1.0 - low, align=UP_FROM_BASE)
 
     def stackup(self) -> list[tuple[str, float, float]]:

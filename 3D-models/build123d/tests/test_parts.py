@@ -137,7 +137,7 @@ def test_control_board_is_a_box_per_side():
     regions = {(r.side, r.pocket, "GWF-125186-403342B3_1" in r.labels): r for r in cb.regions()}
     assert set(regions) == {("top", None, False), ("top", None, True), ("bottom", None, False), ("bottom", "USB-C", False)}
     assert all(len(r.area.edges()) == 4 for r in regions.values())
-    assert regions["top", None, False].height == pytest.approx(2.5 + 0.25, abs=0.01)
+    assert regions["top", None, False].height == pytest.approx(2.5 + 0.25 + cb.spec.headroom["top"], abs=0.01)  # Dec 15: 0.2 more
     plug = regions["top", None, True]
     assert plug.height == pytest.approx(3.6 + 0.25, abs=0.01) and "battery plug" in plug.labels
     regions = {(side, pocket): r for (side, pocket, _), r in regions.items() if r is not plug}

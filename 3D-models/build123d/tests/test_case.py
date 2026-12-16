@@ -69,7 +69,7 @@ def test_t420_outline_is_the_prototypes(case):
     rear panel). 13.55 high: the floor 2.15 (user, Dec 10: thicker; the AB bar's sockets under it). The
     prototype's 13.75 was set by its screw heads (2 mm into the posts, now 3), then by the CB's USB-C and the AB's
     FFC guide (now pockets)."""
-    assert case.extent == pytest.approx((-146.85, 146.85, -155.0, 21.2), abs=0.01)
+    assert case.extent == pytest.approx((-146.85, 146.85, -155.0, 20.8), abs=0.01)  # Dec 15: the rear face 0.4 nearer the CB
     assert case.heights() == pytest.approx({"front": 13.55, "rear": 13.55}, abs=0.01)
 
 
@@ -207,7 +207,7 @@ def test_t420_tilted_case(tilted):
 @pytest.mark.slow
 def test_t420_pins_dont_depend_on_the_angle(case, tilted):
     """User, Dec 13: a bar's pins are where the flat case has them at every angle, only its sockets turn (beta 87 at
-    kb_angle 3: snapfit sets their arms by the print's up). A socket that doesn't fit then is left out with its pin,
+    kb_angle 3: snapshroom sets their arms by the print's up). A socket that doesn't fit then is left out with its pin,
     and noted (Dec 13: 5 of 8 at kb_angle 3, both of the AB bar's, the top panel's, one of the CB bar's and of the
     battery bar's: turned for the tilted print, their blocks don't fit round the same pins; angles are parked)."""
     for bar in case.spec.bars:
@@ -279,14 +279,17 @@ def test_summary_tilted(case, tilted):
 
 @pytest.mark.parametrize("name", list(CROPS))
 def test_crops(case, name):
-    """Each crop: one valid solid, the size of its box (all of the case's height there), on the bed."""
-    x0, x1, y0, y1 = CROPS[name]
+    """Each crop: one valid solid, the size of its box (all of the case's height there, or from its z0 up), on the
+    bed."""
+    x0, x1, y0, y1, *z0 = CROPS[name]
     piece = case.crop(*CROPS[name])
     assert piece.is_valid and not problems(piece) and len(piece.solids()) == 1
     bb = piece.bounding_box()
     assert bb.min.Z == pytest.approx(0, abs=1e-6)
     assert bb.size.X <= x1 - x0 + 1e-6 and bb.size.Y <= y1 - y0 + 1e-6
     assert bb.size.Z <= case.heights()["front"] + 1e-6
+    if z0:  # a slice of the top (user, Dec 15)
+        assert bb.size.Z == pytest.approx(case.top - z0[0], abs=1e-3)
     flat = case.crop(*CROPS[name], printed=False)
     assert flat.volume == pytest.approx(piece.volume, rel=1e-6)
     assert (flat & case.body).volume == pytest.approx(flat.volume, rel=1e-6)  # where the case is
@@ -321,11 +324,11 @@ def test_t420_bars_are_flat(case):
 
     for name in ("control board: bar", "adapter board: bar", "battery: bar"):
         spec = next(b for b in case.spec.bars if b.key == name)
-        tops = {round(b.z1, 6) for b in spec.blocks if not b.name.startswith("rib")}
+        tops = {round(b.z1, 6) for b in spec.blocks if not b.name.startswith(("rib", "keel"))}
         assert len(tops) == 1, name  # one level top: it prints flat
         assert case.bars[name].bounding_box().max.Z == pytest.approx(tops.pop() + 0.0, abs=1e-6), name
         assert spec.print_up == (0.0, 0.0, -1.0), name
-        assert all(b.z1 - b.z0 == pytest.approx(BAR) for b in spec.blocks if not b.name.startswith("rib")), name
+        assert all(b.z1 - b.z0 == pytest.approx(BAR) for b in spec.blocks if not b.name.startswith(("rib", "keel"))), name
 
 
 def test_t420_battery_bar_and_envelope(case):
@@ -399,7 +402,8 @@ def test_t420_snap_fits(case):
 def test_t420_top_panel(case):
     """Over each LED a tunnel (air) under a translucent cap in the panel's top; the plunger over the tact
     switch; the button on its bridges (one solid with the panel, test_t420_bars), the slot round it through, the
-    bridges at the panel's underside, the case under it STOP lower; flush with the case's top."""
+    bridges and the button STOP over the panel's underside (a recess in it), the case under it flat: the stop (user,
+    Dec 15: the case's lower level moved into the 2.0 panel); flush with the case's top."""
     from rethink_case.cases.t420 import BUTTON, HOLE, PANEL, PLUNGER, SKIN, STOP, WINDOW
 
     name = "control board: top panel"
@@ -416,9 +420,11 @@ def test_t420_top_panel(case):
     assert panel.is_inside(Vector(switch.X, switch.Y, switch.Z + 0.5))  # the plunger
     edge = switch.Y + 0.8 - BUTTON[0] / 2 - BUTTON[1] / 2  # the slot in front of the button
     assert not panel.is_inside(Vector(switch.X, edge, top - 0.1)) and not panel.is_inside(Vector(switch.X, edge, z0 + 0.1))
-    assert not case.body.is_inside(Vector(switch.X, switch.Y + 0.8, z0 - STOP / 2))  # the lower level
-    # its floor (beside the plunger's hole: its mouth rounded 1.0 (Walls.rim), its edge 1.4 from the switch)
-    assert case.body.is_inside(Vector(switch.X + 2.5, switch.Y + 0.8, z0 - STOP - 0.3))
+    assert not panel.is_inside(Vector(switch.X + 2.0, switch.Y + 0.8, z0 + STOP / 2))  # the travel: in the panel
+    assert panel.is_inside(Vector(switch.X + 2.0, switch.Y + 0.8, z0 + STOP + 0.2))  # the button
+    # the stop: the case's flat top under the panel, right up to the plunger's hole (user, Dec 15: no round there)
+    for dx in (2.5, PLUNGER[0] / 2 + HOLE + 0.05):
+        assert case.body.is_inside(Vector(switch.X + dx, switch.Y, z0 - 0.02)), dx
     assert panel.bounding_box().max.Z == pytest.approx(top, abs=1e-3)
     assert SKIN < PANEL
     h, by = BUTTON[0] / 2, switch.Y + 0.8  # bigger, its corners round (user, Dec 11)
@@ -438,13 +444,16 @@ def test_t420_top_panel(case):
 
 
 def test_t420_rear_panel_and_slider(case):
-    """The rear panel: an island in the rear face (flush, the case round it), open at the USB-C's mouth with a
-    recess round it for the plug's overmold, a window for the RGB LED; an M snap at its right end, a tongue under
-    the case at its left; the slider's round handle in its slot. The slider's body just behind the board's edge
-    (user, Dec 10), its fork just behind the edge of the board's notch and as high as the board (Dec 11), CEILING
-    over both, its channel's corners square; the case right behind the rest of the board's edge (Dec 11: its
-    outline, not its box)."""
-    from rethink_case.cases.t420 import CEILING, COVER, HANDLE, LONGER, OVERMOLD, REAR_PANEL, SLIDER, SWITCH_TRAVEL, TONGUE, _board_edge, rear_panel_left
+    """The rear panel: an island in the rear face (flush, the case round it), open at the USB-C's mouth (1.8 behind
+    the rear face, no overmold recess, nothing of the case between the USB-C's room and the panel: user, Dec 15), a
+    window for the RGB LED; the wall behind the board but where the slider is and under the USB-C's room (Dec 15; Dec
+    16: over the USB-C too); an M snap at its right end, a tongue into the case at its left (Dec 16: the wall going on
+    left, flat with the CB room's rear wall, 5 tall in the middle of the panel's height); the slider's round handle in
+    its slot. The slider's body just behind the board's edge (user, Dec 10), its fork just behind the edge of the
+    board's notch and as high as the board (Dec 11), CEILING over the fork, the body's channel up to the CB's ceiling
+    and into the wall's pockets (Dec 16: no 0.1 walls between them), its corners square; the case right behind the
+    rest of the board's edge (Dec 11: its outline, not its box)."""
+    from rethink_case.cases.t420 import CEILING, COVER, HANDLE, LONGER, OVERMOLD, SLIDER, SLOT, SWITCH_TRAVEL, TONGUE, _board_edge, _cb_ceiling, _slider_x, rear_panel_left
 
     cb = next(b for b in case.spec.bays if b.name == "control board")
     panel = case.bars["control board: rear panel"]
@@ -455,7 +464,11 @@ def test_t420_rear_panel_and_slider(case):
     y = rear - 0.4  # in the panel's thickness and its window's cap
     usb = (cb.at * cb.part.datums["usb_c"]).position
     assert not panel.is_inside(Vector(usb.X, y, usb.Z - 0.5)) and not case.body.is_inside(Vector(usb.X, y, usb.Z - 0.5))
-    assert not panel.is_inside(Vector(usb.X + 5.5, rear - OVERMOLD[2] / 2, usb.Z)) and panel.is_inside(Vector(usb.X + 5.5, rear - 0.9, usb.Z))
+    assert OVERMOLD is None and panel.is_inside(Vector(usb.X + 5.5, rear - 0.1, usb.Z)) and panel.is_inside(Vector(usb.X + 5.5, rear - 1.4, usb.Z))
+    assert rear - usb.Y == pytest.approx(1.8, abs=0.01)
+    room = (cb.at * cb.part.keepout(pockets=False)).bounding_box()  # to the USB-C's room's rear
+    for dx in (-3.0, 3.0):
+        assert not case.body.is_inside(Vector(usb.X + dx, room.max.Y + 0.05, usb.Z)) and not panel.is_inside(Vector(usb.X + dx, room.max.Y + 0.05, usb.Z)), dx
     rgb = (cb.at * cb.part.datums["rgb_led"]).position
     assert case.windows["control board: rear panel"].is_inside(Vector(rgb.X, y, rgb.Z))
     spec = next(b for b in case.spec.bars if b.key == "control board: top panel")
@@ -464,9 +477,18 @@ def test_t420_rear_panel_and_slider(case):
     assert min(plate) == pytest.approx(rear_panel_left(cb) - LONGER, abs=1e-3)  # user, Dec 13: longer (the logo)
     assert max(plate) < case.extent[1] - case.walls.corner  # clear of the case's round corner
     assert case.snap_sizes["control board: rear panel"] == ["M"]  # beside the CB's room
-    face, hs = rear - REAR_PANEL, bb.center().Z
-    assert panel.is_inside(Vector(min(plate) - 1.0, face - 0.4, hs))  # the tongue
-    assert case.body.is_inside(Vector(min(plate) - 1.0, face + 0.6, hs))  # under the recess's end
+    hs = (bb.min.Z + bb.max.Z) / 2
+    b = (cb.at * cb.part.board).bounding_box()
+    wall, ceiling = b.max.Y + 0.15, _cb_ceiling(cb)  # the board's room's rear
+    tl, tt, th = TONGUE
+    x = min(plate) - tl / 2
+    assert panel.is_inside(Vector(x, wall + 0.05, hs + th / 2 - 0.1)) and panel.is_inside(Vector(x, wall + tt - 0.05, hs - th / 2 + 0.1))  # the tongue
+    assert not panel.is_inside(Vector(x, wall + tt / 2, hs + th / 2 + 0.05)) and not panel.is_inside(Vector(x, wall - 0.05, hs))
+    assert case.body.is_inside(Vector(x, wall + tt + SLOT + 0.2, hs)) and case.body.is_inside(Vector(x, wall + tt / 2, hs - th / 2 - SLOT - 0.2))  # behind it, under it
+    assert not case.body.is_inside(Vector(x, wall + tt + SLOT - 0.05, hs))  # its slot
+    assert panel.is_inside(Vector(min(plate) + 6.0, wall + 0.1, b.center().Z))  # the wall behind the board
+    assert not panel.is_inside(Vector(usb.X + 3.0, wall + 0.3, usb.Z))  # the recess inside: the USB-C's room
+    assert panel.is_inside(Vector(usb.X, wall + 0.3, ceiling - 0.2))  # the wall over it (user, Dec 16)
     slider = case.bars["control board: switch slider"]
     knob = (cb.at * cb.part.datums["slide_switch"]).position
     assert slider.is_inside(Vector(knob.X, y, hs))  # its handle in the slot
@@ -483,14 +505,23 @@ def test_t420_rear_panel_and_slider(case):
     assert notch < board.max.Y - 4.0
     assert slider.is_inside(Vector(knob.X - 2.0, notch + SLIDER[0] + 0.05, board.max.Z - 0.1))  # as high as the board
     assert not slider.is_inside(Vector(knob.X - 2.0, notch + SLIDER[0] - 0.05, z - 1.0))  # a gap to the board
-    top, y1 = body.max.Z, board.max.Y + 1.0  # over the slider's body, in its channel
+    y1 = board.max.Y + 1.0  # over the slider's body, in its channel: up to the CB's ceiling (user, Dec 16)
     for x in (knob.X - 4.0, body.min.X - 0.1):  # the channel's corner square
-        assert not case.body.is_inside(Vector(x, y1, top + CEILING - 0.05)) and case.body.is_inside(Vector(x, y1, top + CEILING + 0.1)), x
+        assert not case.body.is_inside(Vector(x, y1, ceiling - 0.05)) and case.body.is_inside(Vector(x, y1, ceiling + 0.1)), x
+    xa, xb = _slider_x(cb)
+    for x in (xa - 0.2, xb + SWITCH_TRAVEL + 0.2):  # no 0.1 wall between the channel and the rear panel's pockets
+        assert not case.body.is_inside(Vector(x, y1, hs)), x
     y2 = board.max.Y - 1.0  # over the fork, behind the board's edge beside the notch
     assert not case.body.is_inside(Vector(knob.X, y2, board.max.Z + CEILING - 0.05)) and case.body.is_inside(Vector(knob.X, y2, board.max.Z + CEILING + 0.1))
     main = _board_edge(cb, 55.0, 65.0)  # the board's rear edge away from the notch and USB-C's bump
     for zz in (board.max.Z + 1.0, z, board.min.Z - 1.0):  # the case right behind it, over, beside and under the board
         assert case.body.is_inside(Vector(60.0, main + 0.3, zz)), zz
+
+
+def test_t420_sharp_ledge(case):
+    """User, Dec 16: the ledge in front of the rear lip (y 1.65, z 5.4) stays sharp: no rim round there."""
+    for x in (-110.0, -50.0, 5.0):
+        assert case.body.is_inside(Vector(x, 1.7, 5.35)), x
 
 
 def test_t420_bars_print(case):
@@ -566,12 +597,21 @@ def test_t420_control_board_bar(case):
     xs, ys = [x for x, _ in pit.points], [y for _, y in pit.points]  # bar, short of its round corner (no slivers)
     assert pit.r == FINGER_R and max(ys) == pytest.approx(front + UNDER) and max(xs) <= bar.bounding_box().max.X - ROUND - 0.5 + 1e-6
     assert not case.body.is_inside(Vector(rx, front + UNDER - 0.2, base - 1.0))
-    from rethink_case.cases.t420 import RIB
+    from rethink_case.cases.t420 import CB_RIB, KEEL
 
     back = b.min.Y - 0.15  # the rib's back: the board's room's front (user, Dec 13: its pocket cut 0.1 into the room's
     room = case.rooms["control board"].bounding_box()  # end walls)
     for x in (room.min.X - 0.05, room.max.X + 0.05):
-        assert case.body.is_inside(Vector(x, back - RIB / 2, (b.min.Z + base) / 2)), x
+        assert case.body.is_inside(Vector(x, back - CB_RIB / 2, (b.min.Z + base) / 2)), x
+    # user, Dec 15: the rib CB_RIB wide, down to the room's floor where the room is that deep (the box under the
+    # board), as deep as the board at the room's ends; the keel KEEL under the plate in front of it; not over the
+    # FFC cables
+    x = (b.min.X + b.max.X) / 2 + 20.0
+    assert bar.is_inside(Vector(x, back - CB_RIB + 0.1, b.min.Z - 1.8)) and not bar.is_inside(Vector(x, back - CB_RIB - 0.1, b.min.Z - 1.0))
+    assert bar.is_inside(Vector(b.max.X - 1.0, back - 0.5, b.min.Z + 0.1)) and not bar.is_inside(Vector(b.max.X - 1.0, back - 0.5, b.min.Z - 0.5))
+    assert bar.is_inside(Vector(x, back - CB_RIB - 2.0, base - KEEL + 0.1)) and not bar.is_inside(Vector(x, back - CB_RIB - 2.0, base - KEEL - 0.1))
+    ffc = (cb.at * cb.part.datums["ffc_34"]).position.X
+    assert not bar.is_inside(Vector(ffc, back - CB_RIB - 2.0, base - 0.3)) and not bar.is_inside(Vector(ffc, back - 1.0, b.min.Z - 1.0))
 
 
 def test_t420_bars_open_over(case):
@@ -885,11 +925,12 @@ def test_t420_logos(case):
     panel = case.bars["control board: top panel"]
     top = case.keyboard.spec.lip_top
     floors = [f for f in panel.faces() if f.geom_type == GeomType.PLANE and f.normal_at().Z > 0.999 and abs(f.center().Z - (top - 0.4)) < 1e-3]
-    assert sum(f.area for f in floors) == pytest.approx(sum(f.area for f in logo_faces(LOGO_PANEL).faces()), rel=1e-3)
     spec = next(b for b in case.spec.bars if b.key == "control board: top panel")
     assert all(f.bounding_box().min.X >= spec.blocks[0].points[0][0] + 1.9 for f in floors)  # on the panel
     xs = [x for f in floors for x in (f.bounding_box().min.X, f.bounding_box().max.X)]
-    assert max(xs) - min(xs) == pytest.approx(LOGO_PANEL, abs=0.05) and LOGO_PANEL >= 22.0
+    width = max(xs) - min(xs)  # LOGO_PANEL, less where it doesn't fit (Dec 15: the panel 0.4 shorter, 21.3)
+    assert 21.0 < width <= LOGO_PANEL + 0.05 and LOGO_PANEL >= 22.0
+    assert sum(f.area for f in floors) == pytest.approx(sum(f.area for f in logo_faces(width).faces()), rel=2e-3)
     edges = logo_faces(LOGO_PANEL).edges()
     assert sum(e.geom_type == GeomType.BSPLINE for e in edges) >= 8 and min(e.length for e in edges) > 0.15
 
@@ -932,13 +973,13 @@ def test_t420_inside_corners_rounded(case):
             for radius in level:
                 level[radius] += abs(a.Radius() - radius) < 1e-6 and abs(a.Axis().Direction().Z()) < 1e-6
     fades = sum(f.geom_type == GeomType.EXTRUSION for f in case.rounded.faces())  # where a chain ends in sight
-    assert case.walls.rim == 1.0 and len(tori) >= 30 and up >= 10 and level[1.0] >= 40 and level[0.5] >= 20 and fades >= 20
+    assert case.walls.rim == 1.0 and len(tori) >= 30 and up >= 10 and level[1.0] >= 35 and level[0.5] >= 20 and fades >= 20  # Dec 15: 37 (the stop's level and the lip's slope gone)
     from OCP.BRepCheck import BRepCheck_Analyzer
 
     assert BRepCheck_Analyzer(case.cut.wrapped).IsValid()
     assert _caps(case.rounded) == 0  # user, Dec 13: no round's end to see (the rims fade out)
     assert sum(f.area < 1e-3 for f in case.rounded.faces()) <= sum(f.area < 1e-3 for f in case.cut.faces())  # no slivers
-    from snapfit import SnapSocket
+    from snapshroom import SnapSocket
 
     for key, snaps in case.snaps.items():  # the sockets' blocks as they were
         if next(b for b in case.spec.bars if b.key == key).socket == "case":
@@ -966,8 +1007,9 @@ def test_t420_print_helpers(case):
     b = case.bar_pockets["control board: rear panel"].bounding_box()
     y = y1 - 0.2  # in the rear wall
     assert band.is_inside(Vector(b.max.X, y, b.min.Z)) and band.is_inside(Vector(b.min.X, y, b.max.Z))
-    assert band.is_inside(Vector(b.max.X + 0.6, y, (b.min.Z + b.max.Z) / 2))
-    assert not band.is_inside(Vector(b.max.X + 0.4, y, (b.min.Z + b.max.Z) / 2))  # its wall's line plain
+    z = (b.min.Z + b.max.Z) / 2  # its left end: the right end has the lift notch there (user, Dec 16)
+    assert band.is_inside(Vector(b.min.X - 0.6, y, z))
+    assert not band.is_inside(Vector(b.min.X - 0.4, y, z))  # its wall's line plain
     found = ceilings(case)
     assert any(c.kind == "bridge" for c in found)
     enforcers = supports(case)
@@ -1015,13 +1057,13 @@ def test_crop_print_helpers(case, name):
 def test_enforcers_in_the_ceilings_first_layer(case, crop):
     """User, Dec 14 (the CB crop sliced: no support over the board): a slicer cuts each layer at its middle, and an
     enforcer counts only in the layers whose cut it's in. At every layer height the enforcers are in the cut where a
-    ceiling that needs support starts, under all of what needs it."""
-    from rethink_case.printing import _body, _lowest, ceilings, supports
+    ceiling that needs support starts, under all of what needs it (of a wide one its band, _banded: user, Dec 15)."""
+    from rethink_case.printing import _banded, _body, _lowest, ceilings, supports
 
     up, bed = Vector(*case.up).normalized(), _lowest(case, _body(case, crop)[0])
     enforcers = supports(case, crop=crop)
     for ceiling in ceilings(case, crop=crop):
-        for piece in ceiling.loose:
+        for piece in _banded(ceiling):
             at = piece.center() if piece.is_inside(piece.center(), 1e-4) else piece.position_at(0.5, 0.5)
             if not piece.is_inside(at, 1e-4):  # a hole in its middle: next to an edge
                 edge = max(piece.edges(), key=lambda e: e.length)
@@ -1052,6 +1094,49 @@ def test_printed_in_one_piece(case, crop):
         assert child.bounding_box().min.Z >= -1e-5
         assert (child.center() - (case.frames.kb_to_print * here[child.label]).center() - move).length < 1e-5, child.label
     assert case.body.label != "case"
+
+
+def test_supports_only_a_band_of_a_wide_ceiling(case):
+    """User, Dec 15 (the CB crop printed: many supports, hard to remove; bridges print well, the overhang's outer wall
+    droops): under the CB's ceiling the enforcers are a BAND along its free edges, its middle left to the bridge; a
+    narrow loose part (a long ledge) gets them whole."""
+    from rethink_case.printing import BAND, _banded, _wide, ceilings, supports
+
+    cb = next(b for b in case.spec.bays if b.name == "control board")
+    board = (cb.at * cb.part.board).bounding_box()
+    found = [c for c in ceilings(case) if c.kind == "support" and c.face.is_inside(Vector(board.center().X, board.center().Y, c.face.center().Z), 1e-3)]
+    assert found, "the CB's ceiling needs support"
+    ceiling = max(found, key=lambda c: c.face.area)
+    banded, loose = _banded(ceiling), ceiling.loose
+    assert 0 < sum(f.area for f in banded) < 0.8 * sum(f.area for f in loose)
+    enforcers, whole = supports(case), supports(case, band=False)
+    z = ceiling.face.center().Z - 0.5
+    middle = Vector(board.center().X, board.center().Y, z)
+    assert whole.is_inside(middle) and not enforcers.is_inside(middle)
+    for piece in banded:  # each piece within BAND of a free edge
+        at = piece.center() if piece.is_inside(piece.center(), 1e-4) else piece.position_at(0.5, 0.5)
+        assert min(e.distance_to(at) for e in ceiling.free) <= BAND + 1e-3
+    for c in ceilings(case):  # a narrow loose part: whole
+        for piece in c.loose:
+            if c.free and not _wide(piece, c):  # within two BANDs of a free edge
+                assert piece in _banded(c)
+
+
+def test_panels_print_in_one_piece(case):
+    """User, Dec 15: each panel as it prints, one object: the panel, its windows (the second filament) and the support
+    enforcers under its tongue, which hangs over the bed past the plate's end."""
+    from rethink_case.printing import SLICER_PARTS, printed_bar
+
+    for key in ("control board: top panel", "control board: rear panel"):
+        whole = printed_bar(case, key, key)
+        assert whole.is_valid and [c.label for c in whole.children] == ["part", "windows", "supports"], key
+        assert SLICER_PARTS["windows"][1]["extruder"] != SLICER_PARTS["part"][1]["extruder"]
+        part, windows, enforcers = whole.children
+        printed, _ = case.bars_printed()[key]
+        assert (part.center() - printed.center()).length < 1e-5 and part.bounding_box().min.Z == pytest.approx(0, abs=1e-6), key
+        assert enforcers.bounding_box().min.Z == pytest.approx(0, abs=1e-6), key  # from the bed
+        assert (enforcers & part).volume > 0.1, key  # into the tongue
+        assert (enforcers - part).volume > 1.0, key  # under it
 
 
 def test_loose_band_round_a_line():

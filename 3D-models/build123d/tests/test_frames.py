@@ -2,7 +2,7 @@ from math import cos, radians, sin
 
 import pytest
 from build123d import Box, Location, Vector
-from snapfit import mate_location
+from snapshroom import mate_location
 
 from rethink_case.frames import Frames, on_bed, up_in
 

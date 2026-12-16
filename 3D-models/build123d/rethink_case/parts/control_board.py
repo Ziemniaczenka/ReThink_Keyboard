@@ -78,6 +78,8 @@ CONTROL_BOARD = BoardSpec(
     pockets={"USB-C": "UB227DH"},
     boxes=True,  # the button (2.5) sets the top box's height, the deepest part but USB-C the bottom's
     rear_wall=True,  # no ledge over its rear edge (user, Dec 11: the case a wall behind it, not a slot)
+    headroom={"top": 0.2},  # the ceiling over it (the button's) 0.2 higher: 2.95 (user, Dec 15: the printed crop's
+    # sagged a little onto the button at 2.75)
 )
 
 

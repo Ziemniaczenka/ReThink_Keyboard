@@ -91,6 +91,8 @@ class BoardSpec:
                  floor under it (see the module docstring)
     boxes        True: one box per side around all of it instead of the hull (see the module docstring)
     rear_wall    with boxes: the boxes over the board reach its rear edge (see the module docstring)
+    headroom     with boxes: side -> the shared box (not the own blocks, not the pockets) this much taller: room
+                 for the case's ceiling over it to sag
     """
 
     name: str
@@ -104,6 +106,7 @@ class BoardSpec:
     pockets: dict[str, str] = field(default_factory=dict)
     boxes: bool = False
     rear_wall: bool = False
+    headroom: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -309,14 +312,14 @@ class Board:
         than MIN_LIP goes: the box reaches the slab's edge there."""
         sb = slab.bounding_box()
 
-        def box(members: list[Footprint], side: str, pocket: str | None = None) -> Region:
+        def box(members: list[Footprint], side: str, pocket: str | None = None, extra: float = 0.0) -> Region:
             xs, ys = zip(*_grown(members, gaps))
             x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
             x0 = sb.min.X if 0 < x0 - sb.min.X < MIN_LIP else x0
             x1 = sb.max.X if 0 < sb.max.X - x1 < MIN_LIP else x1
             y0 = sb.min.Y if 0 < y0 - sb.min.Y < MIN_LIP else y0
             y1 = sb.max.Y if 0 < sb.max.Y - y1 < MIN_LIP else y1
-            height = max(f.reach for f in members) + gaps.beyond(side)
+            height = max(f.reach for f in members) + gaps.beyond(side) + extra
             return Region(side, _rectangle(x0, y0, x1, y1), height, sorted({f.label for f in members}), pocket)
 
         found = []
@@ -324,7 +327,7 @@ class Board:
             members = [f for f in self.footprints() if f.side == side]
             shared = [f for f in members if not f.own]
             if shared:
-                found.append(box(shared, side))
+                found.append(box(shared, side, extra=self.spec.headroom.get(side, 0.0)))
             found += [box(group, side, group[0].pocket) for group in _own_groups(members)]
         return found
 

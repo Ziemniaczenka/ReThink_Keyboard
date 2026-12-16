@@ -7,7 +7,11 @@ in the same file (user, Dec 14: files of their own were dropped onto the bed, ea
                   LINE bigger, not a box round it (user, Dec 13: fuzzy right up to it, round the rear panel's
                   corners too)
     supports()    support enforcers under the parts of ceilings that can't bridge (ceilings()), nowhere else: the
-                  slicer's own supports also go under ceilings that bridge, and into the snap fits' sockets
+                  slicer's own supports also go under ceilings that bridge, and into the snap fits' sockets. Of a
+                  wide one only a BAND along its free edges (user, Dec 15: the bridges print well, the outer wall
+                  of the overhang droops; fewer supports to pull out); a narrow one (a long ledge: all within two BANDs of a free edge) whole
+    printed_bar() a bar or panel as it prints, with its windows (the second filament) and its own support
+                  enforcers (BarSpec.supports: under a panel's tongue), one Compound as printed()
     printed()     the case and both helpers as they print: one Compound, exported with parts=SLICER_PARTS
 
 A ceiling is a face that looks down (within 10° of straight down) while the case prints, not on the bed. An edge of
@@ -20,7 +24,8 @@ The snap fits' sockets and the pins on the case are left out (the slicer would b
 
 Both stay on or over the bed: a part under it can make the slicer lift the whole object onto the bed.
 
-For a crop (case.crop(), a test print of one place; user, Dec 13): crop=(x0, x1, y0, y1), the crop's box. The
+For a crop (case.crop(), a test print of one place; user, Dec 13): crop=(x0, x1, y0, y1), the crop's box (or (x0, x1,
+y0, y1, z0): a slice from z0 up, user Dec 15). The
 fuzzy skin is the case's band within that box (the faces the crop cut get it only where the band meets them, at their
 ends; None when the crop has none of the outside). The supports are the crop's own: a face the crop cut holds
 nothing, so a ceiling it cuts across is held on one side less (a bridge in the case can need support in the crop).
@@ -35,7 +40,7 @@ In the slicer (Bambu Studio, OrcaSlicer):
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from build123d import Align, Box, Compound, Face, GeomType, Kind, Part, Plane, Pos, Rectangle, Side, SlotCenterToCenter, Vector, Wire, extrude, offset
 
@@ -45,13 +50,18 @@ BRIDGE = 25.0  # mm: the longest bridge without support (PETG on a Bambu Lab pri
 LEDGE = 2.0  # mm: a flat ledge this wide or less prints without support (its first lines droop a little)
 LINE = 0.5  # mm: the fuzzy skin this far from a cut's walls: their outer wall (a line 0.42-0.45 wide) plain, the rest
 # of the outside fuzzy right up to it
+BAND = 2.5  # mm: a wide ceiling's support only this far in from its free edges (user, Dec 15: the slicer's supports
+# were many and hard to remove; its bridges print well, the overhang's outer wall droops). Narrower loose parts whole
 INTO = 0.5  # mm: the enforcers this far into the case. A slicer cuts each layer at its middle and supports what hangs in
 # a layer only where an enforcer is in that same cut: the first layer of a ceiling is cut up to a layer's height over
 # it (user, Dec 14: 0.1 left out the level ceilings at 0.2 layers, not at 0.16). More than the thickest layer
-SLICER_PARTS = {  # printed()'s bodies -> (type, settings) in Bambu Studio and OrcaSlicer, for cad_tools.export()
+SLICER_PARTS = {  # printed()'s and printed_bar()'s bodies -> (type, settings) in Bambu Studio and OrcaSlicer, for
+    # cad_tools.export()
     "case": ("normal_part", {}),
     "fuzzy skin": ("modifier_part", {"fuzzy_skin": "external"}),  # the outer walls
     "supports": ("support_enforcer", {}),
+    "part": ("normal_part", {"extruder": "1"}),  # a bar or panel
+    "windows": ("normal_part", {"extruder": "2"}),  # its translucent caps: the second filament
 }
 
 
@@ -65,6 +75,7 @@ class Ceiling:
     held: dict[str, float]  # side "-x", "+x", "-y", "+y" -> how much of it a wall holds (0 to 1)
     kind: str  # "bridge", "ledge" or "support"
     loose: list[Face]  # what needs support: further than LEDGE from every edge that holds it (none: not "support")
+    free: list = field(default_factory=list)  # its edges no wall holds: the first layer's outer wall hangs there
 
 
 def ceilings(case, crop: tuple[float, float, float, float] | None = None) -> list[Ceiling]:
@@ -78,7 +89,7 @@ def _body(case, crop: tuple[float, float, float, float] | None) -> tuple[Part, t
     (axis, at) pairs (axis 0: x, 1: y)."""
     if not crop:
         return case.body, ()
-    x0, x1, y0, y1 = crop
+    x0, x1, y0, y1, *_ = crop  # and z0 for a slice: its cut is the bed
     return case.crop(*crop, printed=False), ((0, x0), (0, x1), (1, y0), (1, y1))
 
 
@@ -115,7 +126,7 @@ def _ceilings(case, body: Part, cuts: tuple) -> list[Ceiling]:
         if any(all(lo - 0.5 <= v <= hi + 0.5 for v, lo, hi in zip(c, b.min, b.max)) for b in skip):
             continue
         sides = {s: [0.0, 0.0] for s in ("-x", "+x", "-y", "+y")}  # held length, length
-        holding = []  # the edges a wall holds
+        holding, free = [], []  # the edges a wall holds, the others
         for e in f.edges():  # its holes' too
             m, d = e.position_at(0.5), e.tangent_at(0.5).cross(n).normalized()  # across the edge, in the face
             if f.is_inside(m + d * 0.05, 1e-4):
@@ -123,10 +134,11 @@ def _ceilings(case, body: Part, cuts: tuple) -> list[Ceiling]:
             side = ("+x" if d.X > 0 else "-x") if abs(d.X) >= abs(d.Y) else ("+y" if d.Y > 0 else "-y")
             others = [Face(TopoDS.Face(g)) for g in faces_of.FindFromKey(e.wrapped) if not g.IsSame(f.wrapped)]
             others = [g for g in others if not _cut(g, cuts)]  # the crop's cut: the case goes on there, up from the edge
-            held = any(g.center().dot(up) < m.dot(up) - 1e-3 for g in others)  # it goes down: a wall under the edge
+            held = any(_goes_down(g, e, m, up) for g in others)  # a wall under the edge
             sides[side][1] += e.length
             sides[side][0] += e.length if held else 0.0
             holding += [e] if held else []
+            free += [] if held else [e]
         held = {s: (a / t if t > 0 else 0.0) for s, (a, t) in sides.items()}
         b = f.bounding_box()
         sx, sy = b.size.X, b.size.Y
@@ -139,8 +151,45 @@ def _ceilings(case, body: Part, cuts: tuple) -> list[Ceiling]:
         else:
             loose = _loose(f, holding, LEDGE)
             kind = "support" if loose else "ledge"
-        found.append(Ceiling(f, c.dot(up), (sx, sy), held, kind, loose))
+        found.append(Ceiling(f, c.dot(up), (sx, sy), held, kind, loose, free))
     return sorted(found, key=lambda c: -c.face.area)
+
+
+def _goes_down(g: Face, e, m: Vector, up: Vector) -> bool:
+    """Whether face g goes down from edge e at its middle m: a point 0.02 into g, square to the edge, lower than m.
+    Near the edge, not g's center (Dec 15: a recess's face from under a ceiling to over it, holes in it, has its
+    center under the edge but goes up from it)."""
+    t, n = e.tangent_at(0.5), g.normal_at(m)
+    w = t.cross(n)
+    if w.length > 1e-9:
+        w = w.normalized()
+        for q in (m + w * 0.02, m - w * 0.02):
+            if g.distance_to(q) < 1e-3:  # on g (a round of r 0.25: 0.0008 off its tangent)
+                return q.dot(up) < m.dot(up) - 1e-4
+    return g.center().dot(up) < m.dot(up) - 1e-3  # neither side on g (a curved face): its center
+
+
+def _strips(edges: list, width: float, plane: Plane) -> list[Face]:
+    """Everything within `width` of each edge, in `plane`'s local coordinates: a face per edge."""
+    bands = []
+    for e in edges:
+        e = plane.to_local_coords(e)
+        try:
+            if e.is_closed:  # a circle: the ring along it
+                disc = Face(Wire([e]))
+                inner = offset(disc, -width, kind=Kind.ARC) if disc.area > math.pi * width**2 + 1e-3 else None
+                band = offset(disc, width, kind=Kind.ARC) - inner if inner is not None else offset(disc, width, kind=Kind.ARC)
+            elif e.geom_type == GeomType.LINE:  # a slot round it (offset_2d picks a plane of its own for a line,
+                a, b = e.position_at(0), e.position_at(1)  # some at right angles to the face: they took nothing away)
+                turn = math.degrees(math.atan2(b.Y - a.Y, b.X - a.X))
+                band = Pos((a.X + b.X) / 2, (a.Y + b.Y) / 2) * SlotCenterToCenter(e.length, 2 * width, rotation=turn)
+            else:  # an arc: its plane is the face's
+                band = Face(Wire([e]).offset_2d(width, kind=Kind.ARC, side=Side.BOTH))
+        except Exception:  # an edge that won't offset: its bounding box, grown (more than less)
+            bb = e.bounding_box()
+            band = Pos(bb.center().X, bb.center().Y) * Rectangle(bb.size.X + 2 * width, bb.size.Y + 2 * width)
+        bands.append(band)
+    return bands
 
 
 def _loose(face: Face, holding: list, ledge: float) -> list[Face]:
@@ -148,36 +197,53 @@ def _loose(face: Face, holding: list, ledge: float) -> list[Face]:
     and crumbs (less than 5 mm2: a little droop there is better than a support to pull out)."""
     plane = Plane(face)
     flat = plane.to_local_coords(face)
-    bands = []
-    for e in holding:
-        e = plane.to_local_coords(e)
-        try:
-            if e.is_closed:  # a circle: the ring along it
-                disc = Face(Wire([e]))
-                inner = offset(disc, -ledge, kind=Kind.ARC) if disc.area > math.pi * ledge**2 + 1e-3 else None
-                band = offset(disc, ledge, kind=Kind.ARC) - inner if inner is not None else offset(disc, ledge, kind=Kind.ARC)
-            elif e.geom_type == GeomType.LINE:  # a slot round it (offset_2d picks a plane of its own for a line,
-                a, b = e.position_at(0), e.position_at(1)  # some at right angles to the face: they took nothing away)
-                turn = math.degrees(math.atan2(b.Y - a.Y, b.X - a.X))
-                band = Pos((a.X + b.X) / 2, (a.Y + b.Y) / 2) * SlotCenterToCenter(e.length, 2 * ledge, rotation=turn)
-            else:  # an arc: its plane is the face's
-                band = Face(Wire([e]).offset_2d(ledge, kind=Kind.ARC, side=Side.BOTH))
-        except Exception:  # an edge that won't offset: its bounding box, grown (more held than less)
-            bb = e.bounding_box()
-            band = Pos(bb.center().X, bb.center().Y) * Rectangle(bb.size.X + 2 * ledge, bb.size.Y + 2 * ledge)
-        bands.append(band)
+    bands = _strips(holding, ledge, plane)
     rest = flat - bands if bands else flat
     pieces = [p for p in (rest.faces() if rest is not None else []) if p.area >= 5.0 and 2.0 * p.area / sum(e.length for e in p.edges()) >= 0.5]
     return [plane.from_local_coords(p) for p in pieces]
 
 
-def supports(case, crop: tuple[float, float, float, float] | None = None) -> Part | None:
-    """Support enforcers (in K): under what needs support of each ceiling (its `loose` part), a slab from 1 under
-    it to INTO the case. None: nothing needs support. crop: for the crop of this box (case.crop), its own ceilings
-    (see the module docstring)."""
+def _within(piece: Face, strips: list, plane: Plane) -> list[Face] | None:
+    """What of `piece` (in K) lies in the strips (in `plane`'s local frame), in K; None if nothing."""
+    if not strips:
+        return None
+    inside = plane.to_local_coords(piece) & (strips[0] + strips[1:] if len(strips) > 1 else strips[0])
+    faces = [f for f in (inside.faces() if inside is not None else []) if f.area >= 1e-3]
+    return [plane.from_local_coords(f) for f in faces] or None
+
+
+def _wide(piece: Face, c: "Ceiling") -> bool:
+    """More of it than 1 mm2 further than two BANDs from the ceiling's free edges (Dec 15: by where the free edges
+    are, not by the piece's shape: a crop cuts a long narrow ledge short, it stays narrow)."""
+    plane = Plane(c.face)
+    near = _within(piece, _strips(c.free, 2.0 * BAND, plane), plane) if c.free else None
+    return piece.area - sum(f.area for f in near or []) > 1.0
+
+
+def _banded(c: Ceiling) -> list[Face]:
+    """What of a ceiling to support (user, Dec 15): of a wide loose piece only a BAND along the ceiling's free edges
+    (the first layer's outer wall hangs in the air there and droops; the slicer bridges the rest); a narrow one (a
+    long ledge, the keyboard's edge: all of it within two BANDs of a free edge) whole, as one with no free edge."""
+    found = []
+    plane = Plane(c.face)
+    strips = _strips(c.free, BAND, plane) if c.free else []
+    for piece in c.loose:
+        if not strips or not _wide(piece, c):
+            found.append(piece)
+            continue
+        found += [f for f in _within(piece, strips, plane) or [] if f.area >= 1.0]
+    return found
+
+
+def supports(case, crop: tuple[float, float, float, float] | None = None, band: bool = True) -> Part | None:
+    """Support enforcers (in K): under what needs support of each ceiling (its `loose` part; band: only a BAND of it
+    along the ceiling's free edges where it's wide, _banded), a slab from 1 under it to INTO the case. None: nothing
+    needs support. crop: for the crop of this box (case.crop), its own ceilings (see the module docstring)."""
     body, cuts = _body(case, crop)
     up = Vector(*case.up).normalized()
-    slabs = [Pos(*(up * INTO)) * extrude(p, amount=1.0 + INTO, dir=tuple(-up)) for c in _ceilings(case, body, cuts) for p in c.loose]
+    found = _ceilings(case, body, cuts)
+    pieces = [p for c in found for p in (_banded(c) if band else c.loose)]
+    slabs = [Pos(*(up * INTO)) * extrude(p, amount=1.0 + INTO, dir=tuple(-up)) for p in pieces]
     if not slabs:
         return None
     joined = slabs[0] + slabs[1:] if len(slabs) > 1 else slabs[0]
@@ -194,6 +260,8 @@ def fuzzy_skin(case, depth: float = FUZZ, crop: tuple[float, float, float, float
     x0, x1, y0, y1 = case.extent
     low = min(case.bottom_z(x, y) for x in (x0, x1) for y in (y0, y1)) - 1.0
     band = Pos(0, 0, low) * extrude(ring, amount=case.top + 1.0 - low, dir=(0, 0, 1))
+    whole = band  # what comes near the outside is found on the whole band: a room just outside the crop's box keeps
+    # its LINE clear in it too (Dec 16: the rear tongue's slot just under the CB ceiling crop's bottom)
     if crop:
         band = band & case.crop_box(*crop)
         if band is None or band.volume < 1e-3:
@@ -207,7 +275,7 @@ def fuzzy_skin(case, depth: float = FUZZ, crop: tuple[float, float, float, float
     cuts += list(case.feet_negatives) if case.spec.feet else []
     near = []
     for cut in cuts:  # whatever comes within `depth` of the outside: what of it does, LINE bigger
-        hit = cut & band
+        hit = cut & whole
         if hit is not None and hit.volume > 1e-3:
             near.append(_grown(hit, LINE))
     return Part((band - near).clean().wrapped) if near else Part(band.wrapped)
@@ -224,6 +292,26 @@ def printed(case, label: str = "case", crop: tuple[float, float, float, float] |
     for name, shape in {"case": body, "fuzzy skin": fuzzy_skin(case, crop=crop), "supports": supports(case, crop=crop)}.items():
         if shape is not None:
             shape = place * shape  # a copy: the label isn't the case's
+            shape.label = name
+            bodies.append(shape)
+    return Compound(label=label, children=bodies)
+
+
+def printed_bar(case, key: str, label: str) -> Compound:
+    """A bar or panel as it prints (case.bar_place), with its windows (a second filament) and its support enforcers
+    (BarSpec.supports) in their places: one Compound, its children "part", "windows", "supports" (those it has),
+    exported with parts=SLICER_PARTS as one object (user, Dec 15: the windows placed by hand before)."""
+    bar = next(b for b in case.spec.bars if b.key == key)
+    place = case.bar_place(key)
+    enforcers = None
+    if bar.supports:
+        from rethink_case.case import _solid, _union
+
+        enforcers = _union([_solid(s) for s in bar.supports])
+    bodies = []
+    for name, shape in {"part": case.bars[key], "windows": case.windows.get(key), "supports": enforcers}.items():
+        if shape is not None:
+            shape = place * shape
             shape.label = name
             bodies.append(shape)
     return Compound(label=label, children=bodies)
@@ -259,7 +347,7 @@ def _over_bed(case, body: Part | None = None) -> Part:
 
 def _snap_boxes(case) -> list:
     """The bounding boxes of the snap fits' sockets in the case and of the pins on it (in K)."""
-    from snapfit import SnapSocket
+    from snapshroom import SnapSocket
 
     specs = {bar.key: bar for bar in case.spec.bars}
     boxes = []

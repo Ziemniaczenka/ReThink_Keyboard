@@ -8,13 +8,13 @@ bd_warehouse==0.4.0             # parts library: screws, nuts, inserts, threads,
 # and reinstall later with:
 #   pip install -r requirements.lock.txt
 
-# Snap fits: from snapfit import SnapPin, SnapSocketNegative, mate_location
-# LOCAL for now (its own repository next to this one, not published). Run pip in this folder: the path starts here.
-# Before this branch is published: replace it with  snapfit @ git+https://github.com/<user>/snapfit@<tag>
--e ../../../../build123d/snapfit
+# Snap fits (SnapShroom, until Dec 16 named snapfit): from snapshroom import SnapPin, SnapSocketNegative, mate_location
+# Its 1.0.0 release. Working on SnapShroom itself (its folder ../../../../build123d/snapfit, the old name until renamed)?
+# Install that editable instead:  pip install -e ../../../../build123d/snapfit
+snapshroom @ git+https://github.com/Ziemniaczenka/SnapShroom@v1.0.0
 
 # Solid sweeps (room for parts that slide or turn into place): from solidsweep import solid_sweep, solid_revolve
-# LOCAL for now, like snapfit. Before this branch is published: replace it with
+# LOCAL for now (snapshroom is published, this isn't yet). Before this branch is published: replace it with
 #   solidsweep @ git+https://github.com/Ziemniaczenka/solidsweep@v0.1.0
 -e ../../../../build123d/solidsweep
 
