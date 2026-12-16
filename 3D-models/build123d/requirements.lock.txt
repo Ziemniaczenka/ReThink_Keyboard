@@ -56,6 +56,9 @@ questionary==2.1.1
 requests==2.34.2
 scikit-learn==1.9.1
 scipy==1.18.1
+snapshroom @ git+https://github.com/Ziemniaczenka/SnapShroom@7e6aeb3d5ed026f88f24db021d665583b48de569   # = tag v1.0.0
+# solidsweep: local, not published yet (see requirements.txt)
+-e ../../../../build123d/solidsweep
 stack-data==0.6.3
 svgelements==1.9.6
 svgpathtools==1.8.0

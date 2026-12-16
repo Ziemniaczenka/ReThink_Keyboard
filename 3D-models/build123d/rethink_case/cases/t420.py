@@ -145,10 +145,12 @@ BAR = 1.8  # the bars' thickness (user, Dec 10: flat, printed on the top face, t
 # bridge over the FFC cables. It fits: the AB bar's top 0.1 under the keyboard's cables, the CB bar's 0.2 under the
 # rear strip)
 RIB = 1.2  # a bar's rib along the part's edge, as deep as the part is thick there: the part can't slide out
-CB_RIB = 3.0  # the CB bar's rib: wider, and down to the CB's room's floor where the room goes that deep (user, Dec 15:
-# the 1.2 rib, as deep as the board, was too small a stop)
-KEEL = 0.7  # the CB bar thicker under its plate in front of the board, in the CB's way in (user, Dec 15: 1.8 too soft,
-# 2.5; over it is the keyboard's rear strip, so down), not over the FFC cables
+STOP_RIB = 3.0  # the CB and AB bars' rib: wider, and down to the board's room's floor (user, Dec 15: the CB's 1.2 rib,
+# as deep as the board, was too small a stop; Dec 16: the AB's too. Its room's floor is the board's underside's level
+# all along: the rib there already went down to it)
+KEEL = 0.7  # the CB and AB bars thicker under their plates, in the board's way (user, Dec 15: 1.8 too soft, 2.5; over
+# them the keyboard's rear strip and plate, so down; Dec 16: the AB's too, from its rib back to the shelf), not over
+# the FFC cables
 STRAP = 7.2  # the battery bar's depth (less where the keyboard's cables come up the step)
 CB_BAR = 13.45  # the CB bar's depth (user, Dec 10: all of it as deep as its wide part was; it covers the FFC cables)
 LIP = 1.4  # how far a bar's hooks reach over the part's edge (trapezoids, user Dec 10)
@@ -203,6 +205,8 @@ TONGUE = (2.5, 1.2, 5.0)  # the rear panel's tongue at its left end: how far int
 # was 3.0 x 0.85 under the board's level; taller, thicker, flat with the inside face as the top panel's), SLOT round it
 TOP_TONGUE = (2.0, 1.0)  # the top panel's tongue at its left end: how far under the case, thick (user, Dec 15: taller)
 SLOT = 0.1  # round both tongues in their slots (user, Dec 15: less room; the rear one had 0.15 to 0.25)
+SAG = 0.2  # more over both tongues: their slots' ceilings are overhangs in the case (printed on its bottom) and can
+# sag a layer (user, Dec 16)
 PRY = (5.0, 1.5, 0.6)  # the notches to lift the panels by (user, Dec 15: back, for a small flathead or tweezers;
 # Dec 16: bigger, 5 x 1.5; at the top panel's right end in the middle of its depth, at the rear panel's right end in
 # the middle of its height, only through the plate: the snap's socket block is behind it): along the panel's edge,
@@ -325,7 +329,7 @@ def _ffc_way(bay, label: str) -> tuple[float, float]:
 
 def control_board_bar(kb, bay, left_y: float) -> BarSpec:
     """In front of the CB (user, Dec 10: a flat rectangle of BAR, printed on its top face, CB_BAR deep): its
-    underside BAR_GAP over the board's top, a rib along the board's front edge (CB_RIB wide, as deep as the board,
+    underside BAR_GAP over the board's top, a rib along the board's front edge (STOP_RIB wide, as deep as the board,
     deeper where the board's room is: it can't slide out), a keel under the plate in front of it (KEEL: stiffer),
     trapezoid hooks over the board's front corners (the mounting holes: no parts there; 45° both sides).
     Its pins at its ends: the left one in the flat bay (at `left_y`: behind the battery bar's), the right one past
@@ -359,9 +363,9 @@ def control_board_bar(kb, bay, left_y: float) -> BarSpec:
             _with_hooks("plate", x0, front, x1, back, base, top, hooks, "rear"),
             # as long as the board: its pocket (BAR_GAP bigger) inside the board's room (user, Dec 13: as long as the
             # room, it cut 0.1 into the room's end walls)
-            box("rib", b.min.X, back - CB_RIB, b.max.X, back, b.min.Z, base),
-            box("rib, deep", u.min.X + at.X + inset, back - CB_RIB, u.max.X + at.X - inset, back, floor + BAR_GAP, b.min.Z + 0.01),
-            box("keel", room.min.X + inset, max(front, way + inset), room.max.X - inset, back - CB_RIB + 0.01, base - KEEL, base + 0.01),
+            box("rib", b.min.X, back - STOP_RIB, b.max.X, back, b.min.Z, base),
+            box("rib, deep", u.min.X + at.X + inset, back - STOP_RIB, u.max.X + at.X - inset, back, floor + BAR_GAP, b.min.Z + 0.01),
+            box("keel", room.min.X + inset, max(front, way + inset), room.max.X - inset, back - STOP_RIB + 0.01, base - KEEL, base + 0.01),
         ),
         cuts=(box("FFC cables", c0, front - 1.0, c1, back + 1.0, floor - 1.0, top - BAR_SKIN),),  # through the rib
         snaps=((lx, left_y, base), (rx, (front + back) / 2, base)),
@@ -396,6 +400,7 @@ def adapter_board_bar(kb, bay, tunnel: float, up) -> BarSpec:
     base = b.max.Z + BAR_GAP
     top = base + BAR
     front, x0, x1 = keep.max.Y, keep.min.X, keep.max.X  # against the board's rear edge, as wide as its room
+    inset = BAR_GAP + 0.05  # the keel in from the room's walls (its pocket inside the room)
     py = (shelf + way) / 2  # the pins and the fingers: the middle of the shelf
     c0, c1 = _ffc_way(bay, "FH34SRJ")
     post = next(p for p in kb.posts if p.name == "post 1")
@@ -421,7 +426,10 @@ def adapter_board_bar(kb, bay, tunnel: float, up) -> BarSpec:
         name="adapter board: bar",
         blocks=(
             _with_hooks("plate", x0, front, x1, back, base, top, hooks, "front"),
-            box("rib", x0 + ROUND, front, x1 - ROUND, front + RIB, b.min.Z, base),
+            # the rib down to the room's floor (the board's underside's level all along its way back: a rib as
+            # deep as the board goes all the way down), the keel behind it back to the shelf (user, Dec 16: as the CB's)
+            box("rib", x0 + ROUND, front, x1 - ROUND, front + STOP_RIB, b.min.Z, base),
+            box("keel", x0 + inset, front + STOP_RIB - 0.01, x1 - inset, shelf - inset, base - KEEL, base + 0.01),
         ),
         cuts=(
             rounded("post 1", *slot, base - 1.0, top + 1.0, (slot[2] - slot[0]) / 2),
@@ -601,7 +609,11 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
             *logo,  # grooved into its top (LOGO_PANEL)
         ),
         windows=tuple(rounded(f"cap {i}", p.X - w / 2, p.Y - w / 2, p.X + w / 2, p.Y + w / 2, top - cap, top, 0.8) for i, p in enumerate(leds, 1)),
-        room=(grown[0] + grown[1:] + turned,),  # the holes
+        room=(
+            grown[0] + grown[1:] + turned,  # the holes
+            # SAG more over the tongue (its pocket's ceiling is an overhang: user, Dec 16)
+            box("over the tongue", x0 - tl - BAR_GAP, yc - 2.5 - BAR_GAP, x0, yc + 2.5 + BAR_GAP, z0 + tt + BAR_GAP - 0.01, z0 + tt + BAR_GAP + SAG),
+        ),
         # it prints on its top face: the tongue, past the plate's end, hangs over the bed (user, Dec 15: enforcers)
         supports=(box("under the tongue", x0 - tl, yc - 2.5, x0, yc + 2.5, z0 + tt - INTO, top),),
         # the notch to lift it by: beside its right end (the snap's), in the middle of its depth (user, Dec 16; was in
@@ -753,7 +765,8 @@ def control_board_rear_panel(kb, bay, rear: float, z0: float, z1: float, x0: flo
     slide = tl + SLOT  # it slides this far left: the tongue under the recess's left end
     # the filler going on left: its inner face the CB room's rear wall (user, Dec 16: flat with it)
     tongue = box("tongue", x0 - tl, wall, x0 + 1.0, wall + tt, zt - th / 2, zt + th / 2)
-    slot = box("tongue's slot", x0 - tl - SLOT, wall - SLOT, x0 + 1.0 + slide + SLOT, wall + tt + SLOT, zt - th / 2 - SLOT, zt + th / 2 + SLOT)
+    slot = box("tongue's slot", x0 - tl - SLOT, wall - SLOT, x0 + 1.0 + slide + SLOT, wall + tt + SLOT, zt - th / 2 - SLOT, zt + th / 2 + SLOT + SAG)  # SAG more
+    # over it: its ceiling is an overhang (user, Dec 16)
     cuts = [
         _through_y(u.X, hz, 8.5, 3.0, 1.2, face - 1.0, rear, flare=0.2),  # the prototype's: 8.5 x 3.0, 8.9 x 3.4 outside
         _through_y(*window, wall - 1.0, rear + 1.0),

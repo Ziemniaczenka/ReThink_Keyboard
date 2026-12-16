@@ -441,6 +441,15 @@ def test_t420_top_panel(case):
     back = max(y for _, y in _block(case.keyboard, "rear strip").points) + KEYBOARD.side  # the rear strip's room
     for y in (back + 0.1, back + LAND - 0.1):  # the case the lip in front of the panel stands on (user, Dec 13)
         assert case.body.is_inside(Vector(led.X, y, z0 - 0.3)) and case.body.is_inside(Vector(led.X, y, top - 0.2)), y
+    from rethink_case.cases.t420 import SAG, TOP_TONGUE
+
+    # the tongue under the case's top, SAG more over it: its pocket's ceiling is an overhang (user, Dec 16)
+    spec = next(b for b in case.spec.bars if b.key == name)
+    tongue = next(b for b in spec.blocks if b.name == "tongue")
+    tx, ty = min(x for x, _ in tongue.points) + TOP_TONGUE[0] / 2, sum(y for _, y in tongue.points) / len(tongue.points)
+    assert panel.is_inside(Vector(tx, ty, z0 + TOP_TONGUE[1] - 0.1))
+    assert not case.body.is_inside(Vector(tx, ty, z0 + TOP_TONGUE[1] + BAR_GAP + SAG - 0.05))
+    assert case.body.is_inside(Vector(tx, ty, z0 + TOP_TONGUE[1] + BAR_GAP + SAG + 0.1))
 
 
 def test_t420_rear_panel_and_slider(case):
@@ -486,6 +495,11 @@ def test_t420_rear_panel_and_slider(case):
     assert not panel.is_inside(Vector(x, wall + tt / 2, hs + th / 2 + 0.05)) and not panel.is_inside(Vector(x, wall - 0.05, hs))
     assert case.body.is_inside(Vector(x, wall + tt + SLOT + 0.2, hs)) and case.body.is_inside(Vector(x, wall + tt / 2, hs - th / 2 - SLOT - 0.2))  # behind it, under it
     assert not case.body.is_inside(Vector(x, wall + tt + SLOT - 0.05, hs))  # its slot
+    from rethink_case.cases.t420 import SAG
+
+    # SAG more over it: the slot's ceiling is an overhang (user, Dec 16)
+    assert not case.body.is_inside(Vector(x, wall + tt / 2, hs + th / 2 + SLOT + SAG - 0.05))
+    assert case.body.is_inside(Vector(x, wall + tt / 2, hs + th / 2 + SLOT + SAG + 0.1))
     assert panel.is_inside(Vector(min(plate) + 6.0, wall + 0.1, b.center().Z))  # the wall behind the board
     assert not panel.is_inside(Vector(usb.X + 3.0, wall + 0.3, usb.Z))  # the recess inside: the USB-C's room
     assert panel.is_inside(Vector(usb.X, wall + 0.3, ceiling - 0.2))  # the wall over it (user, Dec 16)
@@ -597,21 +611,21 @@ def test_t420_control_board_bar(case):
     xs, ys = [x for x, _ in pit.points], [y for _, y in pit.points]  # bar, short of its round corner (no slivers)
     assert pit.r == FINGER_R and max(ys) == pytest.approx(front + UNDER) and max(xs) <= bar.bounding_box().max.X - ROUND - 0.5 + 1e-6
     assert not case.body.is_inside(Vector(rx, front + UNDER - 0.2, base - 1.0))
-    from rethink_case.cases.t420 import CB_RIB, KEEL
+    from rethink_case.cases.t420 import STOP_RIB, KEEL
 
     back = b.min.Y - 0.15  # the rib's back: the board's room's front (user, Dec 13: its pocket cut 0.1 into the room's
     room = case.rooms["control board"].bounding_box()  # end walls)
     for x in (room.min.X - 0.05, room.max.X + 0.05):
-        assert case.body.is_inside(Vector(x, back - CB_RIB / 2, (b.min.Z + base) / 2)), x
-    # user, Dec 15: the rib CB_RIB wide, down to the room's floor where the room is that deep (the box under the
+        assert case.body.is_inside(Vector(x, back - STOP_RIB / 2, (b.min.Z + base) / 2)), x
+    # user, Dec 15: the rib STOP_RIB wide, down to the room's floor where the room is that deep (the box under the
     # board), as deep as the board at the room's ends; the keel KEEL under the plate in front of it; not over the
     # FFC cables
     x = (b.min.X + b.max.X) / 2 + 20.0
-    assert bar.is_inside(Vector(x, back - CB_RIB + 0.1, b.min.Z - 1.8)) and not bar.is_inside(Vector(x, back - CB_RIB - 0.1, b.min.Z - 1.0))
+    assert bar.is_inside(Vector(x, back - STOP_RIB + 0.1, b.min.Z - 1.8)) and not bar.is_inside(Vector(x, back - STOP_RIB - 0.1, b.min.Z - 1.0))
     assert bar.is_inside(Vector(b.max.X - 1.0, back - 0.5, b.min.Z + 0.1)) and not bar.is_inside(Vector(b.max.X - 1.0, back - 0.5, b.min.Z - 0.5))
-    assert bar.is_inside(Vector(x, back - CB_RIB - 2.0, base - KEEL + 0.1)) and not bar.is_inside(Vector(x, back - CB_RIB - 2.0, base - KEEL - 0.1))
+    assert bar.is_inside(Vector(x, back - STOP_RIB - 2.0, base - KEEL + 0.1)) and not bar.is_inside(Vector(x, back - STOP_RIB - 2.0, base - KEEL - 0.1))
     ffc = (cb.at * cb.part.datums["ffc_34"]).position.X
-    assert not bar.is_inside(Vector(ffc, back - CB_RIB - 2.0, base - 0.3)) and not bar.is_inside(Vector(ffc, back - 1.0, b.min.Z - 1.0))
+    assert not bar.is_inside(Vector(ffc, back - STOP_RIB - 2.0, base - 0.3)) and not bar.is_inside(Vector(ffc, back - 1.0, b.min.Z - 1.0))
 
 
 def test_t420_bars_open_over(case):
@@ -1184,6 +1198,18 @@ def test_t420_adapter_board_bar(case):
         assert not bar.is_inside(Vector(post.x, y, z)), y
     for y in (hole.min.Y - BAR_GAP - 0.05, hole.max.Y + BAR_GAP + 0.05):
         assert bar.is_inside(Vector(post.x, y, z)), y
+    from rethink_case.cases.t420 import KEEL, STOP_RIB, _ffc_way
+
+    # user, Dec 16, as the CB's: the rib STOP_RIB wide, down to the board's underside (the room's floor all along
+    # its way back); the keel KEEL under the plate behind it, back to the shelf; neither under the FFC cables
+    x = x0 + 10.0
+    assert bar.is_inside(Vector(x, front + STOP_RIB - 0.1, board.min.Z + 0.05)) and not bar.is_inside(Vector(x, front + 0.5, board.min.Z - 0.05))
+    assert bar.is_inside(Vector(x, front + STOP_RIB + 2.0, base - KEEL + 0.1)) and not bar.is_inside(Vector(x, front + STOP_RIB + 2.0, base - KEEL - 0.1))
+    shelf = (ab.at * ab.part.keepout()).bounding_box().max.Y + ab.removal[0].vector[1]  # where the way goes up
+    assert not bar.is_inside(Vector(x, shelf + 0.1, base - 0.2))
+    ffc = sum(_ffc_way(ab, "FH34SRJ")) / 2
+    assert not bar.is_inside(Vector(ffc, front + STOP_RIB + 2.0, base - 0.3)) and not bar.is_inside(Vector(ffc, front + 1.0, board.min.Z + 0.5))
+    assert (bar & case.rooms["keyboard"]).volume < 1e-3  # the keel clear of the keyboard's way (post 1)
 
 
 # --- feet (M5) and profile (M7)
