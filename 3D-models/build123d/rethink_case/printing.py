@@ -62,6 +62,7 @@ SLICER_PARTS = {  # printed()'s and printed_bar()'s bodies -> (type, settings) i
     "supports": ("support_enforcer", {}),
     "part": ("normal_part", {"extruder": "1"}),  # a bar or panel
     "windows": ("normal_part", {"extruder": "2"}),  # its translucent caps: the second filament
+    "pad": ("normal_part", {"extruder": "2"}),  # a folding leg's TPU pad: the second filament (legs.py)
 }
 
 

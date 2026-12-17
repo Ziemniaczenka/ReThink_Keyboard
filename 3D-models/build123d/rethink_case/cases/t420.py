@@ -98,6 +98,7 @@ from rethink_case.clearance import BOARD, KEYBOARD  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import Prism, box, filleted, rounded  # noqa: E402
 from rethink_case.keyboards.t420 import t420  # noqa: E402
+from rethink_case.legs import FoldingLeg, Strip  # noqa: E402
 from rethink_case.logo import Logo, logo_faces  # noqa: E402
 from rethink_case.moves import Slide  # noqa: E402
 from rethink_case.parts.adapter_board import adapter_board  # noqa: E402
@@ -224,6 +225,30 @@ FEET = Feet(  # rubber in 2 slots along the front; the legs off (user, Dec 10: t
     slots=((-120.0, -40.0), (40.0, 120.0)),
     legs=(),
 )
+# Legs (user, Dec 16: sketch "Legs"; Dec 17: plan H, a coupon first: rethink_case/legs.py, cell "Legs coupon"). Not in
+# the case yet (H2): FEET until then
+STRIP = Strip(  # TPU, front and rear (0°); the section the user's (Dec 16): 3.3 of case under the USB-C's room
+    length=40.0,  # 3 at the front, 2 at the rear (plan item 24)
+    inside=1.4,  # the lip, and the tabs 1.4 over it: the 2.9 split about in half (user, Dec 16)
+    tab_h=1.4,
+    over=0.1,  # over the tabs (user, Dec 16)
+    ceiling=0.4,  # 2 layers over the tabs' room: 1.4 + 1.4 + 0.1 + 0.4 = 3.3 (user, Dec 16: "like 0.4")
+    out=1.0,  # under the underside (user, Dec 16)
+)
+FOLDING_LEG = FoldingLeg(  # PETG + TPU pad, at both rear corners (plan items 25-27; user, Dec 17: yes)
+    width=13.0,  # the pocket 13.4: 1.4 to the CB's room (x 129.1), 2.95 to the side face (the holes, the underside's chamfer)
+    thick=5.0,  # the axis 2.5 up: 0.9 of wall under the holes; beside the CB 6.5 of case: 1.1 over the pocket
+    reach=9.5,  # 3° (user, Dec 16) over the 163 from the front strips to the foot: 8.5, plus the strips' 1.0
+    past=5.0,  # open past square, on its stop (user, Dec 17: yes)
+    peg=3.0,  # user, Dec 17: 2 might be too little, 2.5 or 3
+    arm=1.2,  # the hinge's arms: bend in 1.0 (the pegs) to put the leg in
+    spring=0.8,  # the click (user, Dec 17: the middle a spring giving along y, notches in the pocket's rear face and
+    # ceiling): its wall 2 lines thick; the coupon also has 0.6 and 1.0 (LEG_SPRINGS)
+    ridge_out=0.45,  # the ridge 0.45 out of the round end, pressed 0.35 in between the notches (about 1.7 N at 0.8)
+    ride=0.35,
+    finger=(10.0, 3.0),  # a scoop in front of the folded leg to open it (user, Dec 17): width, depth
+)
+LEG_SPRINGS = (0.6, 0.8, 1.0)  # the coupon's legs: which click is right (Dec 17)
 WALLS = Walls(rear=1.65, floor=2.15, edge=1.0, round=1.0, rim=1.0)  # the rear: from the USB-C's room (the
 # receptacle's mouth 1.8 behind the rear face; user, Dec 15: 0.4 less than 2.05, no overmold recess: it doesn't
 # print well), all of it the rear panel's recess there. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its
@@ -1243,6 +1268,53 @@ if __name__ == "__main__":
         rows += [(at * piece, name, *LOOKS["case"])] + [(at * h, f"{name}: {h.label}", *LOOKS[h.label]) for h in helpers]
     objs, names, cols, alphas = zip(*rows)
     show(*objs, names=list(names), colors=list(cols), alphas=list(alphas))
+
+# %% Legs coupon
+# Legs coupon (plan H1, user Dec 17: a coupon first): a block of case with one folding leg's pocket and one strip's
+# slot (legs.coupon: the strip's block 3.3 thick as under the USB-C, the leg's 6.5 as beside the CB), printed on its
+# underside; the strip (TPU, tabs down); a leg for each of LEG_SPRINGS (PETG, its pad TPU: one object, the pad on
+# the second filament). Shown in the coupon's frame: the strip in its slot, the leg folded and open (see-through).
+# Exported (EXPORT_LEGS) into 3D-models/tests/T420
+if __name__ == "__main__":
+    from dataclasses import replace
+
+    from build123d import Compound
+    from cad_tools import export
+    from ocp_vscode import show
+
+    from rethink_case import TESTS
+    from rethink_case.legs import coupon, coupon_strip_at
+    from rethink_case.printing import SLICER_PARTS
+
+    block = coupon(STRIP, FOLDING_LEG)
+    strip_at = coupon_strip_at(STRIP, FOLDING_LEG)
+    body, pad = FOLDING_LEG.body(), FOLDING_LEG.pad_part()  # two bodies, touching (the slicer's beam interlocking joins them)
+    bb = block.bounding_box()
+    print(f"coupon {bb.size.X:.1f} x {bb.size.Y:.1f} x {bb.size.Z:.1f}, {block.volume / 1000:.1f} cm3, valid {block.is_valid}; "
+          f"leg {FOLDING_LEG.length:.2f} from its axis, {FOLDING_LEG.reach} under the underside open; strip needs {STRIP.needs:.1f} of case")
+    show(
+        block, strip_at * STRIP.part(), *(FOLDING_LEG.pose(a) * p for a in (0, FOLDING_LEG.open_angle) for p in (body, pad)),
+        names=["coupon", "strip", "leg folded", "pad folded", "leg open", "pad open"],
+        colors=["khaki", "dimgray", "steelblue", "dimgray", "steelblue", "dimgray"], alphas=[1, 1, 1, 1, 0.35, 0.35],
+    )
+
+    EXPORT_LEGS = True  # a file changes only when the geometry did
+    if EXPORT_LEGS:
+        TRY = TESTS / "T420"
+        block.label = "T420 legs coupon"
+        export(Compound(label=block.label, children=[block]), TRY / "T420_legs_coupon", formats=("step", "3mf"))
+        strip = STRIP.printed()
+        strip.label = f"T420 strip {STRIP.length:g}"
+        export(Compound(label=strip.label, children=[strip]), TRY / f"T420_strip_{STRIP.length:g}", formats=("step", "3mf"))
+        for old in sorted(TRY.glob("T420_folding_leg_arm_*")):  # the first try's legs (the click on the pegs' ends)
+            old.unlink()
+            print(f"  {old.name}: removed")
+        for spring in LEG_SPRINGS:
+            bodies = []
+            for name, shape in replace(FOLDING_LEG, spring=spring).printed().items():
+                shape.label = name
+                bodies.append(shape)
+            export(Compound(label=f"T420 folding leg spring {spring:.1f}", children=bodies), TRY / f"T420_folding_leg_spring_{spring:.1f}", formats=("step", "3mf"), parts=SLICER_PARTS)
 
 # %% Export
 # Export (STEP and 3MF), turned for printing and on the bed. Into 3D-models/release/T420: the case at each of ANGLES
