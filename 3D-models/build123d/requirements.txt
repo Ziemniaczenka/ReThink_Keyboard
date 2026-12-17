@@ -14,8 +14,8 @@ bd_warehouse==0.4.0             # parts library: screws, nuts, inserts, threads,
 snapshroom @ git+https://github.com/Ziemniaczenka/SnapShroom@v1.0.0
 
 # Solid sweeps (room for parts that slide or turn into place): from solidsweep import solid_sweep, solid_revolve
-# LOCAL for now (snapshroom is published, this isn't yet). Before this branch is published: replace it with
-#   solidsweep @ git+https://github.com/Ziemniaczenka/solidsweep@v0.1.0
--e ../../../../build123d/solidsweep
+# Its 0.2.0 release. Working on solidsweep itself (its folder ../../../../build123d/solidsweep)?
+# Install that editable instead:  pip install -e ../../../../build123d/solidsweep
+solidsweep @ git+https://github.com/Ziemniaczenka/solidsweep@v0.2.0
 
 pytest                          # tests of the case generator: run  pytest  in this folder

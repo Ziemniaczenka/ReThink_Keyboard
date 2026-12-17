@@ -9,8 +9,8 @@ Everything that is built from these results is computed again on every run.
 How a stale result is kept out:
 - The key is a SHA-256 of everything the result depends on: the input itself (the STEP file's
   bytes, or the body as BREP and the path or axis), every argument, and the versions of build123d,
-  OCP and, for sweeps, solidsweep. solidsweep is installed editable, so its version number stays the
-  same when its code changes: the key also holds a hash of its source files. A STEP entry holds the
+  OCP and, for sweeps, solidsweep. When solidsweep is installed editable (to work on it), its version
+  number stays the same while its code changes: the key also holds a hash of its source files. A STEP entry holds the
   file as sources._leaves() lays it out: that function's source is part of its key.
 - A changed input gives a new key: a miss, never a wrong hit. The same body built twice and written
   differently just misses too.
