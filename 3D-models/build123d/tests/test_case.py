@@ -335,8 +335,11 @@ def test_t420_battery_bar_and_envelope(case):
     """The battery's hole fits the biggest cell (README: 85 x 35 x 6.5) with WALL of envelope round it, no further
     back than the CB's room (user, Dec 10). The envelope fills it (BAR_GAP in), as high as under the rear strip: a
     pocket for the cell, through (6.5 thick), a notch for its cable out through its right end; for a thinner cell a
-    floor. The bar: plain, its pins at both of its X ends, past the hole."""
-    from rethink_case.cases.t420 import BIGGEST, WALL, envelope_for
+    floor. The bar: plain, its pins at both of its X ends, past the hole. User, Dec 17: the cable's slot a U from the
+    top that stops short of the bottom (the envelope one ring): through the right end for Framework's cell (its
+    cable leaves its end), through the front for the 503450's; under the bar, in front of the envelope, a store for
+    a long cable's slack, closed in front by the bar's skirt."""
+    from rethink_case.cases.t420 import BIGGEST, CABLE_SLOT, WALL, cell_at, envelope_for
 
     battery = next(b for b in case.spec.bays if b.name == "battery")
     cb = next(b for b in case.spec.bays if b.name == "control board")
@@ -355,17 +358,28 @@ def test_t420_battery_bar_and_envelope(case):
     c = cell.center()
     assert not envelope.is_inside(Vector(c.X, c.Y, cell.min.Z - 0.1))  # through: no floor
     assert envelope.is_inside(Vector(c.X, cell.min.Y - 5.0, c.Z)) and envelope.is_inside(Vector(hx0 + 2.0, c.Y, c.Z))
-    cable = (battery.at * battery.part.datums["cable"]).position
-    assert not envelope.is_inside(Vector(hx1 - 0.5, cable.Y - 1.0, cable.Z))  # the notch, out through its right end
+    cable = (battery.at * battery.part.datums["cable"]).position  # Framework's: out of its end, at the rear
+    assert not envelope.is_inside(Vector(hx1 - 0.5, cable.Y, cable.Z))  # the slot, through its right end
+    assert envelope.is_inside(Vector(hx1 - 0.5, cable.Y, cable.Z - CABLE_SLOT[1] - 0.3))  # the wall under it
+    assert envelope.is_inside(Vector(c.X, e.min.Y + 0.5, c.Z))  # its front closed
     from rethink_case.parts.battery import POUCH_503450
 
     other = envelope_for(POUCH_503450)
     assert other.is_valid and len(other.solids()) == 1
     assert other.is_inside(Vector(hx1 - 20.0, hy1 - 15.0, cell.min.Z + 0.5))  # its floor
     assert not other.is_inside(Vector(hx1 - 20.0, hy1 - 15.0, cell.min.Z + 2.0))  # the thinner cell's pocket over it
+    small = (cell_at(POUCH_503450) * POUCH_503450.datums["cable"]).position  # out of its front side
+    assert not other.is_inside(Vector(small.X, e.min.Y + 0.5, small.Z))  # the slot, through its front
+    assert other.is_inside(Vector(small.X, e.min.Y + 0.5, small.Z - CABLE_SLOT[1] - 0.3))  # the wall under it
+    assert other.is_inside(Vector(hx1 - 0.5, small.Y, small.Z))  # its right end closed
     pins = [place.position for place, _ in case.snaps["battery: bar"]]
     assert len(pins) == 2 and min(p.X for p in pins) < hx0 and max(p.X for p in pins) > hx1
-    assert len(next(b for b in case.spec.bars if b.key == "battery: bar").blocks) == 1  # plain: no hooks, no rib
+    spec = next(b for b in case.spec.bars if b.key == "battery: bar")
+    assert [b.name for b in spec.blocks] == ["plate", "rib: the store's front"]  # no hooks
+    bar, mid = case.bars["battery: bar"], (hx0 + hx1) / 2
+    store = Vector(mid, e.min.Y - 2.0, floor + 1.0)  # under the bar, in front of the envelope
+    assert not any(s.is_inside(store) for s in (bar, envelope, case.body))
+    assert bar.is_inside(Vector(mid, bar.bounding_box().min.Y + 0.6, floor + 0.5))  # the skirt in front of it
 
 
 def test_t420_bars_hold_the_parts(case):
@@ -573,21 +587,34 @@ def test_t420_cable_channels(case):
 
 
 def test_t420_flat_bay(case):
-    """Between the battery's hole and the CB's room (user, Dec 10): a flat floor at the CB bar's underside with its
-    left socket, the battery bar's right one lower (under the keyboard's cables), the CB's room's wall as high as
-    the board, the battery cable's channel behind it over the wall to the CB's battery connector."""
+    """Between the battery's hole and the CB's room (user, Dec 10; Dec 17: the hole 4.8 short of the CB's room,
+    Framework's cable is short): a channel for the cable from the store under the battery bar, CABLE_WAY under the
+    CB bar's underside; the CB's room's wall beside it; the battery bar's right socket and the CB bar's left one in
+    the CB's way (the CB bar's on a post down to the way's floor, the battery bar's lower: under the keyboard's
+    cables); the battery cable's channel to the CB's battery connector, back as far as the envelope's slot."""
+    from rethink_case.cases.t420 import CABLE_WAY
+
     cb = next(b for b in case.spec.bays if b.name == "control board")
+    battery = next(b for b in case.spec.bays if b.name == "battery")
     board = (cb.at * cb.part.board).bounding_box()
     floor = board.max.Z + BAR_GAP
+    room = cb.keepout(case.up, pockets=False).bounding_box()
+    hx1 = max(x for x, _ in battery.hole.points)
+    assert room.min.X - hx1 == pytest.approx(4.8, abs=1e-6)
     left = case.snaps["control board: bar"][0][0].position
     right = case.snaps["battery: bar"][1][0].position
-    assert left.Z == pytest.approx(floor, abs=1e-6) and 22.1 < left.X < board.min.X
-    assert right.Z < floor - 1.0 and 22.1 < right.X < board.min.X
-    room = cb.keepout(case.up, pockets=False).bounding_box()
-    assert case.body.is_inside(Vector(room.min.X - 0.5, -5.0, floor - 0.5))  # the wall beside the board
-    assert not case.body.is_inside(Vector(room.min.X - 0.5, -5.0, floor + 0.3))  # the flat bay over it
+    for pin in (left, right):
+        assert room.min.X < pin.X < room.min.X + 4.0  # in the CB's way
+    assert left.Z < board.min.Z and right.Z < left.Z
+    x = (hx1 + room.min.X - 1.0) / 2  # the channel's middle
+    for y in (-20.0, -5.0):
+        assert not case.body.is_inside(Vector(x, y, floor - CABLE_WAY + 0.3)), y  # the cable's way
+    assert case.body.is_inside(Vector(x, -5.0, floor - CABLE_WAY - 0.3))  # its floor
+    assert case.body.is_inside(Vector(room.min.X - 0.5, 5.0, floor - 0.5))  # the wall beside the board
     assert not case.body.is_inside(Vector(room.min.X - 0.5, 5.0, floor + 1.0))  # the battery cable's channel
     assert case.body.is_inside(Vector(room.min.X - 0.5, 5.0, floor - 0.3))  # the wall under it
+    cable = (battery.at * battery.part.datums["cable"]).position  # Framework's, out of the envelope's right end
+    assert not case.body.is_inside(Vector(hx1 + 1.0, cable.Y, floor + 1.0))
 
 
 def test_t420_control_board_bar(case):
@@ -987,7 +1014,7 @@ def test_t420_inside_corners_rounded(case):
             for radius in level:
                 level[radius] += abs(a.Radius() - radius) < 1e-6 and abs(a.Axis().Direction().Z()) < 1e-6
     fades = sum(f.geom_type == GeomType.EXTRUSION for f in case.rounded.faces())  # where a chain ends in sight
-    assert case.walls.rim == 1.0 and len(tori) >= 30 and up >= 10 and level[1.0] >= 35 and level[0.5] >= 20 and fades >= 20  # Dec 15: 37 (the stop's level and the lip's slope gone)
+    assert case.walls.rim == 1.0 and len(tori) >= 30 and up >= 10 and level[1.0] >= 35 and level[0.5] >= 20 and fades >= 19  # Dec 15: 37 (the stop's level and the lip's slope gone); Dec 17: fades 19 (the battery's hole 11.8 right, the flat bay a channel)
     from OCP.BRepCheck import BRepCheck_Analyzer
 
     assert BRepCheck_Analyzer(case.cut.wrapped).IsValid()

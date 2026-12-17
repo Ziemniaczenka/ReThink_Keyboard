@@ -4,10 +4,13 @@ Battery frame:
     origin  the middle of the bottom face (the face that lies on the floor or in a tray)
     Z       up, through the thickness
     X       along the length: the cable is at the +X end
-    Y       across: the cable leaves the -Y side, at the corner (user's sketch, Dec 9)
-Datum "cable": on the -Y side, `cable_from_end` from the +X end, `cable_z` up; its Z points along -Y.
-With +X towards the Control Board and -Y the case's front, the cable comes out at the front corner
-next to the board, as in the Fusion prototype. Turn the battery to have it elsewhere.
+    Y       across: the cable leaves near the +X end's -Y corner (user's sketch, Dec 9) or on the +X end
+            itself near its +Y corner (`cable_out`)
+Datum "cable": `cable_z` up, `cable_from_corner` in from the corner; its Z points the way the cable leaves.
+    cable_out "front"  on the -Y side, near the +X end (the 503450; the Fusion prototype's): with +X towards the
+                       Control Board and -Y the case's front, it leaves at the front corner next to the board
+    cable_out "end"    on the +X end, near the +Y side (Framework's: their keyboard's teardown video, user Dec
+                       17): it leaves at the rear corner straight towards the board, its cable short
 
 The keepout: the cell, `margin` all round (cells aren't made exact), `swell` on top (pouch cells grow
 over their life; about 10 % of the thickness is a common allowance), then the PARTS gaps (clearance.py).
@@ -40,7 +43,8 @@ class Battery:
     length: float  # along X
     width: float  # along Y
     thickness: float  # along Z
-    cable_from_end: float = 2.0  # where along the -Y side the cable leaves, from the +X end (about: TO MEASURE)
+    cable_from_corner: float = 2.0  # how far in from the corner the cable leaves (about: TO MEASURE)
+    cable_out: str = "front"  # "front": the -Y side near the +X end; "end": the +X end near the +Y side
     cable_z: float | None = None  # how high it leaves; None: half way up
     margin: float = 0.3  # room all round for a cell a little bigger than its nominal size
     swell: float = 0.6  # room above the cell for it to grow (user: fine for now)
@@ -63,8 +67,10 @@ class Battery:
 
     @property
     def datums(self) -> dict[str, Location]:
-        z = self.thickness / 2 if self.cable_z is None else self.cable_z
-        return {"cable": Plane((self.length / 2 - self.cable_from_end, -self.width / 2, z), x_dir=(1, 0, 0), z_dir=(0, -1, 0)).location}
+        z, a = self.thickness / 2 if self.cable_z is None else self.cable_z, self.cable_from_corner
+        if self.cable_out == "end":
+            return {"cable": Plane((self.length / 2, self.width / 2 - a, z), x_dir=(0, 1, 0), z_dir=(1, 0, 0)).location}
+        return {"cable": Plane((self.length / 2 - a, -self.width / 2, z), x_dir=(1, 0, 0), z_dir=(0, -1, 0)).location}
 
 
 POUCH_503450 = Battery("503450 pouch cell (1000 mAh, the README's known good cell)", 50.0, 34.0, 5.0)
@@ -72,11 +78,13 @@ POUCH_503450 = Battery("503450 pouch cell (1000 mAh, the README's known good cel
 
 @lru_cache
 def framework_battery() -> Battery:
-    """Framework's battery: the size of the module in their STEP file (78.4 x 21.2 x 6.5)."""
+    """Framework's battery: the size of the module in their STEP file (78.4 x 21.2 x 6.5). Its cable isn't in
+    the file: from Framework's keyboard teardown video (user, Dec 17) it leaves the end towards the board at the
+    rear corner, about 15-20 long to the PicoBlade's plug."""
     module = max(sources.battery(), key=lambda i: i.shape.volume)  # the module itself, not its parts
     size = module.shape.bounding_box().size
     thickness, width, length = sorted((size.X, size.Y, size.Z))
-    return Battery("Framework battery", round(length, 2), round(width, 2), round(thickness, 2))
+    return Battery("Framework battery", round(length, 2), round(width, 2), round(thickness, 2), cable_out="end")
 
 
 # %% Preview: both batteries side by side, their keepouts (see-through) and cable datums

@@ -8,7 +8,8 @@ Layout, in the keyboard frame K (keyboard.py), from the prototype's assembly (Re
                    face at 0.0. Way out: forward 21 (its rear from under the case's rear lip), then up
     battery        Framework's, under the rear strip on the left, its bottom at -5.25 (the prototype: -5.75), in
                    a hole for the biggest cell (README: 85 x 35 x 6.5, its swell room on top) with 1 of envelope
-                   round it: the cell at the hole's right end (its cable towards the control board) and rear.
+                   round it: the cell at the hole's right end (its cable towards the control board) and rear, the
+                   hole's right end 4.8 short of the CB's room (user, Dec 17: Framework's cable is short).
                    With its envelope: forward 21 (its rear from under the rear lip), then up
     adapter board  plugged into the keyboard's connector from below: its top face on the mezzanine datum, its
                    socket's middle under the connector. Way out (user, Dec 10): back until just in front of
@@ -37,14 +38,20 @@ Features (M5 sixth try; user Dec 10: rounded corners, the bars simpler, the batt
                    behind the board on the shelf round post 1, a slot round the post (it moves on the keyboard's
                    way in: the case's hole there, user Dec 13), its pins in the middle between finger cutouts at its
                    ends: UNDER under the bar, their corners FINGER_R, clear of the bar's round corners (user, Dec
-                   11). The battery's: a plain bar in front of the envelope (it only stops it sliding out), under
-                   the keyboard's cables; its finger room is the way in in front of it, open along all of it
+                   11). The battery's: a plain bar in front of the envelope (it stops it sliding out), under
+                   the keyboard's cables, a skirt along its front down to the hole's floor: a long cable's slack
+                   lies under it (user, Dec 17); its right pin, and the CB bar's left one, in the CB's way; its
+                   finger room is the way in in front of it, open along all of it
     envelope       round the battery (user, Dec 10): a solid block that fills the hole, a pocket for the cell
-                   (through for 6.5 thick cells, on a floor for thinner ones), a notch for its cable, its outer
-                   edges rounded; as high as the hole: it can't lift. One per cell; it slides in with the cell
-    flat bay       between the battery and the CB (user, Dec 10): a flat floor at the CB bar's underside, the
-                   bars' sockets in it, the CB's room's wall as high as the board, a channel for the battery
-                   cable behind it to the CB's battery connector, as high as the plug's box (one ceiling)
+                   (through for 6.5 thick cells, on a floor for thinner ones), a U slot for its cable from the top
+                   that stops short of the bottom (user, Dec 17: the wall joined under it), its outer edges
+                   rounded; as high as the hole: it can't lift. One per cell; it slides in with the cell. The slot
+                   where the cell's cable leaves (user, Dec 17): Framework's (short) through the right end at the
+                   rear, straight to the PicoBlade; the 503450's (5-6 cm) through the front, into the store under
+                   the battery bar
+    flat bay       between the battery and the CB (user, Dec 10; Dec 17: a channel 4 wide): the cable's way from
+                   the store under the battery bar back to the channel to the CB's battery connector, as high as
+                   the plug's box (one ceiling); the CB's room's wall beside it
     AB's ceiling   one level over all of the AB (user, Dec 10: no 2 steps to support; Dec 13: over its front edge
                    too), 0.5 of case over its sides, square corners (a ceiling). Where the keyboard's plate is over
                    the AB's front edge (AB_LIP), open up to it (no thin flap under the plate)
@@ -119,8 +126,9 @@ CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whol
     "control board": (22.0, 148.0, -35.0, 23.0),  # the case's rear right corner (user, Dec 13): the CB's whole way
     # in, its bar's pocket and both sockets, both panels' pockets and sockets, the slider's channel, the battery bar's
     # right socket: test-fit the CB, its bar, the panels, the slider
-    "flat bay": (15.0, 45.0, -32.0, 14.0),  # between the battery and the CB: the CB bar's and the battery bar's
-    # sockets, the battery cable's channel (to y 14: the lip over the rear strip joins the rest behind y 11)
+    "flat bay": (25.0, 50.0, -32.0, 21.0),  # between the battery and the CB: the hole's right end and its store's,
+    # the CB bar's and the battery bar's sockets in the CB's way, the flat bay's channel, the battery cable's channel
+    # to the PicoBlade (user, Dec 17: the hole 11.8 further right; to the case's rear: Framework's cable at the rear)
     "front tab": (-25.0, 5.0, -156.0, -125.0),  # the lip over a front tab, post 2's screw boss and hole
     # the CB's ceiling and the lip in front of it, only from 1.0 under the ceiling up (user, Dec 15: a small test of
     # supports as bands against wave overhangs, a fork of OrcaSlicer): the walls' start, the ceilings, the top panel's
@@ -132,14 +140,28 @@ CONTROL_BOARD_AT = Pos(87.45, 4.25, 0.0)  # the board frame's origin: the middle
 # back than the prototype's (user, Dec 10: room for the windows and the button; Dec 10 again: its battery connector
 # behind the keyboard's rear strip, which ends at 1.75 on its way in), 1.5 higher (user, Dec 10: up to the plate's
 # thickness, 1.85; the CB bar's top stays 0.2 under the rear strip): the USB-C higher in the rear face
-BATTERY_AT = Pos(-17.55, 7.0, -5.25)  # the battery frame's origin: the middle of its bottom face. 0.5 higher than the
+BATTERY_AT = Pos(-5.75, 7.0, -5.25)  # the battery frame's origin: the middle of its bottom face. 0.5 higher than the
 # prototype's (user, Dec 9): its cell and margin 0.55 under the rear strip, its swell room reaches 0.35 into the
 # keyboard's model there (the real keyboard has about 1 mm of cutout underneath). At the hole's right end (its cable
-# towards the CB) and rear (its cable's way to the CB's connector short): the hole's rear as far back as the CB's room
+# towards the CB) and rear (its cable's way to the CB's connector short): the hole's rear as far back as the CB's room.
+# 11.8 further right than till Dec 17 (-17.55; user, Dec 17: as close to the PicoBlade as it goes): the hole's right
+# end at 35.0, 4.8 short of the CB's room (the cable's channel and a wall); Framework's cable (15-20, their teardown
+# video) has about 14 to the plug. The pins that were in that gap went into the CB's way (IN_WAY)
 BIGGEST = Battery("the biggest cell (README: 85 x 35 x 6.5)", 85.0, 35.0, 6.5)  # the battery's hole fits it
 WALL = 1.0  # the envelope round the biggest cell (user, Dec 10): the hole that much bigger all round
 ENVELOPE = (2.0, 0.5)  # the envelope's corners seen from above, its outer top and bottom edges rounded
-NOTCH = (2.5, 2.5)  # its notch for the cable: from this far left of the cable's exit, this deep in front of the cell
+CABLE_SLOT = (3.0, 1.5)  # the envelope's slot for the cell's cable (user, Dec 17, sketch "Battery": a U from the top
+# that stops short of the bottom, the envelope's wall joined under it; till Dec 17 a notch through all of it): its
+# width, its round bottom this far under the cable's exit. Where the cable leaves (Battery.cable_out): through the right
+# end for Framework's (straight to the PicoBlade), through the front for the 503450's (into the store under the bar)
+SKIRT = 1.2  # the battery bar's wall along its front, down to the hole's floor (user, Dec 17: a long cable's slack goes
+# under the bar, in the hole's way in front of the envelope): the store's front. The cable comes out at its right end
+IN_WAY = 3.2  # the battery bar's right pin and the CB bar's left pin this far into the CB's way (user, Dec 17: the gap
+# between the battery's hole and the CB, where they were, is the hole's now): their sockets 7.0 wide, x 39.5..46.5, in
+# the way's floor (z -1.05): 0.7 from the flat bay's channel (x 38.8), 0.3 from the deeper floor under the board's
+# bottom box (x 46.8); the CB bar's left end at 39.9, clear of the wall beside the board (3.0 left it on its top)
+CABLE_WAY = 2.5  # the flat bay's floor this far under the CB bar's underside (user, Dec 17: the cable's way from the
+# store under the battery bar to the PicoBlade's channel)
 OUT_BACK = 20.0  # the adapter board's way back in all: its front out from under the palm rest
 SNAP = "M"  # the bars' snap fits (SnapShroom's table): the pins on the bars, the sockets in the case (user, Dec 10)
 BAR = 1.8  # the bars' thickness (user, Dec 10: flat, printed on the top face, the pins up; 0.2 more: a stiffer
@@ -376,13 +398,14 @@ def _ffc_way(bay, label: str) -> tuple[float, float]:
     return min(s.min.X for s in sockets) - 0.35, max(s.max.X for s in sockets) + 0.35
 
 
-def control_board_bar(kb, bay, left_y: float) -> BarSpec:
+def control_board_bar(kb, bay, left: tuple[float, float], clear: tuple[float, float]) -> BarSpec:
     """In front of the CB (user, Dec 10: a flat rectangle of BAR, printed on its top face, CB_BAR deep): its
     underside BAR_GAP over the board's top, a rib along the board's front edge (STOP_RIB wide, as deep as the board,
     deeper where the board's room is: it can't slide out), a keel under the plate in front of it (KEEL: stiffer),
     trapezoid hooks over the board's front corners (the mounting holes: no parts there; 45° both sides).
-    Its pins at its ends: the left one in the flat bay (at `left_y`: behind the battery bar's), the right one past
-    the board's room; the sockets in the case. A cutout under its top skin for the FFC cables, through the rib: it
+    Its pins at its ends: the left one in the CB's way at `left` (x, y: behind the battery bar's; user, Dec 17), on
+    a post down to the way's floor, the right one past the board's room; the sockets in the case. Its front left
+    corner cut away round the battery bar's right end (`clear`: that end's x, its back's y). A cutout under its top skin for the FFC cables, through the rib: it
     bridges them. The case open over it up to the keyboard's rear strip; it lifts from the empty way in front of
     it (the finger room), and past the board's right end from a pit in front of it (user, Dec 11)."""
     b, room = _placed(bay, bay.part.board), _placed(bay, bay.part.keepout(pockets=False))
@@ -391,8 +414,12 @@ def control_board_bar(kb, bay, left_y: float) -> BarSpec:
     back = b.min.Y - BOARD.side  # the rib's back: the board's room's front
     front = back - CB_BAR
     strip = _block(kb, "rear strip").z0 - KEYBOARD.floor  # the case's top there
-    lx, rx = room.min.X - CLEAR - HALF, room.max.X + CLEAR + HALF
+    (lx, left_y), rx = left, room.max.X + CLEAR + HALF
     x0, x1 = lx - TAB, rx + TAB
+    from build123d import Box
+
+    at_pin = bay.room() & Pos(lx, left_y, 0.0) * Box(0.1, 0.1, 50.0)  # the CB's way there: its floor
+    post_z = at_pin.bounding_box().min.Z
     tip = b.min.Y + LIP
     # the left one to the small parts; the right one from 0.4 right of the last header column (x 125.0; user, Dec 11:
     # wider, R5 under the column is further in than LIP), over the mounting hole's pad
@@ -415,9 +442,13 @@ def control_board_bar(kb, bay, left_y: float) -> BarSpec:
             box("rib", b.min.X, back - STOP_RIB, b.max.X, back, b.min.Z, base),
             box("rib, deep", u.min.X + at.X + inset, back - STOP_RIB, u.max.X + at.X - inset, back, floor + BAR_GAP, b.min.Z + 0.01),
             box("keel", room.min.X + inset, max(front, way + inset), room.max.X - inset, back - STOP_RIB + 0.01, base - KEEL, base + 0.01),
+            box("keel: the left pin's post", lx - TAB, left_y - TAB, lx + TAB, left_y + TAB, post_z, base + 0.01),
         ),
-        cuts=(box("FFC cables", c0, front - 1.0, c1, back + 1.0, floor - 1.0, top - BAR_SKIN),),  # through the rib
-        snaps=((lx, left_y, base), (rx, (front + back) / 2, base)),
+        cuts=(
+            box("FFC cables", c0, front - 1.0, c1, back + 1.0, floor - 1.0, top - BAR_SKIN),  # through the rib
+            box("the battery bar's end", x0 - 1.0, front - 1.0, clear[0] + BAR_GAP, clear[1] + BAR_GAP, floor - 1.0, top + 1.0),
+        ),
+        snaps=((lx, left_y, post_z), (rx, (front + back) / 2, base)),
         # past the CB's way in front of it, the case stood up to the keyboard in front of its right end (user,
         # Dec 11: no finger room there): a pit, from under its underside up into the keyboard's room. UNDER under
         # the bar, its left end as far into the CB's way, its right end short of the bar's round corner: its walls
@@ -517,8 +548,8 @@ def battery_envelope(kb, cell: Battery, home: tuple[float, ...]):
     """The envelope for `cell` (user, Dec 10): a solid block that fills the battery's hole (BAR_GAP in from its
     sides), from the hole's floor up to BAR_GAP under the keyboard's rear strip: it can't lift. Its corners round,
     its outer top and bottom edges rounded (it slides in). A pocket for the cell (its keepout at cell_at): through
-    for the thickest cells, a floor under thinner ones. A notch from the cell's front side, where its cable leaves,
-    out through its right end (the cable's way to the CB). Solid: the slicer makes it hollow."""
+    for the thickest cells, a floor under thinner ones. A U slot for the cable (cable_slot), the wall joined under
+    it. Solid: the slicer makes it hollow."""
     from build123d import Compound, Part
 
     x0, y0, x1, y1, z0, _ = home
@@ -532,19 +563,49 @@ def battery_envelope(kb, cell: Battery, home: tuple[float, ...]):
     at = cell_at(cell)
     k = (at * cell.keepout()).bounding_box()
     low = z0 - 1.0 if cell.thickness >= BIGGEST.thickness - 1e-6 else k.min.Z  # through, or on a floor
-    cable = (at * cell.datums["cable"]).position
-    notch = box("cable", cable.X - NOTCH[0], max(k.min.Y - NOTCH[1], y0 + g + 0.6), x1 + 1.0, k.min.Y + 0.1, low, top + 1.0)
     pocket = box("cell", k.min.X, k.min.Y, k.max.X, k.max.Y, low, top + 1.0)
-    return Part(Compound([solid]).wrapped) - [_extruded(pocket), _extruded(notch)]
+    return Part(Compound([solid]).wrapped) - [_extruded(pocket), cable_slot(cell, x1 - g, y0 + g, top)]
 
 
-def battery_parts(kb, bay, home: tuple[float, ...]) -> tuple[BarSpec, BarSpec]:
+def cable_slot(cell: Battery, x1: float, y0: float, top: float):
+    """The envelope's slot for the cell's cable (user, Dec 17, sketch "Battery"): a U open at the top, CABLE_SLOT[0]
+    wide, its round bottom CABLE_SLOT[1] under the cable's exit, from the cell's pocket out through the envelope's
+    wall: its right end (x1) for a cable that leaves the cell's end (Framework's: straight to the PicoBlade), its
+    front (y0) for one that leaves the front side (the 503450's: into the store under the bar). Under it the wall
+    goes on: the envelope stays one ring. In K, at cell_at."""
+    from build123d import Box, Cylinder
+
+    at = cell_at(cell)
+    k, c = (at * cell.keepout()).bounding_box(), (at * cell.datums["cable"]).position
+    (w, under), up = CABLE_SLOT, top + 1.0
+    zc = c.Z - under + w / 2  # the round bottom's axis
+    if cell.cable_out == "end":
+        a, b = k.max.X - 0.1, x1 + 1.0
+        m = Vector((a + b) / 2, c.Y, 0.0)
+        u = Pos(m.X, m.Y, (zc + up) / 2) * Box(b - a, w, up - zc) + Pos(m.X, m.Y, zc) * Cylinder(w / 2, b - a, rotation=(0, 90, 0))
+    else:
+        a, b = y0 - 1.0, k.min.Y + 0.1
+        m = Vector(c.X, (a + b) / 2, 0.0)
+        u = Pos(m.X, m.Y, (zc + up) / 2) * Box(w, b - a, up - zc) + Pos(m.X, m.Y, zc) * Cylinder(w / 2, b - a, rotation=(90, 0, 0))
+    return u
+
+
+def battery_bar_front(kb, home: tuple[float, ...]) -> float:
+    """y of the battery bar's front: STRAP in front of the envelope, behind where the keyboard's cables come up
+    the step."""
+    step = _room(kb, "cables up the step")
+    return max(home[1] - STRAP, max(y for _, y in step.points) + BAR_GAP)
+
+
+def battery_parts(kb, bay, home: tuple[float, ...], right_x: float) -> tuple[BarSpec, BarSpec]:
     """The battery's envelope (battery_envelope, for its cell) and its bar (user, Dec 10): a plain flat bar in
-    front of the envelope from one end of the hole to the other, a pin at each end past the hole (the right one in
-    the flat bay); it only stops the envelope sliding out (it can't lift: it fills the hole up to the keyboard).
-    Under the keyboard's cables (a template, keyboards/t420.py): behind where they come up the step, under the
-    bracket's level."""
-    x0, y0, x1, _, _, _ = home
+    front of the envelope from one end of the hole to the other, a pin at each end, the left one past the hole, the
+    right one at `right_x` in the CB's way (user, Dec 17); it stops the envelope sliding out (it can't lift: it
+    fills the hole up to the keyboard). Under the keyboard's cables (a template, keyboards/t420.py): behind where
+    they come up the step, under the bracket's level. A skirt along its front down to the hole's floor (user, Dec
+    17): under the bar, in front of the envelope, a store for a long cable's slack; the cable comes out at the
+    hole's right end, into the flat bay."""
+    x0, y0, x1, _, z0, _ = home
     envelope = battery_envelope(kb, bay.part, home)
     env = BarSpec(
         bay.name,
@@ -553,17 +614,21 @@ def battery_parts(kb, bay, home: tuple[float, ...]) -> tuple[BarSpec, BarSpec]:
         pocket=(envelope,),  # the hole is its room: nothing more
         lifts=False,  # it comes out with the cell: forward, then up
     )
-    step, bracket = _room(kb, "cables up the step"), _room(kb, "cables' bracket")
+    bracket = _room(kb, "cables' bracket")
     back = y0  # against the envelope (BAR_GAP)
-    front = max(back - STRAP, max(y for _, y in step.points) + BAR_GAP)
+    front = battery_bar_front(kb, home)
     top = bracket.z0 - 0.15
     base = top - BAR
     strip = _block(kb, "rear strip").z0 - KEYBOARD.floor
-    lx, rx, mid = x0 - CLEAR - HALF, x1 + CLEAR + HALF, (front + back) / 2
+    lx, rx, mid = x0 - CLEAR - HALF, right_x, (front + back) / 2
     bar = BarSpec(
         bay.name,
         name="battery: bar",
-        blocks=(rounded("plate", lx - TAB, front, rx + TAB, back, base, top, ROUND),),
+        blocks=(
+            rounded("plate", lx - TAB, front, rx + TAB, back, base, top, ROUND),
+            # in the hole's way only (its pocket is the way): it stands on the hole's floor
+            box("rib: the store's front", x0 + BAR_GAP, front, x1 - BAR_GAP, front + SKIRT, z0, base + 0.01),
+        ),
         snaps=((lx, mid, base), (rx, mid, base)),
         over=(_open_over("over the bar", lx - TAB, front, rx + TAB, back, top, strip),),
         snap=SNAP,
@@ -970,7 +1035,7 @@ def _lip_front(kb) -> float:
     return max(y for _, y in keys.points) + back + KEYBOARD.side
 
 
-def channels(kb, cb, ab, battery, base: float, bottom: float, up) -> tuple[tuple[str, Prism], ...]:
+def channels(kb, cb, ab, battery, base: float, bottom: float, up, store: float) -> tuple[tuple[str, Prism], ...]:
     """The FFC cables from the AB's rear edge to the CB's front: under the AB bar's cutout, then a tunnel under
     the plate and the CB bar down to FFC_FLOOR over the underside (user, Dec 10: room for them under the bars;
     Dec 11: under the CB bar too). The flat bay
@@ -981,7 +1046,10 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up) -> tuple[tuple
     its front edge too, AB_LIP): as high as its room goes when it's lifted over post 1's boss, as wide as the room
     over the board; where the keyboard's plate is over its front edge, open up into the keyboard's room (user, Dec
     11: one rectangle, no jog). The battery cable's channel as high as the CB's battery plug's box (one ceiling). The rooms with the
-    gaps for the printer's `up` (in K)."""
+    gaps for the printer's `up` (in K). User, Dec 17: the flat bay a channel 1.0 short of the CB's room, from the store
+    under the battery bar (its front at `store`) back to the battery cable's channel, CABLE_WAY under the CB bar's
+    underside; the battery cable's channel back as far as the slot in the envelope's right end (a cell whose cable
+    leaves its end: Framework's)."""
     from build123d import Box, Location
 
     (c0, c1), (d0, d1) = _ffc_way(ab, "FH34SRJ"), _ffc_way(cb, "FP243A")
@@ -991,7 +1059,7 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up) -> tuple[tuple
     ffc = box("FFC cables", min(c0, d0), a.max.Y + 1.0, max(c1, d1), c.min.Y - 0.05, bottom + FFC_FLOOR, 0.1)
     hx1 = max(x for x, _ in battery.hole.points)
     strip = _block(kb, "rear strip").z0 - KEYBOARD.floor
-    flat = box("flat bay", hx1 - 0.2, cb_way, c.min.X, 0.0, base, strip + 0.1)  # into the hole: no faces on each other
+    flat = box("flat bay", hx1 - 0.2, store, c.min.X - 1.0, 0.0, base - CABLE_WAY, strip + 0.1)  # into the hole: no faces on each other
     plug = next(r for r in cb.part.regions(up=cb.up(up)) if "battery plug" in r.labels)  # with the connector
     p, at = plug.area.bounding_box(), cb.at.position
     board_top = _placed(cb, cb.part.board).max.Z
@@ -1014,7 +1082,10 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up) -> tuple[tuple
     py1 = tall.bounding_box().max.Y if tall is not None and tall.volume > 1e-6 else p.max.Y + at.Y
     picoblade = box("PicoBlade, as high as the lip", px0, p.min.Y + at.Y, px1, py1, board_top, level)
     # as high as the plug's box: one ceiling over both (user, Dec 11: two levels 0.3 apart printed as two bridges)
-    cable = box("battery cable", hx1 - 0.3, -0.5, c.min.X + 1.5, p.max.Y + at.Y - 0.3, base + 0.2, level)
+    rear = p.max.Y + at.Y - 0.3
+    if battery.part.cable_out == "end":  # out of the envelope's right end: as far back as its slot, and 0.5
+        rear = max(rear, (battery.at * battery.part.datums["cable"]).position.Y + CABLE_SLOT[0] / 2 + 0.5)
+    cable = box("battery cable", hx1 - 0.3, -0.5, c.min.X + 1.5, rear, base + 0.2, level)
     k = ab.keepout(up).bounding_box()
     lift = next(m.vector[2] for m in ab.removal if isinstance(m, Slide) and m.vector[2] > 0)
     # clear of the AB room's faces (OCCT got faces lying on each other wrong: a self-intersection): 0.5 in from its
@@ -1056,7 +1127,8 @@ def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     board = _placed(cb_bay, cb.board)
     base = board.max.Z + BAR_GAP  # the CB bar's underside: the flat bay's floor
     room = _placed(cb_bay, cb.keepout(pockets=False))
-    envelope, battery_bar = battery_parts(kb, battery_bay, home)
+    pin_x = room.min.X + IN_WAY  # the battery bar's right pin, the CB bar's left one: in the CB's way (user, Dec 17)
+    envelope, battery_bar = battery_parts(kb, battery_bay, home, pin_x)
     rear = room.max.Y + walls.rear  # the case's rear face: the CB's room is the rearmost (the battery's hole as far)
     bottom = hz0 - walls.floor  # the case's bottom at kb 0
     right = max(x for b in kb.spec.blocks if isinstance(b, Prism) for x, _ in b.points) + KEYBOARD.side + walls.side
@@ -1070,8 +1142,9 @@ def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     )
     left_y = board.min.Y - BOARD.side - TAB - 0.1  # the CB bar's left pin: at its rear, behind the battery bar's
     ffc = _ffc_way(ab_bay, "FH34SRJ")
-    bars = (control_board_bar(kb, cb_bay, left_y), envelope, battery_bar, adapter_board_bar(kb, ab_bay, ffc[1], up), *panels)
-    cuts = channels(kb, cb_bay, ab_bay, battery_bay, base, bottom, up)
+    cb_bar = control_board_bar(kb, cb_bay, (pin_x, left_y), (pin_x + TAB, hy0))  # clear of the battery bar's right end
+    bars = (cb_bar, envelope, battery_bar, adapter_board_bar(kb, ab_bay, ffc[1], up), *panels)
+    cuts = channels(kb, cb_bay, ab_bay, battery_bay, base, bottom, up, battery_bar_front(kb, home) + SKIRT)
     profile = front_profile(kb, **PROFILE) if PROFILE else None
     flat = tuple(Frames.printed_on(0.0, on).print_up)  # the pins are placed for the flat case: the same at every angle
     return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, FEET, profile, logo=LOGO_BOTTOM, pin_up=flat, sharp=SHARP))
