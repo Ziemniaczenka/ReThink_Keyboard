@@ -5,7 +5,7 @@ import math
 from dataclasses import replace
 
 import pytest
-from build123d import Pos, Rot, Vector
+from build123d import Compound, Pos, Vector
 
 from rethink_case.cases.t420 import FOLDING_LEG, LEG_SPRINGS, STRIP
 from rethink_case.legs import _box, coupon, coupon_strip_at
@@ -73,8 +73,8 @@ def test_leg_swings_in_its_pocket_onto_the_stop():
 
 
 def test_leg_goes_in_open():
-    """Open (or square), the leg goes straight up into its pocket: nothing meets the case but the pegs (the arms
-    pinched) and the ridge (the shoe gives)."""
+    """Open (or square), the leg goes straight up into its pocket: nothing meets the case but the pegs (they go in at
+    an angle, the arms bent) and the ridge (the shoe gives)."""
     for angle in (90, LEG.open_angle):
         for dz in (0.5, 1.5, 3.0, 4.5):
             assert _into_case(LEG.plain(), angle, dz) < 1e-4, (angle, dz)
@@ -82,27 +82,47 @@ def test_leg_goes_in_open():
 
 def test_pegs_hold_straight():
     """User, Dec 17: the pegs almost straight. The lead-in ends under the hole (a ledge between): pulled down, a peg
-    meets the whole round hole. The arm bends in as far as the peg goes into the wall, inside its slot."""
+    meets the whole round hole. Each slot takes half a peg (it goes in at an angle, the arms share the bend): pulled
+    along x, one arm's bend frees no peg."""
     assert LEG.peg_in - LEG.chamfer >= 1.0
     assert LEG.lead + 0.3 <= LEG.axis_z - LEG.peg / 2 - LEG.hole_gap
-    assert LEG.slot > LEG.peg_in + 0.2
-    strain = 1.5 * LEG.peg_in * LEG.arm / LEG.arm_len**2  # a cantilever bent at its end
+    assert LEG.peg_in / 2 < LEG.slot < LEG.peg_in - 0.3
+    strain = 1.5 * LEG.slot * LEG.arm / LEG.arm_len**2  # a cantilever bent at its end, as far as its slot lets it
     assert strain < 0.025
 
 
 def test_cap_is_cast_on_a_tenon():
-    """The slots end before the tenon's shoulder; cap and tenon fill the cap's outline; the cap goes through the
-    tenon's holes (one solid with them)."""
+    """The slots end before the tenon's shoulder; cap and tenon fill the cap's outline; the cap wraps the tenon on
+    every side (user, Dec 17: off the outer face too) and goes through its hole. The tenon's first layer is its two
+    arms (off the shoulder), the bars between them a layer higher (they bridge)."""
     assert -(LEG.arm_len + LEG.slot / 2) - LEG.shoulder >= 1.5
-    outline = LEG._cap_outline()
-    assert LEG.cap_part().volume + (outline & LEG._tenon()).volume == pytest.approx(outline.volume, rel=1e-6)
-    plugs = LEG.cap_part() & _box(-50, 50, -50, 50, -LEG.thick / 2, -LEG.thick / 2 + 0.5)  # on the outer face: the holes
-    assert len(plugs.solids()) == 2  # the plug through the tenon's hole, and the end with the sides around it
+    outline, tenon = LEG._cap_outline(), LEG._tenon()
+    assert LEG.cap_part().volume + (outline & tenon).volume == pytest.approx(outline.volume, rel=1e-6)
+    assert _one_valid_solid(LEG.cap_part())
+    under = tenon & _box(-50, 50, -50, 50, -LEG.thick / 2 - 1, -LEG.thick / 2 + LEG.cap_out - 0.01)
+    assert not under or under.volume < 1e-6
+    shoulder = [f for f in outline.faces() if abs(f.center().Y - LEG.shoulder) > 1e-6]  # all but the shoulder's
+    assert tenon.distance_to(Compound(shoulder)) > 0.75  # silicone all round it
+    z0 = -LEG.thick / 2 + LEG.cap_out
+    assert len((tenon & _box(-50, 50, -50, 50, z0, z0 + LEG.layer - 0.01)).solids()) == 2
+    assert len((tenon & _box(-50, 50, -50, 50, z0 + LEG.layer + 0.01, z0 + 2 * LEG.layer)).solids()) == 1
+
+
+def test_cap_is_drafted_and_rounded():
+    """User, Dec 17: the cap narrower towards its end (it comes out of the mold), its edges rounded: the edge it stands
+    on `cap_round`, the others `cap_edge`."""
+    bb = LEG._cap_outline().bounding_box()
+    assert bb.size.X == pytest.approx(LEG.width - 2 * LEG.cap_inset)
+    end = LEG._cap_outline() & _box(-50, 50, -LEG.length, -LEG.length + 0.01, -50, 50)
+    assert end.bounding_box().max.Z < LEG.thick / 2 - LEG.end_inset + 1e-6  # the inner face drafted
+    assert end.bounding_box().size.X < LEG.width - 2 * LEG.end_inset - 0.6  # the end's edges rounded (0.01 into a 0.5 round: 0.38 in)
+    assert LEG.end_inset > LEG.cap_inset
 
 
 def test_leg_mold():
     """The leg stands in the mold without touching it (its shoulder on the rim), the cap fills the cavity; the rim
-    has notches (the silicone the leg pushes out runs off), the guide wall a vent over the tenon's hole."""
+    has notches (the silicone the leg pushes out runs off) away from the guide wall; arms beside the leg's sides
+    centre it (user, Dec 17)."""
     mold = LEG.mold(n=1)
     assert _one_valid_solid(mold) and mold.bounding_box().min.Z == pytest.approx(0)
     at = Pos(0, 0, mold.bounding_box().min.Z + 1.2) * LEG.in_mold()  # the floor 1.2
@@ -115,19 +135,26 @@ def test_leg_mold():
     assert rim and rim.volume > 0
     h = 1.2 + LEG.cap + LEG.tenon  # the rim's top
     w = LEG.width / 2 - LEG.cap_inset
-    assert not mold.is_inside(Vector(w + 0.5, 0.075, h - 0.3))  # a notch in the rim, at +x
-    assert mold.is_inside(Vector(w + 0.5, 1.8, h - 0.3))  # the rim beside it
-    assert not mold.is_inside(Vector(0, LEG.thick / 2 + 0.2, h + 3))  # the vent up the guide wall
+    y0 = -(LEG.thick / 2 - LEG.cap_inset)
+    for x in (-w / 2, 0, w / 2):
+        assert not mold.is_inside(Vector(x, y0 - 0.5, h - 0.3))  # a notch in the rim, away from the guide wall
+    assert mold.is_inside(Vector(w / 4, y0 - 0.5, h - 0.3))  # the rim between them
+    for sx in (-1, 1):  # the arms: 0.15 from the leg's sides, over the rim
+        assert mold.is_inside(Vector(sx * (LEG.width / 2 + 0.3), 0, h + 3))
+        assert not mold.is_inside(Vector(sx * (LEG.width / 2 + 0.05), 0, h + 3))
 
 
 def test_strip_mold():
-    """Each cavity is the strip, its face on the desk at the brim."""
+    """Each cavity is the strip as in the case: its face on the desk on the cavity's floor, the tabs' back at the brim
+    (user, Dec 17: no shelves over the tabs)."""
     mold = S.mold(n=1)
     assert _one_valid_solid(mold)
     bb = mold.bounding_box()
-    cavity = Pos(0, 0, bb.max.Z - S.out) * Rot(180, 0, 0) * S.part()
+    cavity = Pos(0, 0, bb.max.Z - S.inside - S.tab_h) * S.part()
     assert (mold & cavity) is None or (mold & cavity).volume < 1e-6
     assert (cavity.bounding_box().max.Z) == pytest.approx(bb.max.Z)
+    over = Pos(0, 0, 0.5) * cavity & mold  # nothing over the cavity: it comes straight out
+    assert over is None or over.volume < 1e-6
 
 
 def test_pegs_turn_free_in_their_holes():
@@ -205,7 +232,11 @@ def test_unfolding_swept():
     from build123d import Axis
     from solidsweep import solid_revolve
 
-    shape = LEG.pose(0) * (LEG._outline(LEG.shoulder, 0) + LEG._cap_outline())
+    from rethink_case.legs import _rod
+
+    # but within 3.0 of the axis (it stays within that as it turns: test_leg_swings_in_its_pocket_onto_the_stop): the
+    # axis through the side faces is a partial turn solidsweep refuses (Dec 17, 0.2.0)
+    shape = LEG.pose(0) * (LEG._outline(LEG.shoulder, 0) + LEG._cap_outline() - _rod("x", 3.0, -10, 10))
     swept = solid_revolve(shape, Axis((0, 0, LEG.axis_z), (1, 0, 0)), LEG.open_angle)
     hit = swept & coupon(S, LEG)
     assert hit is None or hit.volume < 1e-4

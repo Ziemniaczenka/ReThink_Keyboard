@@ -227,7 +227,7 @@ FEET = Feet(  # rubber in 2 slots along the front; the legs off (user, Dec 10: t
 )
 # Legs (user, Dec 16: sketch "Legs"; Dec 17: plan H, a coupon first: rethink_case/legs.py, cell "Legs coupon"). Not in
 # the case yet (H2): FEET until then
-STRIP = Strip(  # TPU, front and rear (0°); the section the user's (Dec 16): 3.3 of case under the USB-C's room
+STRIP = Strip(  # silicone (cast; TPU no grip, user Dec 17), front and rear (0°); the section the user's (Dec 16): 3.3 of case under the USB-C's room
     length=40.0,  # 3 at the front, 2 at the rear (plan item 24)
     inside=1.4,  # the lip, and the tabs 1.4 over it: the 2.9 split about in half (user, Dec 16)
     tab_h=1.4,
@@ -237,32 +237,42 @@ STRIP = Strip(  # TPU, front and rear (0°); the section the user's (Dec 16): 3.
 )
 LEG_TILT = 5.0  # degrees the open legs tilt the case (user, Dec 17, the coupon printed: 3° was an estimate, 3 to 6
 # is right, the shorter the leg the stronger; 5: the arms need the length, see arm_len)
-LEG_LEAN = 1.0  # open, the leg leans this far past plumb on the desk (foot behind the hinge: the weight holds it on its
-# stop). User, Dec 17: lean back less, the force more vertical; H1 leaned 2 (5 past square at 3° tilt)
+LEG_LEAN = 2.0  # open, the leg leans this far past plumb on the desk (foot behind the hinge: the weight holds it on its
+# stop). H1 leaned 2 (5 past square at 3° tilt); the second coupon 1 (user, Dec 17: the force more vertical); user,
+# Dec 17, the second coupon printed: back to H1's, it was better
 FOLDING_LEG = FoldingLeg(  # PETG + silicone cap, at both rear corners (plan items 25-27; second try Dec 17, the coupon printed)
-    width=13.7,  # the 17.75 from the CB's room (x 129.1) to the side face, all of it (user, Dec 17): the pocket 14.1, the holes
-    # 8.45 each side of its middle: 0.1 into the CB's room (no wall there, user), 0.95 to the side face (at least 0.8, user)
+    width=13.3,  # the 17.75 from the CB's room (x 129.1) to the side face, all of it (user, Dec 17): the pocket 13.7, the holes
+    # 8.5 each side of its middle (x 137.55): 0.05 into the CB's room (no wall there, user; the peg's end flush with it),
+    # 0.8 to the side face (at least 0.8, user). User, Dec 17 (second coupon): longer pegs, the leg 0.4 narrower for them
     thick=5.0,  # the axis 2.5 up: 0.9 of wall under the holes; beside the CB 6.5 of case: 1.1 over the pocket
     reach=round(163 * math.tan(math.radians(LEG_TILT)) + 1.0, 2),  # over the 163 from the front strips to the foot, plus the strips' 1.0
     past=LEG_TILT + LEG_LEAN,  # open past square to the underside, on its stop
     cap=1.2,  # silicone 50A (user, Dec 17: TPU gave no grip and peeled off; a friend's 50A sample: grippy, squishy enough)
     cap_wall=1.0,  # cast onto a tenon 3.0 long: 1.2 at the end, 1.0 on the sides and inner face
     tenon_hole=(6.0, 1.4),  # one slot through the tenon (user, Dec 17: small round holes print off size): 0.8 of tenon each side
-    cap_round=0.6,  # the end's edge the open leg stands on, rounded (user, Dec 17: "slightly")
+    cap_out=1.0,  # the cap under the tenon too (user, Dec 17, second coupon: silicone won't stick to PETG, the tenon all
+    # round in it): the tenon 1.0 off the bed, its arms' first layer off the shoulder (wave overhangs), the bars a layer up
+    draft=2.0,  # the cap's sides and inner face (user, Dec 17: "some taper angle" to demold): 0.15 narrower at its end
+    cap_round=1.5,  # the end's edge the open leg stands on (user, Dec 17: "slightly"; second coupon: a bigger fillet there):
+    # 0.8 of silicone over the tenon's corner
+    cap_edge=0.5,  # the cap's other edges (user, Dec 17: "slight chamfer or fillets on the remaining ones")
     peg=3.0,  # user, Dec 17: 2 might be too little, 2.5 or 3
-    peg_in=1.3,  # user, Dec 17 (printed): too short, too much chamfered, almost straight: 1.1 straight (H1: 0.5)
+    peg_in=1.6,  # user, Dec 17 (printed): too short, too much chamfered, almost straight: 1.1 straight (H1: 0.5); second
+    # coupon: still slightly longer: 1.4 straight
     chamfer=0.2,
+    hole_gap=0.05,  # the holes Ø3.1 (user, Dec 17, second coupon: Ø3.2 too large, the pegs move in them)
     peg_flat=0.6,  # the bottom as printed cut flat (user, Dec 17: room for the wave overhang): at 1.6, a layer's top
-    arm=1.5,  # user, Dec 17: the arms too bendy. 1.5 over 11.0: as stiff as H1's, but bent 1.3 (H1 1.0) at 2.3 % strain;
-    arm_len=11.0,  # stiffer over this length strains PETG past ~2.5 %. What holds the leg now are the straight pegs
-    slot=1.6,  # the arm bends in 1.3: the pegs clear the walls (a pinch from both sides below the case)
+    arm=2.0,  # user, Dec 17: the arms too bendy; second coupon: still too easy in and out, at an angle most. 2.0 bent 0.8
+    arm_len=11.0,  # over 11.0: 2.0 % strain, 2.4 times as stiff as 1.5 (the middle stays 7.5: the same click)
+    slot=0.9,  # half a peg (user, Dec 17: it goes in at an angle, one peg first, the arms share the other's 1.6;
+    # pulled along x, no peg comes out on one arm's bend), 0.1 more
     spring=1.0,  # the click: H1's 1.0 the user's best (Dec 17); the middle 7.5 (H1 7.4): the same click. The coupon also has 1.2
     ridge_out=0.45,  # the ridge 0.45 out of the round end, pressed 0.35 in between the notches
     ride=0.35,
     finger=(10.0, 3.0),  # a scoop in front of the folded leg to open it (user, Dec 17): width, depth
 )
-LEG_SPRINGS = (1.0, 1.2)  # the coupon's legs (Dec 17, second coupon): H1's 1.0 click, and a firmer one
-LEG_HOLE_WALLS = (-0.1, 0.95)  # the coupon's case past the holes as at the right rear corner: open into the CB's room, 0.95 to the side face
+LEG_SPRINGS = (1.0, 1.2)  # the coupon's legs (Dec 17, second coupon): H1's 1.0 click, and a firmer one (user, Dec 17: both work well)
+LEG_HOLE_WALLS = (-0.05, 0.8)  # the coupon's case past the holes as at the right rear corner: open into the CB's room, 0.8 to the side face
 WALLS = Walls(rear=1.65, floor=2.15, edge=1.0, round=1.0, rim=1.0)  # the rear: from the USB-C's room (the
 # receptacle's mouth 1.8 behind the rear face; user, Dec 15: 0.4 less than 2.05, no overmold recess: it doesn't
 # print well), all of it the rear panel's recess there. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its
