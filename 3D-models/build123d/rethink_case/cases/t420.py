@@ -1110,7 +1110,7 @@ if __name__ == "__main__":
     SHOW_PRINTING = True  # True: the slicer's helpers too (printing.py): the fuzzy skin's band, the supports
 
     start = time.time()
-    case = t420_case()
+    case = t420_case()  # built on the first call, then the same case (lru_cache): every cell calls it
     body = case.body
     print(f"built in {time.time() - start:.0f} s: {len(body.faces())} faces, {body.volume / 1000:.0f} cm3")
     colors = {"keyboard": "gray", "control board": "seagreen", "battery": "orange", "adapter board": "royalblue"}
@@ -1142,12 +1142,14 @@ if __name__ == "__main__":
 # %% Assembly
 # Assembly: every part goes in, step by step, as a movie in the viewer (its controls replay it; the steps print here)
 if __name__ == "__main__":
+    case = t420_case()  # every cell on its own: built on the first call, then the same case (lru_cache)
     SPEED = 1.0  # 2.0: twice as fast
     assembly_movie(case).show(speed=SPEED)
 
 # %% Stack-up
 # Stack-up: what's where in z, the bottom and what sets it
 if __name__ == "__main__":
+    case = t420_case()  # every cell on its own: built on the first call, then the same case (lru_cache)
     x0, x1, y0, y1 = case.extent
     print(f"outline {x1 - x0:.2f} x {y1 - y0:.2f} (x {x0:.2f}..{x1:.2f}, y {y0:.2f}..{y1:.2f})")
     print(f"{'':52} {'lowest':>8} {'highest':>8}")
@@ -1161,6 +1163,8 @@ if __name__ == "__main__":
 # %% Check
 # Check: valid, the parts at rest, the ways out, thin places, standoffs, the bars, overhangs, the printer
 if __name__ == "__main__":
+    case = t420_case()  # every cell on its own: built on the first call, then the same case (lru_cache)
+    body = case.body
     from rethink_case.checks import H2D, fits, overhangs, overlaps, problems
 
     print("problems:", problems(body) or "none", f"| {len(body.solids())} solid(s)")
@@ -1197,6 +1201,8 @@ if __name__ == "__main__":
 # Angles: every kb_angle x print direction of STUDY in a table, and the cases side by side on the desk. The first
 # run builds the new sweeps (minutes per new print_angle - kb_angle), then they come from the cache
 if __name__ == "__main__":
+    from ocp_vscode import show
+
     print(f"{'kb':>4} {'on':7} {'valid':5} {'front':>6} {'rear':>6} {'set by':14} {'cm3':>5} {'g PETG':>6} {'print size':>21} {'ceilings':>9} {'slopes':>7}  (mm2 steeper than 45°)")
     rows = []
     for angle in STUDY[0]:
@@ -1218,6 +1224,9 @@ if __name__ == "__main__":
 # Crops: the CROPS of the case at KB_ANGLE, turned for printing (PRINTED_ON) and on the bed, side by side, each with
 # the slicer's helpers in its place (user, Dec 13: printing.py, crop=): the fuzzy skin's band, the supports
 if __name__ == "__main__":
+    from ocp_vscode import show
+
+    case = t420_case()  # every cell on its own: built on the first call, then the same case (lru_cache)
     from rethink_case.checks import problems
     from rethink_case.printing import printed
 
@@ -1243,6 +1252,7 @@ if __name__ == "__main__":
 # "supports" under its tongue, user Dec 15: printing.printed_bar), the envelope for the README's known good cell
 # too, the legs. Into 3D-models/tests/T420: the crops, each with its helpers as the case (the Crops cell's)
 if __name__ == "__main__":
+    case = t420_case()  # every cell on its own: built on the first call, then the same case (lru_cache)
     import re
 
     from build123d import Compound
@@ -1298,7 +1308,8 @@ if __name__ == "__main__":
                 remove(stem, f"{stem}_*deg", keep=ANGLES)
         export(on_bed(envelope_for(POUCH_503450), Pos()), OUT / "T420_battery_envelope_for_503450", formats=FORMATS)
         made = set()
-        for name, crop in crops.items():
+        for name, extent in CROPS.items():  # as the Crops cell makes them
+            crop = printed(case, f"T420 crop: {name}", crop=extent)
             stem = f"T420_crop_{name.replace(' ', '_')}_{KB_ANGLE:g}deg_on_{PRINTED_ON}"
             export(crop, TRY / stem, formats=FORMATS, parts=SLICER_PARTS)
             made.add(stem)
