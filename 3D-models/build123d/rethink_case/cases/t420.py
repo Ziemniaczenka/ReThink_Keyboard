@@ -235,20 +235,34 @@ STRIP = Strip(  # TPU, front and rear (0°); the section the user's (Dec 16): 3.
     ceiling=0.4,  # 2 layers over the tabs' room: 1.4 + 1.4 + 0.1 + 0.4 = 3.3 (user, Dec 16: "like 0.4")
     out=1.0,  # under the underside (user, Dec 16)
 )
-FOLDING_LEG = FoldingLeg(  # PETG + TPU pad, at both rear corners (plan items 25-27; user, Dec 17: yes)
-    width=13.0,  # the pocket 13.4: 1.4 to the CB's room (x 129.1), 2.95 to the side face (the holes, the underside's chamfer)
+LEG_TILT = 5.0  # degrees the open legs tilt the case (user, Dec 17, the coupon printed: 3° was an estimate, 3 to 6
+# is right, the shorter the leg the stronger; 5: the arms need the length, see arm_len)
+LEG_LEAN = 1.0  # open, the leg leans this far past plumb on the desk (foot behind the hinge: the weight holds it on its
+# stop). User, Dec 17: lean back less, the force more vertical; H1 leaned 2 (5 past square at 3° tilt)
+FOLDING_LEG = FoldingLeg(  # PETG + silicone cap, at both rear corners (plan items 25-27; second try Dec 17, the coupon printed)
+    width=13.7,  # the 17.75 from the CB's room (x 129.1) to the side face, all of it (user, Dec 17): the pocket 14.1, the holes
+    # 8.45 each side of its middle: 0.1 into the CB's room (no wall there, user), 0.95 to the side face (at least 0.8, user)
     thick=5.0,  # the axis 2.5 up: 0.9 of wall under the holes; beside the CB 6.5 of case: 1.1 over the pocket
-    reach=9.5,  # 3° (user, Dec 16) over the 163 from the front strips to the foot: 8.5, plus the strips' 1.0
-    past=5.0,  # open past square, on its stop (user, Dec 17: yes)
+    reach=round(163 * math.tan(math.radians(LEG_TILT)) + 1.0, 2),  # over the 163 from the front strips to the foot, plus the strips' 1.0
+    past=LEG_TILT + LEG_LEAN,  # open past square to the underside, on its stop
+    cap=1.2,  # silicone 50A (user, Dec 17: TPU gave no grip and peeled off; a friend's 50A sample: grippy, squishy enough)
+    cap_wall=1.0,  # cast onto a tenon 3.0 long: 1.2 at the end, 1.0 on the sides and inner face
+    tenon_hole=(6.0, 1.4),  # one slot through the tenon (user, Dec 17: small round holes print off size): 0.8 of tenon each side
+    cap_round=0.6,  # the end's edge the open leg stands on, rounded (user, Dec 17: "slightly")
     peg=3.0,  # user, Dec 17: 2 might be too little, 2.5 or 3
-    arm=1.2,  # the hinge's arms: bend in 1.0 (the pegs) to put the leg in
-    spring=0.8,  # the click (user, Dec 17: the middle a spring giving along y, notches in the pocket's rear face and
-    # ceiling): its wall 2 lines thick; the coupon also has 0.6 and 1.0 (LEG_SPRINGS)
-    ridge_out=0.45,  # the ridge 0.45 out of the round end, pressed 0.35 in between the notches (about 1.7 N at 0.8)
+    peg_in=1.3,  # user, Dec 17 (printed): too short, too much chamfered, almost straight: 1.1 straight (H1: 0.5)
+    chamfer=0.2,
+    peg_flat=0.6,  # the bottom as printed cut flat (user, Dec 17: room for the wave overhang): at 1.6, a layer's top
+    arm=1.5,  # user, Dec 17: the arms too bendy. 1.5 over 11.0: as stiff as H1's, but bent 1.3 (H1 1.0) at 2.3 % strain;
+    arm_len=11.0,  # stiffer over this length strains PETG past ~2.5 %. What holds the leg now are the straight pegs
+    slot=1.6,  # the arm bends in 1.3: the pegs clear the walls (a pinch from both sides below the case)
+    spring=1.0,  # the click: H1's 1.0 the user's best (Dec 17); the middle 7.5 (H1 7.4): the same click. The coupon also has 1.2
+    ridge_out=0.45,  # the ridge 0.45 out of the round end, pressed 0.35 in between the notches
     ride=0.35,
     finger=(10.0, 3.0),  # a scoop in front of the folded leg to open it (user, Dec 17): width, depth
 )
-LEG_SPRINGS = (0.6, 0.8, 1.0)  # the coupon's legs: which click is right (Dec 17)
+LEG_SPRINGS = (1.0, 1.2)  # the coupon's legs (Dec 17, second coupon): H1's 1.0 click, and a firmer one
+LEG_HOLE_WALLS = (-0.1, 0.95)  # the coupon's case past the holes as at the right rear corner: open into the CB's room, 0.95 to the side face
 WALLS = Walls(rear=1.65, floor=2.15, edge=1.0, round=1.0, rim=1.0)  # the rear: from the USB-C's room (the
 # receptacle's mouth 1.8 behind the rear face; user, Dec 15: 0.4 less than 2.05, no overmold recess: it doesn't
 # print well), all of it the rear panel's recess there. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its
@@ -1270,11 +1284,11 @@ if __name__ == "__main__":
     show(*objs, names=list(names), colors=list(cols), alphas=list(alphas))
 
 # %% Legs coupon
-# Legs coupon (plan H1, user Dec 17: a coupon first): a block of case with one folding leg's pocket and one strip's
-# slot (legs.coupon: the strip's block 3.3 thick as under the USB-C, the leg's 6.5 as beside the CB), printed on its
-# underside; the strip (TPU, tabs down); a leg for each of LEG_SPRINGS (PETG, its pad TPU: one object, the pad on
-# the second filament). Shown in the coupon's frame: the strip in its slot, the leg folded and open (see-through).
-# Exported (EXPORT_LEGS) into 3D-models/tests/T420
+# Legs coupon (plan H, user Dec 17: a coupon first; second coupon Dec 17): a block of case with one folding leg's
+# pocket and one strip's slot (legs.coupon: the strip's block 3.3 thick as under the USB-C, the leg's 6.5 as beside the
+# CB), printed on its underside; a leg for each of LEG_SPRINGS (PETG; and with a TPU cap, 2 filaments); the molds (PETG, open up): the strips' (5, the
+# keyboard's) and the caps' (2 legs). Shown in the coupon's frame: the strip in its slot, the leg folded and open
+# (see-through), its cap; beside it the cap's mold with a leg in it. Exported (EXPORT_LEGS) into 3D-models/tests/T420
 if __name__ == "__main__":
     from dataclasses import replace
 
@@ -1286,16 +1300,22 @@ if __name__ == "__main__":
     from rethink_case.legs import coupon, coupon_strip_at
     from rethink_case.printing import SLICER_PARTS
 
-    block = coupon(STRIP, FOLDING_LEG)
+    block = coupon(STRIP, FOLDING_LEG, hole_walls=LEG_HOLE_WALLS)
     strip_at = coupon_strip_at(STRIP, FOLDING_LEG)
-    body, pad = FOLDING_LEG.body(), FOLDING_LEG.pad_part()  # two bodies, touching (the slicer's beam interlocking joins them)
+    body, cap = FOLDING_LEG.body(), FOLDING_LEG.cap_part()
+    cap_mold, strip_mold = FOLDING_LEG.mold(), STRIP.mold()
     bb = block.bounding_box()
     print(f"coupon {bb.size.X:.1f} x {bb.size.Y:.1f} x {bb.size.Z:.1f}, {block.volume / 1000:.1f} cm3, valid {block.is_valid}; "
-          f"leg {FOLDING_LEG.length:.2f} from its axis, {FOLDING_LEG.reach} under the underside open; strip needs {STRIP.needs:.1f} of case")
+          f"leg {FOLDING_LEG.length:.2f} from its axis, {FOLDING_LEG.reach} under the underside open ({LEG_TILT:g}°), "
+          f"its cap {cap.volume:.0f} mm3; strip needs {STRIP.needs:.1f} of case, {STRIP.part().volume:.0f} mm3")
+    pitch = 2 * (FOLDING_LEG.width / 2 - FOLDING_LEG.cap_inset + 3.0)  # mold()'s cavities (side 3.0)
+    in_mold = Pos(80 - pitch / 2, 0, 1.2) * FOLDING_LEG.in_mold()  # the first cavity, the floor 1.2
     show(
-        block, strip_at * STRIP.part(), *(FOLDING_LEG.pose(a) * p for a in (0, FOLDING_LEG.open_angle) for p in (body, pad)),
-        names=["coupon", "strip", "leg folded", "pad folded", "leg open", "pad open"],
-        colors=["khaki", "dimgray", "steelblue", "dimgray", "steelblue", "dimgray"], alphas=[1, 1, 1, 1, 0.35, 0.35],
+        block, strip_at * STRIP.part(), *(FOLDING_LEG.pose(a) * p for a in (0, FOLDING_LEG.open_angle) for p in (body, cap)),
+        Pos(80, 0, 0) * cap_mold, in_mold * body, in_mold * cap,
+        names=["coupon", "strip", "leg folded", "cap folded", "leg open", "cap open", "cap mold", "leg in the mold", "cap in the mold"],
+        colors=["khaki", "dimgray", "steelblue", "dimgray", "steelblue", "dimgray", "khaki", "steelblue", "dimgray"],
+        alphas=[1, 1, 1, 1, 0.35, 0.35, 0.5, 1, 1],
     )
 
     EXPORT_LEGS = True  # a file changes only when the geometry did
@@ -1306,15 +1326,26 @@ if __name__ == "__main__":
         strip = STRIP.printed()
         strip.label = f"T420 strip {STRIP.length:g}"
         export(Compound(label=strip.label, children=[strip]), TRY / f"T420_strip_{STRIP.length:g}", formats=("step", "3mf"))
-        for old in sorted(TRY.glob("T420_folding_leg_arm_*")):  # the first try's legs (the click on the pegs' ends)
-            old.unlink()
-            print(f"  {old.name}: removed")
+        stale = [f"T420_folding_leg_spring_{s:.1f}" for s in (0.6, 0.8, 1.0)] + ["T420_folding_leg_cap_spring_0.8"]
+        for stem in stale:  # our own earlier exports: the first coupon's legs (TPU pad), the second's first 0.8
+            for suffix in (".step", ".3mf"):
+                old = TRY / f"{stem}{suffix}"
+                if old.exists():
+                    old.unlink()
+                    print(f"  {old.name}: removed")
         for spring in LEG_SPRINGS:
-            bodies = []
-            for name, shape in replace(FOLDING_LEG, spring=spring).printed().items():
+            leg = replace(FOLDING_LEG, spring=spring).printed()
+            leg.label = f"T420 folding leg cap spring {spring:.1f}"
+            export(Compound(label=leg.label, children=[leg]), TRY / f"T420_folding_leg_cap_spring_{spring:.1f}", formats=("step", "3mf"))
+            bodies = []  # the same with its cap printed in TPU (user, Dec 17: until the silicone comes): one object, 2 filaments
+            for name, shape in replace(FOLDING_LEG, spring=spring).printed(cap=True).items():
                 shape.label = name
                 bodies.append(shape)
-            export(Compound(label=f"T420 folding leg spring {spring:.1f}", children=bodies), TRY / f"T420_folding_leg_spring_{spring:.1f}", formats=("step", "3mf"), parts=SLICER_PARTS)
+            label = f"T420 folding leg tpu cap spring {spring:.1f}"
+            export(Compound(label=label, children=bodies), TRY / label.replace(" ", "_"), formats=("step", "3mf"), parts=SLICER_PARTS)
+        for name, mold in ((f"T420_strip_mold_{STRIP.length:g}", strip_mold), ("T420_leg_cap_mold", cap_mold)):
+            mold.label = name.replace("_", " ")
+            export(Compound(label=mold.label, children=[mold]), TRY / name, formats=("step", "3mf"))
 
 # %% Export
 # Export (STEP and 3MF), turned for printing and on the bed. Into 3D-models/release/T420: the case at each of ANGLES
