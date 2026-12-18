@@ -201,7 +201,7 @@ class FoldingLeg:
     ridge_w: float = 5.0  # its length along x
     ride: float = 0.35  # how far the arc presses it in between the notches
     seat: float = 0.05  # in a notch it is still pressed in this much (no play)
-    gap: float = 0.2  # the leg to the pocket's walls, each side
+    gap: float = 0.1  # the leg to the pocket's walls, each side
     gap_end: float = 0.3  # in front of the leg's farthest point (the foot's corner as it swings)
     gap_top: float = 0.4  # over the folded leg
     hole_gap: float = 0.1  # a hole's radius over the peg's, and its bottom past the peg's end
