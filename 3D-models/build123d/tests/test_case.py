@@ -66,7 +66,8 @@ def test_t420_underside_edge_chamfered(case):
 def test_t420_outline_is_the_prototypes(case):
     """Walls' defaults give the prototype's 293.7 wide around the same rooms; 6.6 deeper (176.2: the CB 6 further
     back, user Dec 10: its battery connector behind the keyboard's rear strip; the rear wall 0.6 thicker for the
-    rear panel). 13.55 high: the floor 2.15 (user, Dec 10: thicker; the AB bar's sockets under it). The
+    rear panel). 13.55 high: the floor 2.15 (user, Dec 10: thicker; the AB bar's sockets under it; Dec 18: 1.8 under the
+    battery, 0.35 lower). The
     prototype's 13.75 was set by its screw heads (2 mm into the posts, now 3), then by the CB's USB-C and the AB's
     FFC guide (now pockets)."""
     assert case.extent == pytest.approx((-146.85, 146.85, -155.0, 20.8), abs=0.01)  # Dec 15: the rear face 0.4 nearer the CB
@@ -74,13 +75,13 @@ def test_t420_outline_is_the_prototypes(case):
 
 
 def test_t420_bottom_is_set_by_the_lowest_room(case):
-    """2.15 of floor under the battery's hole (its bottom 0.5 higher than the prototype's); the screw heads, the
+    """1.8 of floor under the battery's hole (its bottom 0.15 higher than the prototype's; user, Dec 18); the screw heads, the
     CB's USB-C pocket and the AB's FFC guide pocket (0.8 of floor under each) need less."""
     assert case.set_by == "battery"
     assert case.bottom_z(0, 0) == pytest.approx(-7.55, abs=1e-3)
     assert case.lowest["adapter board: FFC guide"] == pytest.approx(-5.66 - case.walls.pocket_floor, abs=1e-3)
     assert case.lowest["control board: USB-C"] == pytest.approx(-5.905 + 1.5 - case.walls.pocket_floor, abs=1e-3)  # the CB 1.5 up
-    assert case.lowest["battery"] == pytest.approx(-5.40 - case.walls.floor, abs=1e-3)
+    assert case.lowest["battery"] == pytest.approx(-5.75 - case.walls.floor, abs=1e-3)  # Dec 18: 0.35 lower, floor 1.8
     bottom = case.bottom_z(0, 0)
     for bay in case.spec.bays:  # every room has its floor, every pocket its pocket floor
         assert bay.keepout(case.up, pockets=False).bounding_box().min.Z - bottom >= case.walls.floor - 1e-6, bay.name
@@ -150,11 +151,12 @@ def test_t420_case_has_its_lips(case):
 
 
 def test_t420_battery_reaches_the_rear_strip(case):
-    """0.5 higher than the prototype's (user, Dec 9): its cell and margin 0.55 under the rear strip (2.1), its
-    swell room reaches into the keyboard's room there: no case left between them."""
+    """0.15 higher than the prototype's (user, Dec 9: 0.5; Dec 18: 0.35 lower, under the keyboard's cables' bracket):
+    its cell and margin 0.9 under the rear strip (2.1), its swell room reaches into the keyboard's room there: no
+    case left between them."""
     battery = next(b for b in case.spec.bays if b.name == "battery")
     cell = battery.shape().bounding_box()
-    assert 2.1 - (cell.max.Z + battery.part.margin) == pytest.approx(0.55, abs=1e-3)
+    assert 2.1 - (cell.max.Z + battery.part.margin) == pytest.approx(0.9, abs=1e-3)
     assert (battery.keepout(case.up) & case.rooms["keyboard"]).volume > 0
     assert not [layer for layer in case.layers if layer.under == "battery"]
     assert case.thin_walls() == []
@@ -583,7 +585,48 @@ def test_t420_cable_channels(case):
         assert not bar.is_inside(Vector(x, y, top - BAR_SKIN - 0.2)) and bar.is_inside(Vector(x, y, top - BAR_SKIN / 2)), name
         assert not bar.is_inside(Vector(x, rib, board.center().Z)), name  # through the rib: it bridges the cables
     names = {r.name for r in case.keyboard.spec.room}
-    assert {"cables under the plate", "cables up the step", "cables' bracket under the rear strip"} <= names
+    assert {"cables under the plate", "cables up the step 1", "cables' bracket under the rear strip"} <= names
+
+
+def test_t420_battery_bar_under_the_keyboards_cables(case):
+    """The keyboard's cables measured (user, Dec 17): they slope up the step over the battery bar's front, the
+    bracket over its middle. The bar stays flat (it prints on its top face), 0.15 under the lowest of their rooms
+    over it, in front of the envelope and behind the plate's rear edge on the way in. The cell under the bracket (user,
+    Dec 18: 1.1 thick, the battery 0.35 lower), the envelope cut BAR_GAP under it."""
+    from build123d import Part
+
+    from rethink_case.keyboard import _prism
+
+    kb = case.keyboard
+    bar = case.bars["battery: bar"]
+    b = bar.bounding_box()
+    over = [r for r in kb.spec.room if r.name.startswith(("cables up the step", "cables' bracket"))]
+    hit = [r for r in over if min(y for _, y in r.points) < b.max.Y and max(y for _, y in r.points) > b.min.Y]
+    assert b.max.Z == pytest.approx(min(r.z0 for r in hit) - 0.15, abs=1e-3)
+    envelope, battery = case.bars["battery: envelope"], next(b for b in case.spec.bays if b.name == "battery")
+    for r in over:
+        room = Part(_prism(r.face(), r.z0 - 0.1, r.z1).wrapped)
+        assert (bar & room).volume < 1e-6 and (envelope & room).volume < 1e-6, r.name
+        assert (battery.shape() & Part(_prism(r.face(), r.z0, r.z1).wrapped)).volume < 1e-6, r.name  # the cell (Dec 18)
+    assert b.min.Y == pytest.approx(-26.3 + 1.5 + BAR_GAP, abs=1e-3)  # the plate's rear edge, slid back
+
+
+def test_t420_drain_slots(case):
+    """Under the plate's cutouts at its front edge (user, Dec 17): a slot straight down through the floor, open into
+    the pocket up to the plate's top, the lip over it closed (not seen from the top)."""
+    from rethink_case.cases.t420 import DRAIN
+    from rethink_case.keyboards.t420 import DRAINS, WIDTH
+
+    body = case.body
+    for x0, x1, edge in DRAINS:
+        x, y = (x0 + x1) / 2 - WIDTH / 2, edge - 1.0
+        bottom = case.bottom_z(x, y)
+        for z in (bottom + 0.2, bottom + 3.0, 0.0, 2.2):
+            assert not body.is_inside(Vector(x, y, z)), (x0, z)
+        assert body.is_inside(Vector(x, y, 2.5)) and body.is_inside(Vector(x, y, 5.0)), x0  # the lip over it
+        assert not body.is_inside(Vector(x, edge + DRAIN[1] - 0.2, -1.0)), x0  # under the plate's edge
+        for side in (x0 - DRAIN[0] - 0.3, x1 + DRAIN[0] + 0.3):
+            assert body.is_inside(Vector(side - WIDTH / 2, y, -3.0)), (x0, side)  # only as wide as asked
 
 
 def test_t420_flat_bay(case):
@@ -1014,7 +1057,7 @@ def test_t420_inside_corners_rounded(case):
             for radius in level:
                 level[radius] += abs(a.Radius() - radius) < 1e-6 and abs(a.Axis().Direction().Z()) < 1e-6
     fades = sum(f.geom_type == GeomType.EXTRUSION for f in case.rounded.faces())  # where a chain ends in sight
-    assert case.walls.rim == 1.0 and len(tori) >= 30 and up >= 10 and level[1.0] >= 35 and level[0.5] >= 20 and fades >= 19  # Dec 15: 37 (the stop's level and the lip's slope gone); Dec 17: fades 19 (the battery's hole 11.8 right, the flat bay a channel)
+    assert case.walls.rim == 1.0 and len(tori) >= 30 and up >= 10 and level[1.0] >= 31 and level[0.5] >= 20 and fades >= 19  # Dec 15: 37 (the stop's level and the lip's slope gone); Dec 17: fades 19 (the battery's hole 11.8 right, the flat bay a channel); Dec 17: 32 (the keyboard's cables measured: other levels; the drains change none); Dec 18: 31 (the battery 0.35 lower)
     from OCP.BRepCheck import BRepCheck_Analyzer
 
     assert BRepCheck_Analyzer(case.cut.wrapped).IsValid()

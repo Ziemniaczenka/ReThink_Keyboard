@@ -104,7 +104,7 @@ from rethink_case.case import BAR_GAP, BarSpec, Bay, Case, CaseSpec, Feet, Profi
 from rethink_case.clearance import BOARD, KEYBOARD  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import Prism, box, filleted, rounded  # noqa: E402
-from rethink_case.keyboards.t420 import t420  # noqa: E402
+from rethink_case.keyboards.t420 import DRAINS, WIDTH, t420  # noqa: E402
 from rethink_case.legs import FoldingLeg, Strip  # noqa: E402
 from rethink_case.logo import Logo, logo_faces  # noqa: E402
 from rethink_case.moves import Slide  # noqa: E402
@@ -140,8 +140,9 @@ CONTROL_BOARD_AT = Pos(87.45, 4.25, 0.0)  # the board frame's origin: the middle
 # back than the prototype's (user, Dec 10: room for the windows and the button; Dec 10 again: its battery connector
 # behind the keyboard's rear strip, which ends at 1.75 on its way in), 1.5 higher (user, Dec 10: up to the plate's
 # thickness, 1.85; the CB bar's top stays 0.2 under the rear strip): the USB-C higher in the rear face
-BATTERY_AT = Pos(-5.75, 7.0, -5.25)  # the battery frame's origin: the middle of its bottom face. 0.5 higher than the
-# prototype's (user, Dec 9): its cell and margin 0.55 under the rear strip, its swell room reaches 0.35 into the
+BATTERY_AT = Pos(-5.75, 7.0, -5.6)  # the battery frame's origin: the middle of its bottom face. 0.15 higher than the
+# prototype's (user, Dec 9: 0.5 higher; Dec 18: 0.35 lower again, a floor of 1.8 under it, its top under the keyboard's
+# cables' bracket): its cell and margin 0.55 under the rear strip, its swell room reaches 0.35 into the
 # keyboard's model there (the real keyboard has about 1 mm of cutout underneath). At the hole's right end (its cable
 # towards the CB) and rear (its cable's way to the CB's connector short): the hole's rear as far back as the CB's room.
 # 11.8 further right than till Dec 17 (-17.55; user, Dec 17: as close to the PicoBlade as it goes): the hole's right
@@ -188,6 +189,10 @@ FINGER = 10.0  # the cutouts to lift a bar by (user, Dec 10: a finger, open up t
 FINGER_R = 0.5  # their corners, seen from above (user, Dec 11: smaller: a big one left slivers where it met the bar)
 UNDER = 1.0  # how far they go under the bar (user, Dec 11: more than FINGER_R, the walls cross the bar's edge straight)
 FFC_FLOOR = 2.0  # the FFC cables' tunnel goes down to this over the underside (user, Dec 10: 1 to 2; Dec 11: 2)
+DRAIN = (1.0, 0.75, 1.6)  # the drain slots (user, Dec 17: margins fine): this much wider than the plate's cutout each
+# side, under the plate behind its front edge, forward into the case's front wall past the gap (2.5 in all, user Dec
+# 18: 3.65 too much); pills seen from above (user, Dec 18: round ends); up to the plate's top
+# (an opening about 2 high into the pocket, under the lip: not seen from the top; the palm rest gets thinner later)
 AB_LIP = 2.0  # the strip over the AB's front edge: open up to the keyboard's plate where the plate is over it, else
 # as high as the rest (user, Dec 13: one ceiling over all of the AB)
 PANEL = 2.0  # the CB's top panel: its thickness, in a pocket in the case's top (user, Dec 15: 1.6 bent and bulged out
@@ -295,10 +300,10 @@ FOLDING_LEG = FoldingLeg(  # PETG + silicone cap, at both rear corners (plan ite
 )
 LEG_SPRINGS = (1.0, 1.2)  # the coupon's legs (Dec 17, second coupon): H1's 1.0 click, and a firmer one (user, Dec 17: both work well)
 LEG_HOLE_WALLS = (-0.05, 0.8)  # the coupon's case past the holes as at the right rear corner: open into the CB's room, 0.8 to the side face
-WALLS = Walls(rear=1.65, floor=2.15, edge=1.0, round=1.0, rim=1.0)  # the rear: from the USB-C's room (the
+WALLS = Walls(rear=1.65, floor=1.8, edge=1.0, round=1.0, rim=1.0)  # the rear: from the USB-C's room (the
 # receptacle's mouth 1.8 behind the rear face; user, Dec 15: 0.4 less than 2.05, no overmold recess: it doesn't
 # print well), all of it the rear panel's recess there. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its
-# underside (-2.9). The underside's edge chamfered (user, Dec 11: 1.0, a chamfer prints better than a fillet). The
+# underside (-2.9); 1.8 under the battery (user, Dec 18: the battery 0.35 lower, the case's bottom where it was). The underside's edge chamfered (user, Dec 11: 1.0, a chamfer prints better than a fillet). The
 # convex corners inside rounded 1.0 (0.5 where a wall is short; user, Dec 13: round the bars and the FFC tunnel), the
 # level edges where a floor drops down a wall 1.0, 0.5 where that doesn't fit (user, Dec 13: not a ceiling's, not
 # where a bar sits; at least 0.5, 1 where it fits; a 1.0 step all round)
@@ -564,7 +569,10 @@ def battery_envelope(kb, cell: Battery, home: tuple[float, ...]):
     k = (at * cell.keepout()).bounding_box()
     low = z0 - 1.0 if cell.thickness >= BIGGEST.thickness - 1e-6 else k.min.Z  # through, or on a floor
     pocket = box("cell", k.min.X, k.min.Y, k.max.X, k.max.Y, low, top + 1.0)
-    return Part(Compound([solid]).wrapped) - [_extruded(pocket), cable_slot(cell, x1 - g, y0 + g, top)]
+    # the keyboard's cables' bracket over it (user, Dec 18: the cell under it, the envelope cut BAR_GAP under it)
+    over = [r for r in kb.spec.room if r.name.startswith(("cables' bracket", "cables up the step"))]
+    over = [_extruded(Prism(r.name, r.points, r.z0 - BAR_GAP, top + 1.0)) for r in over]
+    return Part(Compound([solid]).wrapped) - [_extruded(pocket), cable_slot(cell, x1 - g, y0 + g, top), *over]
 
 
 def cable_slot(cell: Battery, x1: float, y0: float, top: float):
@@ -590,11 +598,23 @@ def cable_slot(cell: Battery, x1: float, y0: float, top: float):
     return u
 
 
+def battery_bar_top(kb, front: float, back: float) -> float:
+    """z of the battery bar's top: 0.15 under the room of the keyboard's cables' bracket, and under their room up
+    the step where it is over the bar, front..back (measured, user Dec 17: they slope up over its front; the stairs
+    of their room). Flat: it prints on its top face (a notch in it would be a long bridge)."""
+    rooms = [_room(kb, "cables' bracket")]
+    for s in kb.spec.room:
+        ys = [y for _, y in s.points]
+        if s.name.startswith("cables up the step") and min(ys) < back and max(ys) > front:
+            rooms.append(s)
+    return min(r.z0 for r in rooms) - 0.15
+
+
 def battery_bar_front(kb, home: tuple[float, ...]) -> float:
-    """y of the battery bar's front: STRAP in front of the envelope, behind where the keyboard's cables come up
-    the step."""
-    step = _room(kb, "cables up the step")
-    return max(home[1] - STRAP, max(y for _, y in step.points) + BAR_GAP)
+    """y of the battery bar's front: STRAP in front of the envelope, behind the plate's rear edge on the keyboard's
+    way in (slid back; the old full-height room of the cables up the step ended there too)."""
+    edge = max(y for _, y in _block(kb, "plate").points) + kb.spec.removal[0].vector[1]
+    return max(home[1] - STRAP, edge + BAR_GAP)
 
 
 def battery_parts(kb, bay, home: tuple[float, ...], right_x: float) -> tuple[BarSpec, BarSpec]:
@@ -614,10 +634,9 @@ def battery_parts(kb, bay, home: tuple[float, ...], right_x: float) -> tuple[Bar
         pocket=(envelope,),  # the hole is its room: nothing more
         lifts=False,  # it comes out with the cell: forward, then up
     )
-    bracket = _room(kb, "cables' bracket")
     back = y0  # against the envelope (BAR_GAP)
     front = battery_bar_front(kb, home)
-    top = bracket.z0 - 0.15
+    top = battery_bar_top(kb, front, back)
     base = top - BAR
     strip = _block(kb, "rear strip").z0 - KEYBOARD.floor
     lx, rx, mid = x0 - CLEAR - HALF, right_x, (front + back) / 2
@@ -1035,6 +1054,18 @@ def _lip_front(kb) -> float:
     return max(y for _, y in keys.points) + back + KEYBOARD.side
 
 
+def drains(kb) -> tuple[tuple[str, Prism], ...]:
+    """The drain slots (user, Dec 17): where the plate's rim is cut away at its front edge (DRAINS), the water runs
+    forward over the edge, then down: a slot from DRAIN[1] under the plate to DRAIN[2] into the front wall, straight
+    down through the case's floor, up to the plate's top. The lip over it stays: not seen from the top."""
+    wider, under, into = DRAIN
+    top = _block(kb, "plate").z1
+    return tuple(
+        (f"drain, {side}", rounded(f"drain, {side}", x0 - wider - WIDTH / 2, edge - KEYBOARD.side - into, x1 + wider - WIDTH / 2, edge + under, -30.0, top, 99.0))
+        for side, (x0, x1, edge) in zip(("left", "right"), sorted(DRAINS))
+    )
+
+
 def channels(kb, cb, ab, battery, base: float, bottom: float, up, store: float) -> tuple[tuple[str, Prism], ...]:
     """The FFC cables from the AB's rear edge to the CB's front: under the AB bar's cutout, then a tunnel under
     the plate and the CB bar down to FFC_FLOOR over the underside (user, Dec 10: room for them under the bars;
@@ -1144,7 +1175,7 @@ def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     ffc = _ffc_way(ab_bay, "FH34SRJ")
     cb_bar = control_board_bar(kb, cb_bay, (pin_x, left_y), (pin_x + TAB, hy0))  # clear of the battery bar's right end
     bars = (cb_bar, envelope, battery_bar, adapter_board_bar(kb, ab_bay, ffc[1], up), *panels)
-    cuts = channels(kb, cb_bay, ab_bay, battery_bay, base, bottom, up, battery_bar_front(kb, home) + SKIRT)
+    cuts = channels(kb, cb_bay, ab_bay, battery_bay, base, bottom, up, battery_bar_front(kb, home) + SKIRT) + drains(kb)
     profile = front_profile(kb, **PROFILE) if PROFILE else None
     flat = tuple(Frames.printed_on(0.0, on).print_up)  # the pins are placed for the flat case: the same at every angle
     return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, FEET, profile, logo=LOGO_BOTTOM, pin_up=flat, sharp=SHARP))

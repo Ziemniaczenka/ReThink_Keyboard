@@ -15,9 +15,10 @@ TO CHECK on the real keyboard with the fit gauge.
     extras      the prototype's: 0.2 over the case's tongue in the slot (the gaps give 0.05), 1.5 round
                 the TrackPoint's shield (its legs), Ø7 round the posts (in case they're a bit off)
     room        open over the rim and the keys (the case covers only the tabs and the rear strip); the
-                keyboard's cables underneath (CABLES_*, BRACKET: a template to fill in from the real keyboard):
-                under the plate round the TrackPoint and the connector, up the step to the rear strip, the
-                bracket at their end under the rear strip
+                keyboard's cables underneath (CABLES_*, SLOPE, BRACKET_*: measured by the user, Dec 17, with
+                margins): under the plate round the TrackPoint and the connector, up the step to the rear strip
+                at a slope (stairs), the bracket at their end under the rear strip
+    drains      DRAINS: where the plate's rim is cut away at its front edge (the case's drain slots)
     way in      the rear first, tilted, the top bar's slot onto the case's tongue and the rear strip under the
                 rear lip, as deep as it goes (1.5 back); dropped flat; slid 1.5 forward, the tabs under the
                 front lip; screwed from below. The way out backwards: back 1.5, then the front up (PIVOT,
@@ -79,20 +80,55 @@ OPEN_OVER_KEYS = _x((  # the plate's outline without its tabs, from the keys' re
     (233.5, -124.6), (167, -124.6), (167, -145), (92, -145), (92, -124.6), (0, -124.6),
 ))  # fmt: skip
 # The keyboard's cables underneath (user, Dec 10: from the TrackPoint and the connector to the keyboard's rear; one
-# FPC thick under the plate; at an angle up the step from the plate to the rear strip, taller there; a bracket 1.5
-# thick at their end, under the rear strip). The prototype had a room 1.5 deep for all of it. A TEMPLATE TO FILL IN
-# from the real keyboard (x from the plate's left edge, y from its rear edge, as above); till then the prototype's
-# outlines, less deep under the plate.
-CABLES_UNDER_PLATE = (  # their outline under the plate (the prototype's: round the TrackPoint and the connector)
-    (107.5, -117.8), (175.7, -117.8), (175.7, -24.8), (107.5, -24.8),
+# FPC thick under the plate; at an angle up the step from the plate to the rear strip; a bracket 1.5 thick at their
+# end, under the rear strip). Measured by the user, Dec 17 (a photo of the underside; x from the plate's left edge, y
+# from its rear edge, as above). Rough, and they differ between keyboards: the rooms MARGIN bigger all round than
+# measured (user, Dec 17); the thicknesses already have their margin (user, Dec 18).
+MARGIN = 1.0  # round the measured outlines
+DEPTH_MARGIN = 0.0  # under the measured thicknesses (user, Dec 18: none, the measured ones have it; Dec 17: 0.3)
+CABLE = 0.5  # the cables' thickness, everywhere ("at most")
+CABLES_UNDER_PLATE = (  # their outline under the plate (the prototype's, round the TrackPoint and the connector: it
+    (107.5, -117.8), (175.7, -117.8), (175.7, -24.8), (107.5, -24.8),  # covers the measured cables with room)
 )  # fmt: skip
-CABLES_DEPTH = 1.0  # the room under the plate: one FPC (about 0.2) and room round it (rough: TO MEASURE)
-CABLES_STEP = (-29.0, -24.8)  # y: where they go up round the plate's rear edge (-26.3) to the rear strip: the
-# room there is their full height, from CABLES_DEPTH under the plate up to the rear strip (TO MEASURE)
-BRACKET = (  # the bracket at their end, under the rear strip (the prototype's channel there: TO MEASURE)
-    (95.1, -24.8), (175.7, -24.8), (175.7, -8.5), (145.1, -8.5), (145.1, 0.1), (95.1, 0.1),
+CABLES_DEPTH = CABLE + DEPTH_MARGIN  # the room under the plate and under the rear strip
+CABLES_X = (118.0, 170.5)  # between the step and the bracket: from 14 in from its body's left end to 34 past its right
+SLOPE = (-26.3, -15.9)  # y: up the step at a slope, from CABLE under the plate at the plate's rear edge to CABLE
+# under the rear strip at the bracket's front (the user's side view; its length read from it, not measured)
+STEPS = 4  # the slope's room as stairs, each step under the slope's lowest point over it (moved MARGIN back)
+BRACKET_X = (99.0, 141.5)  # the bracket's ends, its ears included (42.5 wide; 25 from the rear tab's end, 167.7)
+BRACKET_EAR = (5.0, 10.5)  # each ear (a screw's): wide, deep from the rear edge
+BRACKET_BODY = 7.0  # the body between the ears: this much deeper; the cables leave it at its front
+BRACKET_REAR = 1.6  # the rear edge it was measured from: the rear tab's (not grown: the plate ends there)
+BRACKET_DEPTH = 1.1  # its thickness, under the rear strip (user, Dec 18: about 1 to 1.1; Dec 10: 1.5)
+
+
+def _bracket():
+    """The bracket's outline, MARGIN bigger (not past the rear edge): ears at both ends, the body deeper."""
+    (x0, x1), (w, d), m, r = BRACKET_X, BRACKET_EAR, MARGIN, BRACKET_REAR
+    ears, body = r - d - m, r - d - BRACKET_BODY - m
+    return ((x0 - m, r), (x1 + m, r), (x1 + m, ears), (x1 - w + m, ears), (x1 - w + m, body), (x0 + w - m, body),
+            (x0 + w - m, ears), (x0 - m, ears))  # fmt: skip
+
+
+def _slope(strip: float) -> tuple[Prism, ...]:
+    """The cables' room up the step: STEPS boxes from the plate's rear edge to the bracket's front (MARGIN more
+    each way), up to the rear strip's underside `strip`. The cables' underside rises from CABLE under the plate to
+    CABLE under the rear strip; moved MARGIN back and DEPTH_MARGIN down, each box's floor is its lowest point."""
+    (y0, y1), (x0, x1), m = SLOPE, CABLES_X, MARGIN
+    low, high = -CABLES_DEPTH, strip - CABLES_DEPTH
+    a, b = y0 - m, y1 + m
+    step = (b - a) / STEPS
+
+    def floor(y):  # the slope's underside, MARGIN back
+        return low + (high - low) * min(max((y - (y0 + m)) / (y1 - y0), 0.0), 1.0)
+
+    return tuple(_box(f"cables up the step {k + 1}", x0 - m, a + k * step, x1 + m, a + (k + 1) * step, floor(a + k * step), strip) for k in range(STEPS))
+
+
+DRAINS = (  # the drain slots in the laptop (user, Dec 17): the plate's rim is cut away at its front edge there, the
+    (43.0, 57.0, -124.6),  # water runs forward over the edge, then down. x0, x1 from the left edge, the plate's front
+    (243.7, 255.7, -131.6),  # edge there. The case drains them: cases/t420.py, drains()
 )  # fmt: skip
-BRACKET_DEPTH = 1.5  # its thickness (user, Dec 10)
 POSTS = ((165.7 - WIDTH / 2, -76.3), (135.0 - WIDTH / 2, -139.7))
 SLOT = (3.6, 5.6)  # under the top bar's overhang, x 21..161.7: the case's tongue goes in here
 PIVOT = (3.5, 7.5)  # y, z of the turn's axis (along X): above and behind the rear, the keyboard pushed back 1.5.
@@ -124,8 +160,8 @@ T420 = KeyboardSpec(
         Prism("open over the keys", OPEN_OVER_KEYS, 2.3, OPEN),
         _box("open over the top bar", 18, 0, 164.7, 0.75, 7.1, OPEN),
         Prism("cables under the plate", _x(CABLES_UNDER_PLATE), -CABLES_DEPTH, 0.0),
-        _box("cables up the step", min(x for x, _ in CABLES_UNDER_PLATE), CABLES_STEP[0], max(x for x, _ in CABLES_UNDER_PLATE), CABLES_STEP[1], -CABLES_DEPTH, 2.1),
-        Prism("cables' bracket under the rear strip", _x(BRACKET), 2.1 - BRACKET_DEPTH, 2.1),
+        *_slope(2.1),
+        Prism("cables' bracket under the rear strip", _x(_bracket()), 2.1 - BRACKET_DEPTH - DEPTH_MARGIN, 2.1),
     ),
     connector="connector",
     screws=("post 1", "post 2"),

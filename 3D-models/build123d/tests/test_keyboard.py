@@ -135,8 +135,33 @@ def test_t420_pocket_is_open_over_the_rim_with_a_lip_over_the_tabs(pocket):
 
 
 def test_t420_cable_room(pocket):
-    assert inside(pocket, (133.85 + LEFT, -50, -1.0))  # under the plate, around the TrackPoint
-    assert inside(pocket, (120 + LEFT, -5, 1.5), (120 + LEFT, -0.1, 1.5))  # the channel under the rear strip
+    assert inside(pocket, (133.85 + LEFT, -50, -0.5))  # under the plate, around the TrackPoint
+    assert inside(pocket, (120 + LEFT, -5, 1.5), (120 + LEFT, -0.1, 1.5))  # the bracket under the rear strip
+
+
+def test_t420_cables_measured():
+    """The user's measurements (Dec 17), with a margin of 1.0 round (the thicknesses have theirs, Dec 18). The
+    bracket 42.5 wide with its ears (5 wide, 10.5 deep from the rear tab's edge), its body 7 deeper, 1.1 thick; the
+    cables 0.5, sloping up the step from the plate's rear edge to the bracket's front: stairs whose floors stay
+    under the slope."""
+    from rethink_case.keyboards.t420 import CABLE, SLOPE
+
+    rooms = {r.name: r for r in T420.room}
+    bracket = rooms["cables' bracket under the rear strip"]
+    xs, ys = [x - LEFT for x, _ in bracket.points], [y for _, y in bracket.points]
+    assert (min(xs), max(xs), min(ys), max(ys)) == pytest.approx((98.0, 142.5, 1.6 - 10.5 - 7.0 - 1.0, 1.6))
+    assert (bracket.z0, bracket.z1) == pytest.approx((2.1 - 1.1, 2.1))
+    assert rooms["cables under the plate"].z0 == pytest.approx(-0.5)
+    stairs = [r for name, r in rooms.items() if name.startswith("cables up the step")]
+    assert len(stairs) >= 2
+    y0, y1 = SLOPE
+    for s in stairs:
+        a, b = min(y for _, y in s.points), max(y for _, y in s.points)
+        for y in (a, (a + b) / 2, b):  # the cables' underside there, the slope's: never under the floor
+            f = min(max((y - y0) / (y1 - y0), 0.0), 1.0)
+            assert s.z0 <= -CABLE + f * 2.1 + 1e-6, (s.name, y)
+    assert min(min(y for _, y in s.points) for s in stairs) == pytest.approx(y0 - 1.0)
+    assert max(max(y for _, y in s.points) for s in stairs) == pytest.approx(y1 + 1.0)
 
 
 # --- the T420: the fit gauge and the way in
