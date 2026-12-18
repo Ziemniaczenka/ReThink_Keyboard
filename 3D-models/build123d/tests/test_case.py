@@ -1,6 +1,6 @@
 """The case skeleton (M3): the T420 case, laid out as the Fusion prototype, flat and (slow: other angles are parked,
 user Dec 13) tilted, printed on its bottom or its rear (M4); its summary and crops. Its features (M5): bars, panels,
-channels, feet; its profile (M7, first try)."""
+channels, feet; its profile (M7, second try)."""
 
 import math
 import re
@@ -673,7 +673,7 @@ def test_t420_drain_slots(case):
         bottom = case.bottom_z(x, y)
         for z in (bottom + 0.2, bottom + 3.0, 0.0, 2.2):
             assert not body.is_inside(Vector(x, y, z)), (x0, z)
-        assert body.is_inside(Vector(x, y, 2.5)) and body.is_inside(Vector(x, y, 5.0)), x0  # the lip over it
+        assert body.is_inside(Vector(x, y, 2.5)) and body.is_inside(Vector(x, y, 3.8)), x0  # the lip over it (the palm rest's top 4.0)
         assert not body.is_inside(Vector(x, edge + DRAIN[1] - 0.2, -1.0)), x0  # under the plate's edge
         for side in (x0 - DRAIN[0] - 0.3, x1 + DRAIN[0] + 0.3):
             assert body.is_inside(Vector(side - WIDTH / 2, y, -3.0)), (x0, side)  # only as wide as asked
@@ -1390,18 +1390,34 @@ def test_t420_feet(case):
 
 
 def test_t420_profile(case):
-    """The top drops towards the front (2.5), more in front of the arrow keys (1.5); flat behind the opening's
-    front edge; the outer edges rounded."""
+    """The palm rest (user, Dec 18): 2.0 under the top at each stretch of the opening's front edge, a quarter
+    ellipse down to the front face; the sides 2.0 higher, dropping to the same height there; the 45° chamfer
+    between them 1.0 deep beside the keyboard, 2.0 over the palm rest; the outer edges rounded."""
     if case.spec.profile is None:
-        pytest.skip("PROFILE is off (user, Dec 10: they'll sketch a better one)")
+        pytest.skip("PROFILE is off")
     p, (x0, x1, y0, y1) = case.spec.profile, case.extent
 
     def top(x, y):
         hit = case.body & Pos(x, y, 0) * Box(0.02, 0.02, 40)
         return max(s.bounding_box().max.Z for s in hit.solids())
 
-    assert top(-100.0, p.start - 1.0) == pytest.approx(case.top, abs=0.01)
-    assert top(-100.0, y0 + 2.0) == pytest.approx(case.top - p.drop * ((p.start - y0 - 2) / (p.start - y0)) ** 2, abs=0.05)
-    assert top(-100.0, y0 + 2.0) - top(125.0, y0 + 2.0) == pytest.approx(1.5, abs=0.05)
+    def curve(x, y, kind="palm"):
+        pts = p.curve(p.start(x), case.top, y0, kind, n=400)
+        return min(pts, key=lambda q: abs(q[0] - y))[1]
+
+    palm = case.top - p.palm
+    for x, y in ((-100.0, -125.0), (0.0, -145.4), (60.0, -125.0), (120.0, -132.0)):  # each stretch, just in front of it
+        assert top(x, y) == pytest.approx(palm, abs=0.01), (x, y)
+    for x, y in ((-100.0, y0 + 15.0), (-100.0, y0 + 5.0), (0.0, y0 + 5.0), (120.0, y0 + 8.0)):
+        assert top(x, y) == pytest.approx(curve(x, y), abs=0.05), (x, y)
+    assert top(-57.0, -140.0) > curve(-80.0, -140.0) + 0.3  # eased towards the TrackPoint buttons' start
+    side = p.sides + p.chamfer
+    assert top(side + 0.4, -100.0) == pytest.approx(case.top, abs=0.01)  # the sides' level strip
+    assert top(p.sides + 0.5, -100.0) == pytest.approx(case.top - 0.5, abs=0.02)  # the chamfer beside the keyboard
+    over = curve(-140.0, -129.0) + (curve(-140.0, -129.0, "side") - curve(-140.0, -129.0)) / 4  # over the palm rest: a quarter of
+    assert top(-(p.sides - 0.5), -129.0) == pytest.approx(over, abs=0.05)  # the way up from its foot (the slope has begun)
+    assert top(side + 0.4, -140.0) == pytest.approx(curve(140.0, -140.0, "side"), abs=0.05)
+    assert top(side + 0.4, y0 + 2.0) - top(130.0, y0 + 2.0) < 0.05  # the chamfer flat at the front
+    assert top(-100.0, y0 + 0.05) == pytest.approx(p.front, abs=0.3)  # the front face up to `front` (80°: 0.05 in, 0.28 up)
     assert top(-100.0, y1 - 0.2) < case.top - 0.3  # the rear edge rounded too
     assert not case.notes

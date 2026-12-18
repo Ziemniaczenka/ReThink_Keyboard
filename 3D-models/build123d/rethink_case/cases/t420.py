@@ -83,7 +83,8 @@ Features (M5 sixth try; user Dec 10: rounded corners, the bars simpler, the batt
     channels       the FFC cables from the AB to the CB (under the AB bar, a tunnel down to 2.0 over the
                    underside all the way under the CB bar)
     feet           rubber in 2 slots along the front (the legs: off, the user sketches them)
-    profile (M7)   the palm rest lower at the front, rounded corners and edges (PROFILE: off, the user sketches it)
+    profile (M7)   the palm rest 2.0 under the top, sloping down to the front face, the sides with it, a
+                   chamfer between them; rounded corners at the opening and outer top edges (PROFILE)
 
 Putting it together (the keyboard off): the AB (down behind its place, forward 10.6, down 1.7, forward 9.4: into
 the keyboard's connector later), its bar (press the pins in). The battery in its envelope (down, back 21), its
@@ -145,6 +146,11 @@ CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whol
     # supports as bands against wave overhangs, a fork of OrcaSlicer): the walls' start, the ceilings, the top panel's
     # pocket, the PicoBlade's ceiling
     "CB ceiling": (45.0, 138.0, -3.0, 21.0, 1.95),
+    # the palm rest (user, Dec 18): the front left corner (the left keys' slope, the side and its chamfer beside the
+    # keyboard and over the palm rest, fading out to the front face, the corner's round), the middle (the TrackPoint
+    # buttons' short slope, the keys' starts eased to it beside them, the rounded corners at the opening)
+    "palm left": (-150.0, -105.0, -156.0, -112.0),
+    "palm middle": (-70.0, 40.0, -156.0, -120.0),
 }
 
 CONTROL_BOARD_AT = Pos(87.45, 4.25, 0.0)  # the board frame's origin: the middle of the board, on its top face. 6 further
@@ -337,9 +343,17 @@ WALLS = Walls(rear=1.65, floor=1.6, edge=1.0, round=1.0, rim=1.0)  # the rear: f
 # convex corners inside rounded 1.0 (0.5 where a wall is short; user, Dec 13: round the bars and the FFC tunnel), the
 # level edges where a floor drops down a wall 1.0, 0.5 where that doesn't fit (user, Dec 13: not a ceiling's, not
 # where a bar sits; at least 0.5, 1 where it fits; a 1.0 step all round)
-PROFILE = None  # M7 first try (off, user Dec 10: they'll sketch a better one): dict(drop=2.5, dip=1.5, corner=2.0,
-# edge=1.0) for the palm rest 2.5 lower at the front, 1.5 more in front of the arrow keys, the case's corners at the
-# opening rounded R2, the outer top edges R1
+PROFILE = dict(palm=2.0, front=-3.0, steep=80.0, ease=10.0, chamfer=1.0, corner=2.0, edge=1.0)  # M7 second try
+# (user, Dec 18; the first try, Dec 10, a surface dropping 2.5 with a dip at the arrows, dropped). The palm rest 2.0
+# under the case's top (4.0 over the plate's underside, the top 6.0 over it) along the opening's front edge, each
+# stretch from its own edge (the TrackPoint buttons' only 9.85 from the front face, the keys' 30.25, the arrows'
+# 23.25: the one further back eased to its neighbour over 10, beside the step), then a quarter ellipse down to -3.0
+# at the front face (user: lower than -1.5, a thinner edge; 4.55 of front face over the underside), 80° there,
+# the 1.0 round of the outer top edges turning it vertical. The sides drop to the same -3.0 from where their
+# stretch starts, a 45° chamfer between them (user: 1 into the sides, 1 into the palm rest): beside the keyboard
+# 1.0 deep, over the palm rest 2.0, flat at the front face. The sides keep 0.85 level between the chamfer and the
+# round (user: 1.0; the sides can get wider if needed). The case's corners at the opening R2 (from the first try).
+# The front face where it is (Walls.front 8.55; user: it could be longer, undecided)
 LEG_ANGLES = ()  # the rear legs Export writes, a set per angle (degrees more than kb_angle): off
 LOGO_BOTTOM = Logo(-1.1, -67.2, 121.0, up=(1.0, 1.0, 0.0))  # grooved 0.4 into the underside (user, Dec 11: a big
 # one, "stealth": the groove's ceiling prints as a bridge, a texture unlike the bed's; Dec 13: bigger, as the
@@ -1139,10 +1153,11 @@ def switch_slider(kb, bay, rear: float, hs: float) -> BarSpec:
     )
 
 
-def front_profile(kb, drop: float, dip: float, corner: float, edge: float) -> Profile:
-    """The palm rest from the keyboard opening's front edge, the dip in front of the arrow keys (from the
-    opening's corner left of them to the case's right side), the case's convex corners at the opening (the
-    opening's reflex corners in front: beside the space bar's row and left of the arrows) rounded."""
+def front_profile(kb, palm: float, front: float, steep: float, ease: float, chamfer: float, corner: float, edge: float) -> Profile:
+    """The palm rest from the keyboard opening's front edge (its room's: KEYBOARD.side out), stretch by stretch
+    (the left keys, the TrackPoint buttons, the right keys, the arrows); the sides and their chamfer from its
+    rear corners at the sides; the case's convex corners at the opening (the opening's reflex corners in front:
+    beside the TrackPoint buttons' row and left of the arrows) rounded."""
     opening = next(r for r in kb.spec.room if r.name == "open over the keys")
     pts = list(opening.points)
     area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
@@ -1153,11 +1168,18 @@ def front_profile(kb, drop: float, dip: float, corner: float, edge: float) -> Pr
             sx = math.copysign(1, (a[0] - v[0]) + (b[0] - v[0]))
             sy = math.copysign(1, (a[1] - v[1]) + (b[1] - v[1]))
             corners.append((v[0] + sx * KEYBOARD.side, v[1] + sy * KEYBOARD.side, int(sx), int(sy)))
-    start = max(y for _, y, _, _ in corners)
-    arrows = max(x for x, _, _, _ in corners)  # the opening's corner left of the arrow keys
-    side = max(x for x, _ in pts) + KEYBOARD.side
+    s = KEYBOARD.side
+    edges = sorted((min(p[0], q[0]), max(p[0], q[0]), p[1]) for p, q in zip(pts, pts[1:] + pts[:1]) if p[1] == q[1] and p[1] < -100.0)
+    starts = []
+    for i, (x0, x1, y) in enumerate(edges):  # each stretch's ends: where it meets the next, the one in front is wider
+        lo = x0 - s if i == 0 else (x0 + s if edges[i - 1][2] < y else x0 - s)
+        hi = x1 + s if i == len(edges) - 1 else (x1 - s if edges[i + 1][2] < y else x1 + s)
+        starts.append((lo, hi, y - s))
+    sides = max(x for x, _ in pts) + s
+    rear = max(y for x, y in pts if abs(x) == max(abs(q) for q, _ in pts)) + s
     plate = _block(kb, "plate")
-    return Profile(start, drop, ((arrows, side + 10.0, dip),), corners=tuple(corners), corner=corner, ledge=plate.z1, edge=edge)
+    return Profile(tuple(starts), sides, rear, palm=palm, front=front, steep=steep, ease=ease, chamfer=chamfer, corners=tuple(corners),
+                   corner=corner, ledge=plate.z1, edge=edge)
 
 
 def _lip_front(kb) -> float:
@@ -1396,7 +1418,7 @@ if __name__ == "__main__":
     body = case.body
     print(f"built in {time.time() - start:.0f} s: {len(body.faces())} faces, {body.volume / 1000:.0f} cm3")
     colors = {"keyboard": "gray", "control board": "seagreen", "battery": "orange", "adapter board": "royalblue"}
-    rows = [(body, "case", "khaki", 0.5)]
+    rows = [(body, "case", "khaki", 1)]
     rows += [(shape, name, colors.get(name, "black"), 1) for name, shape in case.parts().items()]
     if SHOW_BARS:
         rows += [(bar, name, "sandybrown", 1) for name, bar in case.bars.items()]  # "control board: bar", ...

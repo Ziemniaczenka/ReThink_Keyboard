@@ -28,9 +28,9 @@ Features (M5):
                on the panel, the socket in the case). The case gets a pocket for each (BAR_GAP all round but
                under it: it rests on the case), the pins or sockets, and the room that belongs to it
     cuts       (CaseSpec.cuts) other negatives by name: cable channels
-    profile    (Profile, M7 first try) the top in front of the keyboard: a smooth surface z = f(x, y) cut into
-               the block (dropping towards the front, dips), the case's convex corners round the keyboard's
-               opening rounded, a fillet along the outer top edges
+    profile    (Profile, M7 second try) the palm rest in front of the keyboard, the sides with it, a chamfer
+               between them (lofted sections cut from the block), the case's convex corners round the
+               keyboard's opening rounded, a fillet along the outer top edges
     feet       (Feet) what it stands on: rubber pressed into slots along the front, swappable legs at the rear
                (snap fits: the pin on the leg, the socket in the case), one set per angle: legs(angle)
     logo       (CaseSpec.logo, logo.py) grooved into the underside: a "stealth" logo (user, Dec 11)
@@ -47,7 +47,7 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from itertools import accumulate, combinations, product
 
-from build123d import Align, Box, Compound, Cylinder, Edge, Face, Kind, Location, Part, Plane, Pos, RectangleRounded, Shape, Vector, extrude, offset
+from build123d import Align, Box, Compound, Cylinder, Edge, Face, Kind, Location, Part, Plane, Pos, RectangleRounded, Shape, Solid, Vector, Wire, extrude, offset
 
 from rethink_case import cache
 from rethink_case.checks import H2D, Printer, faults, fits, overhangs, problems
@@ -194,15 +194,28 @@ class BarSpec:
 
 @dataclass(frozen=True)
 class Profile:
-    """The case's top in front of the keyboard and its outer edges (M7, first try; user, Dec 10: lower near the
-    arrows, no sharp corners round the space bar, a general fillet). A smooth surface z = f(x, y) is cut into
-    the block: from `start` to the front face the top drops `drop`, faster towards the front (u²); each dip
-    lowers it `depth` more between x0 and x1, eased in over `ease` beside them and behind them."""
+    """The palm rest and the sides in front of the keyboard (M7, second try; user, Dec 18). Each stretch of the
+    keyboard opening's front edge has the palm rest `palm` under the case's top behind it; from there a curve
+    (a quarter ellipse, level at its start) drops to `front` at the front face, `steep` degrees from level there
+    (the edge's round turns it vertical). Where two stretches meet, the one further back has its start eased to
+    the other's over `ease`, beside the step. The sides (left and right of the opening, the case's top) drop
+    with it, from where their stretch starts, to the same `front`: `palm` over the palm rest, less and less. A 45°
+    chamfer runs between them, its top edge `chamfer` out of the opening's sides, from the opening's rear corner
+    to the front: beside the keyboard the opening's wall cuts it, over the palm rest it goes down to the palm
+    rest, and it flattens out as the two meet at the front."""
 
-    start: float  # y in K: the keyboard opening's front edge (the palm rest starts here)
-    drop: float = 2.5  # how much lower the top is at the front face
-    dips: tuple[tuple[float, float, float], ...] = ()  # (x0, x1, depth) each, in K
-    ease: float = 12.0  # mm: a dip fades out over this, beside it and behind it
+    starts: tuple[tuple[float, float, float], ...]  # (x0, x1, y) each, left to right, in K: the opening's front
+    # edge (its room's), stretch by stretch: the slope starts at y
+    sides: float  # |x| of the opening's (its room's) left and right sides
+    rear: float  # y where the chamfer ends behind: the opening's rear corners at its sides
+    palm: float = 2.0  # the palm rest this much under the case's top
+    front: float = -3.0  # z where the slopes meet the front face
+    steep: float = 80.0  # their angle there, degrees from level
+    ease: float = 10.0  # mm: beside a step in the front edge
+    fade: float = 5.0  # the chamfer is gone this far behind the front face (the case's corners, 3.0 round, and the
+    # edge's round meet the palm rest's curve only)
+    chamfer: float = 1.0  # 45°: its top edge this far out of the opening's sides, its foot as far into the palm rest
+    # past them as the palm rest is lower than the chamfer's depth beside the keyboard
     corners: tuple[tuple[float, float, int, int], ...] = ()  # the case's convex corners at the opening: (x, y)
     # and which way the case lies from there (sx, sy: -1 or 1), in K
     corner: float = 2.0  # their radius, seen from above
@@ -210,16 +223,103 @@ class Profile:
     edge: float = 1.0  # the fillet along the outer top edges, the rear one too (0: none). The top panel's
     # flange (1.6) keeps 0.6 at the rear edge
 
-    def z(self, x: float, y: float, top: float, front: float) -> float:
-        """The surface's z at (x, y): over `top` behind the start (nothing is cut there)."""
-        u = min(max((self.start - y) / (self.start - front), 0.0), 1.0)
-        z = top - self.drop * u * u  # level at the start: it meets the flat top there
-        behind = _smooth(min(max((self.start - y) / self.ease, 0.0), 1.0))
-        for x0, x1, depth in self.dips:
-            beside = 1.0 - _smooth(min(max(x0 - x, x - x1, 0.0) / self.ease, 1.0))
-            z -= depth * beside * behind
-        return z
+    def start(self, x: float) -> float:
+        """The y where the palm rest's slope starts at x."""
+        for i, (x0, x1, y) in enumerate(self.starts):
+            if x0 - 1e-9 <= x <= x1 + 1e-9:
+                for j, d in ((i - 1, x - x0), (i + 1, x1 - x)):
+                    if 0 <= j < len(self.starts) and self.starts[j][2] < y and d < self.ease:
+                        return y + (self.starts[j][2] - y) * _smooth(1.0 - d / self.ease)
+                return y
+        return self.starts[0][2] if x < self.starts[0][0] else self.starts[-1][2]
 
+    def _ellipse(self, start: float, top: float, face: float) -> tuple[float, float, float]:
+        """The quarter ellipse from `start` (level, `palm` under `top`) to the front face (y `face`, z `front`,
+        `steep` there): its half axes along y and z and its angle at the front face."""
+        a, b = start - face, top - self.palm - self.front
+        k = a * math.tan(math.radians(self.steep)) / b
+        if k <= 2.0:
+            raise ValueError(f"profile: the slope from y {start:.2f} is too short to drop {b:.2f} at {self.steep}°")
+        c = 1.0 / (k - 1.0)  # cos of the angle at the front face
+        end = math.acos(c)
+        return a / math.sin(end), b / (1.0 - c), end
+
+    def curve(self, start: float, top: float, face: float, kind: str = "palm", part: str = "all", n: int = 24) -> list[tuple[float, float]]:
+        """(y, z) along the slope from `start` to the front face (y `face`): the palm rest's ("palm"), the side's
+        ("side") or the chamfer's carried on as far again past its top edge ("out": the side's height over the
+        palm rest twice). The sides come down to the palm rest `fade` in front of the face: `part` "back" is the
+        curve till there, "front" the rest (the palm rest's, across)."""
+        half_y, half_z, end = self._ellipse(start, top, face)
+        level, until = top - self.palm, face + self.fade
+        split = math.asin(min((start - until) / half_y, 1.0))
+        t0, t1 = {"all": (0.0, end), "back": (0.0, split), "front": (split, end)}[part]
+        found = []
+        for i in range(n + 1):
+            t = t0 + (t1 - t0) * i / n
+            y, z = start - half_y * math.sin(t), level - half_z * (1.0 - math.cos(t))
+            side = z + self.palm * (1.0 - _smooth(min(max((start - y) / (start - until), 0.0), 1.0)))
+            found.append((y, {"palm": z, "side": side, "out": 2.0 * side - z}[kind]))
+        return found
+
+    def section(self, x: float, start: float, top: float, face: float, kind: str = "palm", part: str = "all") -> Wire:
+        """What goes from the case at x (a closed wire in the YZ plane there): over the curve; behind its start
+        over the level (the palm rest's, or the chamfer's carried on: from the rear corners on; the side's from
+        the start); in front of the front face (the slope carried on 2.0 past it) for "all" and "front" (that
+        one from `fade` in front of the face on: behind it a wall), to `fade` in front of it for "back"."""
+        half_y, half_z, end = self._ellipse(start, top, face)
+        pts = self.curve(start, top, face, kind, part)
+        steep, high = math.radians(self.steep), top + 2.0 * self.palm + 5.0
+        at = lambda y, z: Vector(x, y, z)  # noqa: E731
+        if part == "front":
+            head = [at(pts[0][0], high), at(*pts[0])]
+        else:
+            flat = {"palm": top - self.palm, "side": top, "out": top + self.palm}[kind]
+            back = start if kind == "side" else self.rear
+            head = [at(back, high), at(start, flat)] if kind == "side" else [at(back, high), at(back, flat), at(start, flat)]
+        if part == "back":
+            tail = [at(pts[-1][0], high), head[0]]
+        else:
+            past = (pts[-1][0] - 2.0, pts[-1][1] - 2.0 * math.tan(steep))
+            tail = [at(past[0], past[1]), at(past[0], high), head[0]]
+        split = math.asin(min((start - face - self.fade) / half_y, 1.0))
+        tangent = lambda t: (0.0, -half_y * math.cos(t), -half_z * math.sin(t))  # noqa: E731
+        back = lambda: Edge.make_spline([at(*p) for p in self.curve(start, top, face, kind, "back")], tangents=[(0, -1, 0), tangent(split)])  # noqa: E731
+        front = lambda: Edge.make_spline([at(*p) for p in self.curve(start, top, face, kind, "front")], tangents=[tangent(split), tangent(end)])  # noqa: E731
+        # "all" in the same two pieces: the palm rest's front part the same curve as beside it (part "front")
+        slope = {"all": lambda: [back(), front()], "back": lambda: [back()], "front": lambda: [front()]}[part]()
+        edges = [Edge.make_line(p, q) for p, q in zip(head, head[1:])] + slope
+        edges += [Edge.make_line(p, q) for p, q in zip([at(*pts[-1])] + tail, tail)]
+        return Wire(edges)
+
+    def negatives(self, top: float, face: float, out: float) -> list[Solid]:
+        """What goes from the case: the palm rest across (a ruled loft where the start is the same, a smooth one
+        through 7 sections where it eases); each side behind `fade` in front of the face: the chamfer (ruled: the
+        palm rest's section where its foot is, the "out" one as far past its top edge) and the side's top
+        (ruled, from 1.0 inside the chamfer's top edge, where the chamfer is lower, to `out`, past the case); in
+        front of that the palm rest's curve across the side (the round of the case's corner meets one surface)."""
+        foot, edge = self.sides + self.chamfer - self.palm, self.sides + self.chamfer
+        xs = {-foot, foot}
+        for x0, x1, _ in self.starts:
+            for b in (x0, x1):
+                xs |= {v for v in (b - self.ease, b, b + self.ease) if -foot < v < foot}
+        xs = sorted(xs)
+        found = []
+        for a, b in zip(xs, xs[1:]):
+            at = [a + (b - a) * k / 6 for k in range(7)]
+            starts = [self.start(min(max(v, a + 1e-6), b - 1e-6)) for v in at]
+            if max(starts) - min(starts) < 1e-9:
+                found.append(Solid.make_loft([self.section(a, starts[0], top, face), self.section(b, starts[0], top, face)], ruled=True))
+            else:
+                found.append(Solid.make_loft([self.section(v, s, top, face) for v, s in zip(at, starts)]))
+        for sx in (-1.0, 1.0):
+            start = self.start(sx * foot)
+            pair = lambda x0, x1, k0, k1, part: Solid.make_loft(  # noqa: E731
+                [self.section(x0, start, top, face, k0, part), self.section(x1, start, top, face, k1, part)], ruled=True
+            )
+            found.append(pair(sx * foot, sx * (2 * edge - foot), "palm", "out", "back"))
+            found.append(pair(sx * (edge - 1.0), sx * out, "side", "side", "back"))
+            found.append(pair(sx * foot, sx * out, "palm", "palm", "front"))
+        return found
 
 @dataclass(frozen=True)
 class Feet:
@@ -431,20 +531,12 @@ class Case:
         return block
 
     def _profiled(self, block: Part) -> Part:
-        """The block with the Profile's surface as its top in front of `start` and its outer top edges filleted
-        (OCCT carries a fillet on round a chain of tangent edges: the rear edge too, and the panels there with
-        it). The surface meets the flat top at `start` level (zero slope): the front part is cut by it, the back
-        part stays as it is, the two are joined there (a cut across the flat top at a small angle is what OCCT's
-        booleans get wrong: nothing is cut, no error)."""
+        """The block with the Profile's palm rest, sides and chamfers (Profile.negatives) taken away and its outer
+        top edges filleted (OCCT carries a fillet on round a chain of tangent edges: the rear edge too, and the
+        panels there with it; the front face's top edge too, which turns the slopes vertical there)."""
         p, (x0, x1, y0, y1) = self.spec.profile, self.extent
-        xs = [x0 - 3.0 + (x1 - x0 + 6.0) * i / 60 for i in range(61)]
-        ys = [y0 - 3.0 + (p.start + 1.0 - y0 + 3.0) * j / 24 for j in range(25)]
-        surface = Face.make_surface_from_array_of_points([[(x, y, p.z(x, y, self.top, y0)) for y in ys] for x in xs])
-        above = extrude(surface, amount=30.0, dir=(0, 0, 1))
-        bb, big = block.bounding_box(), 1000.0
-        front = block & Pos(0, p.start - big / 2, 0) * Box(big, big, big)
-        back = block & Pos(0, p.start + big / 2, 0) * Box(big, big, big)
-        block = Part((back + (front - above)).clean().wrapped)
+        bb = block.bounding_box()
+        block = Part((block - p.negatives(self.top, y0, max(-x0, x1) + 3.0)).clean().wrapped)
         if not p.edge:
             return block
         wire, floor = self.outline.outer_wire(), bb.min.Z + 2.0
