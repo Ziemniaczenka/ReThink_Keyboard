@@ -6,6 +6,7 @@ TO CHECK on the real keyboard with the fit gauge.
 
     plate       287.7 wide; its front part 2.3 thick (rim and tabs), 5 tabs on the front edge (8 wide,
                 1.3 deep, 45-degree corners) that slide under the case's lip
+                Its front corners rounded seen from above, the keys' and the opening's too (CORNER)
     rear strip  the plate's last 28 mm: underside 2.1 higher, rim 3.6 high, a tab on the rear edge
     keys        up to 7.1, 1 mm in from the plate's edges, to 3 mm from the rear edge
     top bar     the buttons' bar behind the keys, on the left: it overhangs the rear edge by 0.75 over a slot
@@ -40,7 +41,8 @@ if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every r
 
 from build123d import Axis  # noqa: E402
 
-from rethink_case.keyboard import Keyboard, KeyboardSpec, Post, Prism, box  # noqa: E402
+from rethink_case.clearance import KEYBOARD  # noqa: E402
+from rethink_case.keyboard import Keyboard, KeyboardSpec, Post, Prism, box, filleted  # noqa: E402
 from rethink_case.moves import Slide, Turn  # noqa: E402
 from rethink_case.parts.screws import M2X5  # noqa: E402
 
@@ -129,6 +131,26 @@ DRAINS = (  # the drain slots in the laptop (user, Dec 17): the plate's rim is c
     (43.0, 57.0, -124.6),  # water runs forward over the edge, then down. x0, x1 from the left edge, the plate's front
     (243.7, 255.7, -131.6),  # edge there. The case drains them: cases/t420.py, drains()
 )  # fmt: skip
+CORNER = 1.0  # the corners of the plate's front part seen from above (user, Dec 18: the keyboard has them, about 1;
+# not modeled before): the case's walls round them get this radius. The model's own radii are the room's gap
+# (KEYBOARD.side) smaller at a convex corner, bigger at a reflex one (_front_corners): more plate than the real one
+# either way, so its room is no tighter
+
+
+def _front_corners(points, r: float = CORNER) -> tuple[float, ...]:
+    """The radius at each point of an outline (for filleted()) so that its room, KEYBOARD.side bigger, has r at each
+    corner of the front edge (y < -100) between two straight edges, neither a tab's (2 r long at least). 0 elsewhere:
+    the tabs, the rear (under the case's lips)."""
+    pts, side = list(points), KEYBOARD.side
+    area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
+    radii = []
+    for a, v, b in zip(pts[-1:] + pts[:-1], pts, pts[1:] + pts[:1]):
+        straight = all((p[0] == v[0] or p[1] == v[1]) and abs(p[0] - v[0]) + abs(p[1] - v[1]) >= 2 * r for p in (a, b))
+        turn = (v[0] - a[0]) * (b[1] - v[1]) - (v[1] - a[1]) * (b[0] - v[0])
+        radii.append((r - side if turn * area > 0 else r + side) if v[1] < -100.0 and straight else 0.0)
+    return tuple(radii)
+
+
 POSTS = ((165.7 - WIDTH / 2, -76.3), (135.0 - WIDTH / 2, -139.7))
 SLOT = (3.6, 5.6)  # under the top bar's overhang, x 21..161.7: the case's tongue goes in here
 PIVOT = (3.5, 7.5)  # y, z of the turn's axis (along X): above and behind the rear, the keyboard pushed back 1.5.
@@ -139,9 +161,9 @@ TILT = 5.0  # degrees: the prototype's 0.3 over its 3 mm deep rear lip lets it t
 T420 = KeyboardSpec(
     name="ThinkPad T420",
     blocks=(
-        Prism("plate", PLATE, 0.0, 2.3),
+        filleted("plate", PLATE, 0.0, 2.3, _front_corners(PLATE)),
         Prism("rear strip", REAR, 2.1, 3.6),
-        Prism("keys", KEYS, 2.3, 7.1),
+        filleted("keys", KEYS, 2.3, 7.1, _front_corners(KEYS)),  # the TrackPoint buttons reach the plate's front edge
         _box("top bar", 18, -3, 164.7, 0, 3.6, 7.1),
         _box("top bar: overhang", 18, 0, 164.7, 0.75, SLOT[1], 7.1),
         _box("top bar: slot's left end", 18, 0, 21, 0.75, *SLOT),
@@ -157,7 +179,7 @@ T420 = KeyboardSpec(
         *(Post(f"post {k}: room", x, y, 7.0, -3.0, 0.0) for k, (x, y) in enumerate(POSTS, 1)),  # if they're off
     ),
     room=(
-        Prism("open over the keys", OPEN_OVER_KEYS, 2.3, OPEN),
+        filleted("open over the keys", OPEN_OVER_KEYS, 2.3, OPEN, _front_corners(OPEN_OVER_KEYS)),
         _box("open over the top bar", 18, 0, 164.7, 0.75, 7.1, OPEN),
         Prism("cables under the plate", _x(CABLES_UNDER_PLATE), -CABLES_DEPTH, 0.0),
         *_slope(2.1),

@@ -19,3 +19,12 @@ shopping/
 
 # Other
 *.code-workspace
+
+# Test geometry from the case generator (fit gauges, crops of the case): made again by running the variant's file
+3D-models/tests/
+# The parts to print, made again by each variant's Export cell: prereleases, kept out of the repo for now (user, Dec
+# 13: its size). universal/ (the FFC guide) stays in
+3D-models/release/*
+!3D-models/release/universal/
+# The generator's old export folder (Dec 9-10, before release/ and tests/): safe to delete
+3D-models/ReThink_case/

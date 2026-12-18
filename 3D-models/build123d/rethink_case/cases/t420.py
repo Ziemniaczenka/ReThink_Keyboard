@@ -84,7 +84,9 @@ Features (M5 sixth try; user Dec 10: rounded corners, the bars simpler, the batt
                    underside all the way under the CB bar)
     feet           rubber in 2 slots along the front (the legs: off, the user sketches them)
     profile (M7)   the palm rest 2.0 under the top, sloping down to the front face, the sides with it, a
-                   chamfer between them; rounded corners at the opening and outer top edges (PROFILE)
+                   chamfer between them, on round the opening at the top (along the rear lip, round the top
+                   bar's notch); the opening's corners 1.0 seen from above, its edge at the palm rest rounded
+                   0.5; the outer top edges rounded (PROFILE). No rounds inside (WALLS)
 
 Putting it together (the keyboard off): the AB (down behind its place, forward 10.6, down 1.7, forward 9.4: into
 the keyboard's connector later), its bar (press the pins in). The battery in its envelope (down, back 21), its
@@ -115,7 +117,7 @@ from rethink_case.case import BAR_GAP, BarSpec, Bay, Case, CaseSpec, Feet, Profi
 from rethink_case.clearance import BOARD, KEYBOARD  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import Prism, box, filleted, rounded  # noqa: E402
-from rethink_case.keyboards.t420 import DRAINS, WIDTH, t420  # noqa: E402
+from rethink_case.keyboards.t420 import CORNER as KB_CORNER, DRAINS, WIDTH, t420  # noqa: E402
 from rethink_case.legs import FoldingLeg, Strip  # noqa: E402
 from rethink_case.logo import Logo, logo_faces  # noqa: E402
 from rethink_case.moves import Slide  # noqa: E402
@@ -151,6 +153,9 @@ CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whol
     # buttons' short slope, the keys' starts eased to it beside them, the rounded corners at the opening)
     "palm left": (-150.0, -105.0, -156.0, -112.0),
     "palm middle": (-70.0, 40.0, -156.0, -120.0),
+    # the rim (user, Dec 18): the left side's chamfer running on to the rear lip, round the lip's corner (where the
+    # 1.0 x 1.5 of case beside the keys' way out was), along the lip, round the top bar's notch's corners
+    "rim left": (-150.0, -110.0, -12.0, 8.0),
 }
 
 CONTROL_BOARD_AT = Pos(87.45, 4.25, 0.0)  # the board frame's origin: the middle of the board, on its top face. 6 further
@@ -335,15 +340,16 @@ FOLDING_LEG = FoldingLeg(  # PETG + silicone cap, at both rear corners (plan ite
 )
 LEG_SPRINGS = (1.0, 1.2)  # the coupon's legs (Dec 17, second coupon): H1's 1.0 click, and a firmer one (user, Dec 17: both work well)
 LEG_HOLE_WALLS = (-0.05, 0.8)  # the coupon's case past the holes as at the right rear corner: open into the CB's room, 0.8 to the side face
-WALLS = Walls(rear=1.65, floor=1.6, edge=1.0, round=1.0, rim=1.0)  # the rear: from the USB-C's room (the
+WALLS = Walls(rear=1.65, floor=1.6, edge=1.0, round=0.0, rim=0.0)  # the rear: from the USB-C's room (the
 # receptacle's mouth 1.8 behind the rear face; user, Dec 15: 0.4 less than 2.05, no overmold recess: it doesn't
 # print well), all of it the rear panel's recess there. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its
 # underside (-2.9); 1.6 under the battery (user, Dec 18: the battery 0.35 lower, 1.8; Dec 18 again: 0.2 lower
-# still, its room 7.0 high; the case's bottom where it was, -7.55). The underside's edge chamfered (user, Dec 11: 1.0, a chamfer prints better than a fillet). The
-# convex corners inside rounded 1.0 (0.5 where a wall is short; user, Dec 13: round the bars and the FFC tunnel), the
-# level edges where a floor drops down a wall 1.0, 0.5 where that doesn't fit (user, Dec 13: not a ceiling's, not
-# where a bar sits; at least 0.5, 1 where it fits; a 1.0 step all round)
-PROFILE = dict(palm=2.0, front=-3.0, steep=80.0, ease=10.0, chamfer=1.0, corner=2.0, edge=1.0)  # M7 second try
+# still, its room 7.0 high; the case's bottom where it was, -7.55). The underside's edge chamfered (user, Dec 11: 1.0, a chamfer prints better than a fillet).
+# The rounds inside off (user, Dec 18: they hide the geometry, and the cleanup for other keyboards comes next; they
+# were: round=1.0, the convex corners inside, 0.5 where a wall is short, user Dec 13: round the bars and the FFC
+# tunnel; rim=1.0, the level edges where a floor drops down a wall, 0.5 where that doesn't fit, user Dec 13: not a
+# ceiling's, not where a bar sits). The opening's own rounds are the profile's (PROFILE)
+PROFILE = dict(palm=2.0, front=-3.0, steep=80.0, ease=10.0, chamfer=1.0, round=0.5, edge=1.0)  # M7 second try
 # (user, Dec 18; the first try, Dec 10, a surface dropping 2.5 with a dip at the arrows, dropped). The palm rest 2.0
 # under the case's top (4.0 over the plate's underside, the top 6.0 over it) along the opening's front edge, each
 # stretch from its own edge (the TrackPoint buttons' only 9.85 from the front face, the keys' 30.25, the arrows'
@@ -352,8 +358,13 @@ PROFILE = dict(palm=2.0, front=-3.0, steep=80.0, ease=10.0, chamfer=1.0, corner=
 # the 1.0 round of the outer top edges turning it vertical. The sides drop to the same -3.0 from where their
 # stretch starts, a 45° chamfer between them (user: 1 into the sides, 1 into the palm rest): beside the keyboard
 # 1.0 deep, over the palm rest 2.0, flat at the front face. The sides keep 0.85 level between the chamfer and the
-# round (user: 1.0; the sides can get wider if needed). The case's corners at the opening R2 (from the first try).
-# The front face where it is (Walls.front 8.55; user: it could be longer, undecided)
+# round (user: 1.0; the sides can get wider if needed). The front face where it is (Walls.front 8.55; user: it
+# could be longer, undecided). Round the opening (user, Dec 18, after the crops): its corners 1.0 seen from above,
+# inside and outside, from the pocket's floor up (the keyboard's own, keyboards/t420.py CORNER, here KB_CORNER; the first try's R2
+# from the plate's top up, 1.0 under it, dropped); the chamfer all round it at the top, behind the sides too: along
+# the rear lip and round the top bar's notch, the 1.0 x 1.5 of case left beside the keys' way out at the lip's ends
+# (x ±143..±144, y -2.85..-1.35) gone; the edge where the palm rest meets the opening rounded 0.5 all along (it was
+# the inside rounds' where they reached: here and there)
 LEG_ANGLES = ()  # the rear legs Export writes, a set per angle (degrees more than kb_angle): off
 LOGO_BOTTOM = Logo(-1.1, -67.2, 121.0, up=(1.0, 1.0, 0.0))  # grooved 0.4 into the underside (user, Dec 11: a big
 # one, "stealth": the groove's ceiling prints as a bridge, a texture unlike the bed's; Dec 13: bigger, as the
@@ -1153,21 +1164,17 @@ def switch_slider(kb, bay, rear: float, hs: float) -> BarSpec:
     )
 
 
-def front_profile(kb, palm: float, front: float, steep: float, ease: float, chamfer: float, corner: float, edge: float) -> Profile:
+def front_profile(kb, palm: float, front: float, steep: float, ease: float, chamfer: float, round: float, edge: float) -> Profile:
     """The palm rest from the keyboard opening's front edge (its room's: KEYBOARD.side out), stretch by stretch
-    (the left keys, the TrackPoint buttons, the right keys, the arrows); the sides and their chamfer from its
-    rear corners at the sides; the case's convex corners at the opening (the opening's reflex corners in front:
-    beside the TrackPoint buttons' row and left of the arrows) rounded."""
+    (the left keys, the TrackPoint buttons, the right keys, the arrows); the sides and their chamfer from the
+    stretches to halfway to the rear lip; from there the rim: the opening's outline at the case's top, where the
+    keyboard's way out (back 1.5 first) leaves the case: the sides up to the rear lip (where the keys' room ends,
+    their rear 1.5 back), the lip, the top bar's notch (its overhang's room, 1.5 back). Its corners round as the
+    keyboard's (KB_CORNER), but the notch's rear ones: the top bar's corners aren't known to be round. The notch's
+    rear wall is only as tall as from the case's top to its tongue's (under the top bar's overhang): its chamfer
+    no deeper."""
     opening = next(r for r in kb.spec.room if r.name == "open over the keys")
     pts = list(opening.points)
-    area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
-    corners = []
-    for a, v, b in zip(pts[-1:] + pts[:-1], pts, pts[1:] + pts[:1]):
-        turn = (v[0] - a[0]) * (b[1] - v[1]) - (v[1] - a[1]) * (b[0] - v[0])
-        if turn * area < 0 and v[1] < -100.0:  # reflex, in front: the case's corner points into the opening
-            sx = math.copysign(1, (a[0] - v[0]) + (b[0] - v[0]))
-            sy = math.copysign(1, (a[1] - v[1]) + (b[1] - v[1]))
-            corners.append((v[0] + sx * KEYBOARD.side, v[1] + sy * KEYBOARD.side, int(sx), int(sy)))
     s = KEYBOARD.side
     edges = sorted((min(p[0], q[0]), max(p[0], q[0]), p[1]) for p, q in zip(pts, pts[1:] + pts[:1]) if p[1] == q[1] and p[1] < -100.0)
     starts = []
@@ -1176,10 +1183,18 @@ def front_profile(kb, palm: float, front: float, steep: float, ease: float, cham
         hi = x1 + s if i == len(edges) - 1 else (x1 - s if edges[i + 1][2] < y else x1 + s)
         starts.append((lo, hi, y - s))
     sides = max(x for x, _ in pts) + s
-    rear = max(y for x, y in pts if abs(x) == max(abs(q) for q, _ in pts)) + s
+    back = sum(m.vector[1] for m in kb.spec.removal if isinstance(m, Slide))  # the way out's slide back
+    lip = max(y for _, y in _block(kb, "keys").points) + s + back
+    bar = _block(kb, "top bar: overhang").points
+    nx0, nx1, ny = min(x for x, _ in bar) - s, max(x for x, _ in bar) + s, max(y for _, y in bar) + s + back
+    rear = (max(starts[0][2], starts[-1][2]) + lip) / 2.0
+    tongue = next(e for e in kb.spec.extras if e.name == "play over the tongue").z0 - KEYBOARD.floor  # its top
+    notch = min(chamfer, kb.spec.lip_top - tongue)  # the notch's rear wall stands on the tongue: no deeper
+    rim = ((-sides, rear, 0.0), (-sides, lip, KB_CORNER), (nx0, lip, KB_CORNER), (nx0, ny, 0.0, notch), (nx1, ny, 0.0), (nx1, lip, KB_CORNER),
+           (sides, lip, KB_CORNER), (sides, rear, 0.0))  # fmt: skip
     plate = _block(kb, "plate")
-    return Profile(tuple(starts), sides, rear, palm=palm, front=front, steep=steep, ease=ease, chamfer=chamfer, corners=tuple(corners),
-                   corner=corner, ledge=plate.z1, edge=edge)
+    return Profile(tuple(starts), sides, rear, rim, palm=palm, front=front, steep=steep, ease=ease, chamfer=chamfer, corner=KB_CORNER,
+                   round=round, ledge=plate.z1, edge=edge)
 
 
 def _lip_front(kb) -> float:

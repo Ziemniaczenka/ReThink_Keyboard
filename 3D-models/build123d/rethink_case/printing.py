@@ -5,7 +5,8 @@ in the same file (user, Dec 14: files of their own were dropped onto the bed, ea
                   from the bed to 1 over the top; less anything cut into the case within FUZZ of the outside (the
                   rear panel's recess, the slider's slot): fuzzy skin on its walls would spoil a fit. Its own shape
                   LINE bigger, not a box round it (user, Dec 13: fuzzy right up to it, round the rear panel's
-                  corners too)
+                  corners too). With a profile, a skin FUZZ deep under its slopes too (the palm rest, the sides in
+                  front of the keyboard; user, Dec 18): their layers' outer walls are the outside as well
     supports()    support enforcers under the parts of ceilings that can't bridge (ceilings()), nowhere else: the
                   slicer's own supports also go under ceilings that bridge, and into the snap fits' sockets. Of a
                   wide one only a BAND along its free edges (user, Dec 15: the bridges print well, the outer wall
@@ -261,6 +262,8 @@ def fuzzy_skin(case, depth: float = FUZZ, crop: tuple[float, float, float, float
     x0, x1, y0, y1 = case.extent
     low = min(case.bottom_z(x, y) for x in (x0, x1) for y in (y0, y1)) - 1.0
     band = Pos(0, 0, low) * extrude(ring, amount=case.top + 1.0 - low, dir=(0, 0, 1))
+    skin = _skin(case, depth)
+    band = Part((band + skin).clean().wrapped) if skin is not None else band
     whole = band  # what comes near the outside is found on the whole band: a room just outside the crop's box keeps
     # its LINE clear in it too (Dec 16: the rear tongue's slot just under the CB ceiling crop's bottom)
     if crop:
@@ -280,6 +283,33 @@ def fuzzy_skin(case, depth: float = FUZZ, crop: tuple[float, float, float, float
         if hit is not None and hit.volume > 1e-3:
             near.append(_grown(hit, LINE))
     return Part((band - near).clean().wrapped) if near else Part(band.wrapped)
+
+
+def _skin(case, depth: float) -> Part | None:
+    """The fuzzy skin under the profile's slopes (the palm rest, the sides in front of the keyboard; user, Dec 18): the
+    case `depth` under them, straight down, in front of the opening's front edge (LINE short of it and of the steps
+    between its stretches), less the rooms (the tabs' under the palm rest's edge). Their layers' outer walls are the
+    outside too, as far back as the slopes start (30 at the keys): the band round the outline holds only its first
+    1.5. None without a profile."""
+    from rethink_case.case import _union
+
+    p = case.spec.profile
+    if p is None:
+        return None
+    x0, x1, y0, _ = case.extent
+    out = max(-x0, x1) + 3.0
+    cuts = p.negatives(case.top, y0, out)
+    lowered = _union([Pos(0, 0, -depth) * c for c in cuts])
+    fronts, n = [], len(p.starts)
+    for i, (a, b, y) in enumerate(p.starts):  # in front of each stretch; LINE from a step's wall on its side
+        if i > 0:
+            a = a - LINE if p.starts[i - 1][2] > y else a + LINE
+        if i < n - 1:
+            b = b - LINE if p.starts[i + 1][2] < y else b + LINE
+        a, b = (-out if i == 0 else a), (out if i == n - 1 else b)
+        fronts.append(Pos((a + b) / 2, (y0 - 5.0 + y - LINE) / 2, 0) * Box(b - a, y - LINE - y0 + 5.0, 200.0))
+    skin = (lowered - cuts - list(case.rooms.values())) & _union(fronts)
+    return Part(skin.clean().wrapped) if skin is not None and skin.volume > 1e-3 else None
 
 
 def printed(case, label: str = "case", crop: tuple[float, float, float, float] | None = None) -> Compound:

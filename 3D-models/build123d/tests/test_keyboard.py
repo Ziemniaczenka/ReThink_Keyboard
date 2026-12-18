@@ -1,6 +1,7 @@
 """The keyboards: the blocks, the pocket in the case, the fit gauge and the way in (T420)."""
 
 import math
+from dataclasses import replace
 
 import pytest
 from build123d import Box, Circle, Pos, Vector
@@ -8,7 +9,7 @@ from build123d import Box, Circle, Pos, Vector
 from rethink_case import cache
 from rethink_case.checks import fits, problems
 from rethink_case.clearance import BOARD, Gaps, grow
-from rethink_case.keyboard import Keyboard, KeyboardSpec, Post, Prism, box
+from rethink_case.keyboard import Filleted, Keyboard, KeyboardSpec, Post, Prism, box
 from rethink_case.keyboards.t420 import OPEN, POSTS, T420, TILT, WIDTH, prototype, t420
 from rethink_case.parts.screws import M2X5
 
@@ -102,9 +103,15 @@ def test_t420_matches_the_prototype(kb):
     proto = prototype()
     if "keyboard" not in proto:
         pytest.skip("the Fusion prototype's T420 model isn't here (gitignored)")
-    body = kb.body()
+    # the prototype's corners are sharp: the model without its rounded front corners (user, Dec 18: the keyboard has
+    # them), and those rounds as big as their radii make them ((1 - pi/4) r^2 a corner, all the block's height)
+    sharp = replace(T420, blocks=tuple(Prism(b.name, b.points, b.z0, b.z1) if isinstance(b, Filleted) else b for b in T420.blocks))
+    body = Keyboard(sharp).body()
     assert (proto["keyboard"] - body).volume < 0.1  # 0.04 each way: rounding in the STEP
     assert (body - proto["keyboard"]).volume < 0.1
+    rounds = sum((1.0 - math.pi / 4.0) * r * r * (b.z1 - b.z0) for b in T420.blocks if isinstance(b, Filleted) for r in b.radii)
+    assert rounds > 0.0
+    assert (body - kb.body()).volume + (kb.body() - body).volume == pytest.approx(rounds, rel=0.02)
 
 
 def test_t420_mezzanine_datum(kb):

@@ -1113,6 +1113,8 @@ def test_t420_inside_corners_rounded(case):
     from build123d import GeomType
     from OCP.BRepAdaptor import BRepAdaptor_Surface
 
+    if not case.walls.round:
+        pytest.skip("the rounds inside are off (user, Dec 18)")
     r = case.walls.round
     assert r == 1.0
 
@@ -1179,6 +1181,13 @@ def test_t420_print_helpers(case):
     z = (b.min.Z + b.max.Z) / 2  # its left end: the right end has the lift notch there (user, Dec 16)
     assert band.is_inside(Vector(b.min.X - 0.6, y, z))
     assert not band.is_inside(Vector(b.min.X - 0.4, y, z))  # its wall's line plain
+    p = case.spec.profile
+    if p is not None:  # user, Dec 18: under the palm rest's slope too, as far back as it starts; not at the opening
+        start = p.start(-100.0)
+        y = start - 10.0
+        z = min(p.curve(start, case.top, y0, n=400), key=lambda q: abs(q[0] - y))[1]
+        assert band.is_inside(Vector(-100.0, y, z - 0.5)) and not band.is_inside(Vector(-100.0, y, z - 2.0))
+        assert not band.is_inside(Vector(-100.0, start - 0.3, case.top - p.palm - 0.5))  # LINE from its front wall
     found = ceilings(case)
     assert any(c.kind == "bridge" for c in found)
     enforcers = supports(case)
@@ -1406,8 +1415,8 @@ def test_t420_profile(case):
         return min(pts, key=lambda q: abs(q[0] - y))[1]
 
     palm = case.top - p.palm
-    for x, y in ((-100.0, -125.0), (0.0, -145.4), (60.0, -125.0), (120.0, -132.0)):  # each stretch, just in front of it
-        assert top(x, y) == pytest.approx(palm, abs=0.01), (x, y)
+    for x, y in ((-100.0, -125.35), (0.0, -145.75), (60.0, -125.35), (120.0, -132.35)):  # each stretch, just in front of it
+        assert top(x, y) == pytest.approx(curve(x, y), abs=0.01) and curve(x, y) > palm - 0.02, (x, y)  # past its edge's round
     for x, y in ((-100.0, y0 + 15.0), (-100.0, y0 + 5.0), (0.0, y0 + 5.0), (120.0, y0 + 8.0)):
         assert top(x, y) == pytest.approx(curve(x, y), abs=0.05), (x, y)
     assert top(-57.0, -140.0) > curve(-80.0, -140.0) + 0.3  # eased towards the TrackPoint buttons' start
@@ -1420,4 +1429,18 @@ def test_t420_profile(case):
     assert top(side + 0.4, y0 + 2.0) - top(130.0, y0 + 2.0) < 0.05  # the chamfer flat at the front
     assert top(-100.0, y0 + 0.05) == pytest.approx(p.front, abs=0.3)  # the front face up to `front` (80°: 0.05 in, 0.28 up)
     assert top(-100.0, y1 - 0.2) < case.top - 0.3  # the rear edge rounded too
+    # round the opening (user, Dec 18): the case beside the keys' way out at the rear lip's ends gone, the chamfer
+    # all round the rim (the sides, the lip, the top bar's notch), the rim's corners round, and the front edge's
+    lip, notch, c, q = p.rim[1][1], p.rim[3][1], p.chamfer, p.round
+    for sx in (-1.0, 1.0):
+        assert top(sx * (p.sides - 0.5), lip - 0.7) < p.ledge  # the rectangles gone: down to the rear strip's room
+        assert top(sx * (p.sides + 0.5), lip - 2.0) == pytest.approx(case.top - 0.5, abs=0.02)  # the side's chamfer
+        assert top(sx * (p.sides - 0.2), lip - 0.2) == pytest.approx(case.top - c + 0.13, abs=0.03)  # round its corner
+    assert top(100.0, lip + 0.5) == pytest.approx(case.top - 0.5, abs=0.02)  # along the lip
+    deep = p.rim[3][3]  # the notch's rear: as deep as its wall over the tongue (0.6)
+    assert deep < c and top(0.0, notch + 0.3) == pytest.approx(case.top - deep + 0.3, abs=0.02)
+    for x, y in ((-100.0, -124.85), (0.0, -145.25), (-52.1, -135.0), (120.0, -131.85)):  # 0.1 from the wall
+        assert top(x, y) == pytest.approx(palm - q + math.sqrt(q * q - (q - 0.1) ** 2), abs=0.02), (x, y)
+    assert top(-51.8, -144.95) > palm - q  # a corner the room's round keeps (the keyboard's round)
+    assert top(-52.2, -124.95) < 0.0  # one it rounds: down to the pocket's floor
     assert not case.notes

@@ -29,8 +29,10 @@ Features (M5):
                under it: it rests on the case), the pins or sockets, and the room that belongs to it
     cuts       (CaseSpec.cuts) other negatives by name: cable channels
     profile    (Profile, M7 second try) the palm rest in front of the keyboard, the sides with it, a chamfer
-               between them (lofted sections cut from the block), the case's convex corners round the
-               keyboard's opening rounded, a fillet along the outer top edges
+               between them (lofted sections cut from the block), a fillet along the outer top edges. Round the
+               keyboard's opening (Profile.opening): behind the sides the rim (the opening's outline at the top,
+               its corners rounded) chamfered as the sides are; the palm rest's edge rounded. The opening's
+               corners in front are the keyboard's own (rounded in its model)
     feet       (Feet) what it stands on: rubber pressed into slots along the front, swappable legs at the rear
                (snap fits: the pin on the leg, the socket in the case), one set per angle: legs(angle)
     logo       (CaseSpec.logo, logo.py) grooved into the underside: a "stealth" logo (user, Dec 11)
@@ -47,7 +49,7 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from itertools import accumulate, combinations, product
 
-from build123d import Align, Box, Compound, Cylinder, Edge, Face, Kind, Location, Part, Plane, Pos, RectangleRounded, Shape, Solid, Vector, Wire, extrude, offset
+from build123d import Align, Axis, Box, Compound, Cylinder, Edge, Face, Kind, Location, Part, Plane, Pos, RectangleRounded, Shape, Solid, Vector, Wire, extrude, offset, revolve
 
 from rethink_case import cache
 from rethink_case.checks import H2D, Printer, faults, fits, overhangs, problems
@@ -200,14 +202,19 @@ class Profile:
     (the edge's round turns it vertical). Where two stretches meet, the one further back has its start eased to
     the other's over `ease`, beside the step. The sides (left and right of the opening, the case's top) drop
     with it, from where their stretch starts, to the same `front`: `palm` over the palm rest, less and less. A 45°
-    chamfer runs between them, its top edge `chamfer` out of the opening's sides, from the opening's rear corner
-    to the front: beside the keyboard the opening's wall cuts it, over the palm rest it goes down to the palm
-    rest, and it flattens out as the two meet at the front."""
+    chamfer runs between them, its top edge `chamfer` out of the opening's sides, from `rear` to the front: beside
+    the keyboard the opening's wall cuts it, over the palm rest it goes down to the palm rest, and it flattens out
+    as the two meet at the front. Behind `rear` the rim takes over (opening(): user, Dec 18, the chamfer all round
+    the opening at the top)."""
 
     starts: tuple[tuple[float, float, float], ...]  # (x0, x1, y) each, left to right, in K: the opening's front
     # edge (its room's), stretch by stretch: the slope starts at y
     sides: float  # |x| of the opening's (its room's) left and right sides
-    rear: float  # y where the chamfer ends behind: the opening's rear corners at its sides
+    rear: float  # y where the sides' chamfer hands over to the rim's
+    rim: tuple[tuple[float, ...], ...] = ()  # the opening's outline at the case's top behind `rear`: (x, y, r) or
+    # (x, y, r, c) in K, from the left side at `rear` round to the right side at `rear`, each corner rounded by r seen
+    # from above (0: sharp); c the chamfer's depth on the edge from there to the next point (else `chamfer`). The
+    # case in it goes from `ledge` up, as far back as its rounded corners, and the chamfer runs along it
     palm: float = 2.0  # the palm rest this much under the case's top
     front: float = -3.0  # z where the slopes meet the front face
     steep: float = 80.0  # their angle there, degrees from level
@@ -216,10 +223,9 @@ class Profile:
     # edge's round meet the palm rest's curve only)
     chamfer: float = 1.0  # 45°: its top edge this far out of the opening's sides, its foot as far into the palm rest
     # past them as the palm rest is lower than the chamfer's depth beside the keyboard
-    corners: tuple[tuple[float, float, int, int], ...] = ()  # the case's convex corners at the opening: (x, y)
-    # and which way the case lies from there (sx, sy: -1 or 1), in K
-    corner: float = 2.0  # their radius, seen from above
-    ledge: float = 2.3  # the corners are rounded from here up (the plate's top)
+    corner: float = 1.0  # the radius of the front edge's corners seen from above (the room's: the keyboard's own)
+    round: float = 0.5  # the level edge where the palm rest meets the opening rounded (user, Dec 18: all along; 0: not)
+    ledge: float = 2.3  # the opening's walls stand on this (the plate's top)
     edge: float = 1.0  # the fillet along the outer top edges, the rear one too (0: none). The top panel's
     # flange (1.6) keeps 0.6 at the rear edge
 
@@ -320,6 +326,32 @@ class Profile:
             found.append(pair(sx * (edge - 1.0), sx * out, "side", "side", "back"))
             found.append(pair(sx * foot, sx * out, "palm", "palm", "front"))
         return found
+
+    def opening(self, top: float) -> list[Part]:
+        """What goes from the case round the keyboard's opening besides its room (user, Dec 18): inside the rim, as
+        far back as its rounded corners, everything from `ledge` up (the case the keys' way out left at the rear
+        lip's ends, 1.0 wide beside the sides; the rim's corners rounded; behind them, under the top bar's
+        overhang, the case's tongue stays); the 45° chamfer along the rim (`chamfer` deep, as the sides', or the
+        edge's own depth); the level edge where the palm rest meets the opening rounded (`round`): the stretches
+        and the steps between them, their corners `corner` round as the room's, to `corner` short of the sides
+        (there the chamfer comes down to the palm rest)."""
+        found = []  # each section (s, z: s into the case from the wall) from e into the room: no tool's face on a wall
+        if self.rim:
+            y0, y1 = self.rear - 1.0, max(p[1] + p[2] for p in self.rim if p[2] > 0.0)
+            inside = Pos(0, 0, self.ledge) * extrude(_chain_face(self.rim), amount=top + 10.0 - self.ledge, dir=(0, 0, 1))
+            found.append(Part((inside & Pos(0, (y0 + y1) / 2, 0) * Box(1000.0, y1 - y0, 1000.0)).wrapped))
+            depth = [p[3] if len(p) > 3 else self.chamfer for p in self.rim]  # each edge's, from its first point
+            found += _along(self.rim, True, lambda e, i: [(-e, top - depth[i], None), (0.0, top - depth[i], None), (depth[i], top, None), (depth[i], top + 1.0, None), (-e, top + 1.0, None)])
+        if self.round:
+            q, z, h = self.round, top - self.palm, 1.0 - math.sqrt(0.5)
+            pts = [(-(self.sides - self.corner), self.starts[0][2], 0.0)]
+            for (_, x1, y), (_, _, y1) in zip(self.starts, self.starts[1:]):
+                pts += [(x1, y, self.corner), (x1, y1, self.corner)]
+            pts.append((self.sides - self.corner, self.starts[-1][2], 0.0))
+            arc = (q * h, z - q * h)  # the round's middle: the quarter circle round (q, z - q)
+            found += _along(tuple(pts), False, lambda e, i: [(-e, z - q, None), (0.0, z - q, arc), (q, z, None), (q, z + 1.0, None), (-e, z + 1.0, None)])
+        return found
+
 
 @dataclass(frozen=True)
 class Feet:
@@ -554,25 +586,13 @@ class Case:
         self.notes.append(f"profile: the {p.edge} fillet along the top edges failed, left out")
         return block
 
-    def _corners(self) -> list[Part]:
-        """The Profile's rounded corners at the keyboard's opening: what goes from the case at each."""
-        from build123d import Circle, Rectangle
-
-        p, found = self.spec.profile, []
-        for x, y, sx, sy in p.corners:
-            r = p.corner
-            square = Pos(x + sx * r / 2, y + sy * r / 2) * Rectangle(r, r)
-            disc = Pos(x + sx * r, y + sy * r) * Circle(r)
-            found.append(Part((Pos(0, 0, p.ledge) * extrude((square - disc).faces()[0], amount=self.top + 10.0 - p.ledge, dir=(0, 0, 1))).wrapped))
-        return found
-
     @cached_property
     def cut(self) -> Part:
         """The case without the snap fits' pins: everything taken away at once."""
         cuts = [*self.rooms.values(), *(layer.solid for layer in self.layers), *self.screw_holes]
         cuts += [*self.bar_pockets.values(), *(_solid(p) for bar in self.spec.bars for p in (*bar.pry, *bar.room))]
         cuts += [_solid(c) for _, c in self.spec.cuts]
-        cuts += self._corners() if self.spec.profile else []
+        cuts += self.spec.profile.opening(self.top) if self.spec.profile else []
         return Part((self.block - cuts).clean().wrapped)
 
     @cached_property
@@ -1747,6 +1767,92 @@ def _solid(item) -> Part:
 def _smooth(t: float) -> float:
     """0 at 0, 1 at 1, level at both ends."""
     return t * t * (3.0 - 2.0 * t)
+
+
+def _turned(v: Vector, degrees: float) -> Vector:
+    """v turned about +Z (seen from above: counterclockwise)."""
+    a = math.radians(degrees)
+    return Vector(v.X * math.cos(a) - v.Y * math.sin(a), v.X * math.sin(a) + v.Y * math.cos(a), 0.0)
+
+
+def _chain(points) -> list[tuple]:
+    """A chain of corners (x, y, r, ...) seen from above, in order, each corner but the ends rounded by its r (0:
+    sharp): its pieces in order, ("line", a, b, i) (i: the corner it starts from) and ("arc", centre, r, a, b,
+    degrees (+: turning left), the way in, the way out, i)."""
+    v = [Vector(p[0], p[1], 0.0) for p in points]
+    found, at = [], v[0]
+    for i in range(1, len(v) - 1):
+        d1, d2 = (v[i] - v[i - 1]).normalized(), (v[i + 1] - v[i]).normalized()
+        turn = d1.X * d2.Y - d1.Y * d2.X
+        angle = math.atan2(abs(turn), d1.dot(d2))
+        r = points[i][2]
+        t = r * math.tan(angle / 2.0)
+        a, b = v[i] - d1 * t, v[i] + d2 * t
+        found.append(("line", at, a, i - 1))
+        found.append(("arc", a + Vector(-d1.Y, d1.X, 0.0) * (r * math.copysign(1.0, turn)), r, a, b, math.degrees(math.copysign(angle, turn)), d1, d2, i))
+        at = b
+    found.append(("line", at, v[-1], len(v) - 2))
+    return found
+
+
+def _chain_face(points) -> Face:
+    """The face inside a chain of corners (_chain), closed by a line from its last point to its first."""
+    edges = []
+    for piece in _chain(points):
+        if piece[0] == "line" and (piece[2] - piece[1]).length > 1e-9:
+            edges.append(Edge.make_line(piece[1], piece[2]))
+        elif piece[0] == "arc" and piece[2] > 1e-9:
+            c, _, a, b, degrees = piece[1:6]
+            edges.append(Edge.make_three_point_arc(a, c + _turned(a - c, degrees / 2.0), b))
+    edges.append(Edge.make_line(Vector(*points[-1][:2], 0.0), Vector(*points[0][:2], 0.0)))
+    return Face(Wire(edges))
+
+
+def _along(points, case_left: bool, section) -> list[Part]:
+    """A section carried along a chain of corners (_chain): seen from above, the case on its left (case_left) or
+    right. section(e, i) is its outline along the edge from corner i, (s, z, arc) each: s into the case from the
+    wall (from -e), z up; arc None (a line to the next) or the (s, z) halfway along an arc to it. Along each line a
+    prism; round each arc the section turned about its centre. At a sharp corner with the case outside the turn
+    the two edges' prisms, carried on past it, meet in a mitre (their sections may differ); inside a sharp turn
+    the two prisms already meet."""
+
+    def face(origin: Vector, out: Vector, rho, outline) -> Face:
+        at = [origin + out * rho(s) + Vector(0.0, 0.0, z) for s, z, _ in outline]
+        edges = []
+        for i, (_, _, arc) in enumerate(outline):
+            p, q = at[i], at[(i + 1) % len(at)]
+            mid = arc and origin + out * rho(arc[0]) + Vector(0.0, 0.0, arc[1])
+            edges.append(Edge.make_three_point_arc(p, mid, q) if mid else Edge.make_line(p, q))
+        return Face(Wire(edges))
+
+    side = 1.0 if case_left else -1.0
+    normal = lambda d: Vector(-d.Y, d.X, 0.0) * side  # noqa: E731  the case's way from an edge going d
+
+    def prism(a: Vector, b: Vector, outline) -> Part:
+        d = (b - a).normalized()
+        return Part(extrude(face(a, normal(d), lambda s: s, outline), amount=(b - a).length, dir=d).wrapped)
+
+    found = []
+    for piece in _chain(points):
+        if piece[0] == "line":
+            a, b, i = piece[1:]
+            if (b - a).length > 1e-9:
+                found.append(prism(a, b, section(0.05, i)))
+            continue
+        c, r, a, _, degrees, d1, d2, i = piece[1:]
+        case = normal(d1)  # the case's way at the arc's start
+        outside = case.dot(Vector(-d1.Y, d1.X, 0.0) * math.copysign(1.0, degrees)) < 0.0  # the case outside the turn
+        if r < 1e-9:
+            if outside:  # a mitre: both prisms carried on past the corner, where they meet
+                w = 1.0 + max(max(s for s, _, _ in section(0.05, k)) for k in (i - 1, i))
+                found.append(Part((prism(c - d1 * w, c + d1 * w, section(0.05, i - 1)) & prism(c - d2 * w, c + d2 * w, section(0.05, i))).wrapped))
+            continue
+        rho = (lambda s: r + s) if outside else (lambda s: r - s)
+        u = case if outside else case * -1.0  # from the centre to the arc's start
+        if degrees < 0.0:  # turned from the arc's end the other way
+            u, degrees = _turned(u, degrees), -degrees
+        found.append(Part(revolve(face(c, u, rho, section(0.05, i)), Axis(c, (0.0, 0.0, 1.0)), degrees).wrapped))
+    return found
 
 
 def _lifted(block, dz: float):

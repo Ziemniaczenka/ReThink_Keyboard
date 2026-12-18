@@ -18,13 +18,17 @@
 > Note: This is preliminary information. Everything is subject to change and more information will follow.
 
 > [!IMPORTANT]
-> While most of this repository is human-written, some of the text was written by AI, mostly in [Adapter bring-up](docs/adapter_bringup.md) and [Adapter v1.0 notes](docs/adapter_notes.md). Do with that information as you will.
+> While most of this repository is human-written, some of it was written by AI:
+> - text, mostly in [Adapter bring-up](docs/adapter_bringup.md) and [Adapter v1.0 notes](docs/adapter_notes.md),
+> - the case generator code in `3D-models/build123d/rethink_case/`, its tests and parts of [build123d CAD](docs/build123d.md): written by AI (Claude Code) from the author's plan and decisions, then reviewed, checked in CAD and printed by the author.
+>
+> Do with that information as you will.
 
 ## Status
 
 - [x] **Adapter Board**:    V1.0 designed, parts arrived, first board assembled and tested.
 - [ ] **Firmware**:         keys working on T60, T420, L420, T480 and E580; TrackPoint on T420, T480 and E580; backlight on E580; battery life WIP.
-- [ ] **Case**:             WIP for T420, not yet started for others.
+- [ ] **Case**:             first T420 prototype printed (Fusion 360); parametric generator for all keyboards in build123d WIP: board and battery models done, T420 case next.
 
 ## Reference pinouts
 
@@ -36,8 +40,16 @@
 
 ## Mechanical CAD
 
-- [build123d CAD](docs/build123d.md): parametric parts in Python, setup and workflow (WIP)
-- [3D-models/ReThink_adapter](3D-models/ReThink_adapter/): exported STEP and STL files of FFC guide
+One parametric case generator for all supported keyboards, in [build123d](https://github.com/gumyr/build123d) (Python). Work in progress.
+- Each keyboard is a variant: a row in a table, or its own file for the complex ones.
+- The keyboard's angle and the print orientation are parameters: the gaps around the boards follow the print orientation.
+- Few screws: snap fits wherever they can hold.
+- Made for the Bambu Lab H2D. Panels with light windows print in two materials: translucent windows, opaque tunnels around each LED. Numpad keyboards are wider than the bed: their cases will be split in three, joined with long snap pins.
+
+Files:
+- [build123d CAD](docs/build123d.md): setup, workflow, files (WIP)
+- `3D-models/build123d/rethink_case/`: the generator. Done: Control Board, adapter board and batteries with their keepouts and connector datums. Next: the T420 keyboard and its case.
+- [3D-models/ReThink_adapter](3D-models/ReThink_adapter/): exported STEP and STL files of the FFC guide
 
 First case prototype (T420), 3D printed:
 
@@ -83,8 +95,10 @@ Defaults, jumper positions and the matching firmware options are in [IO expander
 
 ## Battery
 
-- Picoblade 3-pin with NTC thermistor.
-- TBD
+- Connector: PicoBlade 3-pin (1.25 mm pitch) with NTC thermistor. It plugs into the Control Board from the side.
+- Size: up to 85 × 35 × 6.5 mm (length × width × thickness) in the T420 prototype case. For the new cases: per keyboard, TBD.
+- Known good: INC503450 1000 mAh (50 × 34 × 5 mm), see Known Issues. Framework's battery (78.4 × 21.2 × 6.5 mm) also fits.
+- Pouch cells grow with age: the cases leave 0.6 mm above the cell.
 
 ## Firmware and Bootloader
 
@@ -123,6 +137,8 @@ To view a copy of this license, visit https://creativecommons.org/licenses/by-sa
 Firmware ([rethink-zmk-config](https://github.com/Ziemniaczenka/rethink-zmk-config)) is licensed under MIT.
 
 Component 3D models located under `circuit/libraries/3dmodels/` are the intellectual property of their respective manufacturers and are provided for reference/visualization purposes only. They are not covered by the above license; all rights remain with their original owners.
+
+The Framework Control Board and battery 3D models are not part of this repository and not covered by the above license: "Framework Wireless Touchpad Keyboard © 2026 by Framework Computer Inc", licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [FrameworkComputer/Framework-Wireless-Touchpad-Keyboard](https://github.com/FrameworkComputer/Framework-Wireless-Touchpad-Keyboard). The case generator downloads them from a fixed commit and checks each file (see External models in [build123d CAD](docs/build123d.md)); the cases it makes have room shaped after them.
 
 ## Disclaimers
 > Framework Control Board was provided pre-release by Framework Computer Inc. through Control Board Developer Program.
