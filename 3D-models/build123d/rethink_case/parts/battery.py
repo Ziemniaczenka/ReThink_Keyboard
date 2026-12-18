@@ -15,7 +15,8 @@ Datum "cable": `cable_z` up, `cable_from_corner` in from the corner; its Z point
                        rear, then turns towards the board; its cable short
 
 The keepout: the cell, `margin` all round (cells aren't made exact), `swell` on top (pouch cells grow
-over their life; about 10 % of the thickness is a common allowance), then the PARTS gaps (clearance.py).
+over their life; about 10 % of the thickness is a common allowance), then the PARTS gaps (clearance.py). A case
+can set all the room over the cell at once instead (`headroom`: margin, swell and gap together).
 
 Cells: Setup → Batteries → Preview. The last one runs only when you run THIS file.
 """
@@ -50,6 +51,7 @@ class Battery:
     cable_z: float | None = None  # how high it leaves; None: half way up
     margin: float = 0.3  # room all round for a cell a little bigger than its nominal size
     swell: float = 0.6  # room above the cell for it to grow (user: fine for now)
+    headroom: float | None = None  # all the room over the cell (margin, swell, gap): None, their sum
 
     def body(self) -> Part:
         return Box(self.length, self.width, self.thickness, align=BOTTOM)
@@ -64,7 +66,7 @@ class Battery:
         g, m = clearance.gaps(up), self.margin
         x0, x1 = -self.length / 2 - m - g.x0, self.length / 2 + m + g.x1
         y0, y1 = -self.width / 2 - m - g.y0, self.width / 2 + m + g.y1
-        z0, z1 = -g.z0, self.thickness + m + self.swell + g.z1
+        z0, z1 = -g.z0, self.thickness + (m + self.swell + g.z1 if self.headroom is None else self.headroom)
         return Pos((x0 + x1) / 2, (y0 + y1) / 2, z0) * Box(x1 - x0, y1 - y0, z1 - z0, align=BOTTOM)
 
     @property
