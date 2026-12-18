@@ -217,9 +217,9 @@ def test_ffc_guide_on_the_adapter_board():
 def test_framework_battery():
     bat = framework_battery()
     assert (bat.length, bat.width, bat.thickness) == pytest.approx((78.4, 21.2, 6.5), abs=0.05)
-    cable = bat.datums["cable"]  # out of its +X end, near the rear (+Y) corner (their teardown video, user Dec 17)
-    assert z_of(cable) == (1, 0, 0)
-    assert cable.position.X == pytest.approx(78.4 / 2, abs=0.05) and cable.position.Y > 21.2 / 2 - 5
+    cable = bat.datums["cable"]  # out of its rear (+Y) side, near the +X end (user, Dec 18; Dec 17: out of its end)
+    assert z_of(cable) == (0, 1, 0)
+    assert cable.position.Y == pytest.approx(21.2 / 2, abs=0.05) and cable.position.X > 78.4 / 2 - 5
 
 
 def test_battery_keepout():
