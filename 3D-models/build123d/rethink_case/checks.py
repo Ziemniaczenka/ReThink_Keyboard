@@ -93,6 +93,20 @@ def same(a: Shape, b: Shape, tolerance: float = 1e-3) -> bool:
     return True
 
 
+def small_faces(shape: Shape, area: float = 1.0, width: float = 0.3) -> list[tuple[Face, float, float]]:
+    """The faces smaller than `area` (mm²) or narrower than `width` (mm), each with its area and width (2 area /
+    perimeter: a strip's width), smallest first. They are where two features nearly meet: a jog of 0.1 between two
+    walls, a sliver between a cut and a block, a round's end (user, Dec 18: find them on every keyboard)."""
+    found = []
+    for face in shape.faces():
+        a = face.area
+        perimeter = sum(e.length for e in face.edges())
+        w = 2 * a / perimeter if perimeter > 0 else 0.0
+        if a < area or w < width:
+            found.append((face, a, w))
+    return sorted(found, key=lambda t: t[1])
+
+
 def gap(a: Shape, b: Shape) -> float:
     """The smallest distance between the two shapes (mm). 0 if they touch or overlap."""
     return a.distance_to(b)

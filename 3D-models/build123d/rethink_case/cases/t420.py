@@ -82,7 +82,8 @@ Features (M5 sixth try; user Dec 10: rounded corners, the bars simpler, the batt
                    travel
     channels       the FFC cables from the AB to the CB (under the AB bar, a tunnel down to 2.0 over the
                    underside all the way under the CB bar)
-    feet           rubber in 2 slots along the front (the legs: off, the user sketches them)
+    legs           (LEGS, legs.py; plan H2, Dec 18) silicone strips in slots: 3 along the front, 2 at the rear;
+                   a folding leg at each rear corner (PETG, a silicone cap), folded flush in a pocket
     profile (M7)   the palm rest 2.0 under the top, sloping down to the front face, the sides with it, a
                    chamfer between them, on round the opening at the top (along the rear lip, round the top
                    bar's notch); the opening's corners 1.0 seen from above, its edge at the palm rest rounded
@@ -92,10 +93,10 @@ Putting it together (the keyboard off): the AB (down behind its place, forward 1
 the keyboard's connector later), its bar (press the pins in). The battery in its envelope (down, back 21), its
 bar. The CB (down in front, back 21), its bar. The switch slider from the rear (its fork onto the knob), moved to
 its USB-C end; the rear panel: its left end in, slid left 1.6 (its tongue under the case), its right end pressed
-in. The top panel (tilted, its left tongue first, then press the right end down). The rubber (press in). The
-keyboard, its screws. The Assembly cell plays it in the viewer (assembly_movie: the CB's side first).
+in. The top panel (tilted, its left tongue first, then press the right end down). The keyboard, its screws. The
+strips (bowed, both tabs in, pressed flat), the folding legs (in at an angle, one peg first). The Assembly cell plays it in the viewer (assembly_movie: the CB's side first).
 
-Cells: Setup → The case → Preview → Assembly → Stack-up → Check → Angles → Crops → Export. All but the first two
+Cells: Setup → The case → Preview → Assembly → Stack-up → Check → Small features → Angles → Crops → Export. All but the first two
 run only when you run THIS file.
 """
 
@@ -113,12 +114,12 @@ if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every r
 
 from build123d import Pos, Vector  # noqa: E402
 
-from rethink_case.case import BAR_GAP, BarSpec, Bay, Case, CaseSpec, Feet, Profile, Walls  # noqa: E402
+from rethink_case.case import BAR_GAP, BarSpec, Bay, Case, CaseSpec, Profile, Walls  # noqa: E402
 from rethink_case.clearance import BOARD, KEYBOARD  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import Prism, box, filleted, rounded  # noqa: E402
 from rethink_case.keyboards.t420 import CORNER as KB_CORNER, DRAINS, WIDTH, t420  # noqa: E402
-from rethink_case.legs import FoldingLeg, Strip  # noqa: E402
+from rethink_case.legs import FoldingLeg, Legs, Strip  # noqa: E402
 from rethink_case.logo import Logo, logo_faces  # noqa: E402
 from rethink_case.moves import Slide  # noqa: E402
 from rethink_case.parts.adapter_board import adapter_board  # noqa: E402
@@ -143,7 +144,7 @@ CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whol
     # the CB bar's left socket in the CB's way, the battery bar's right one in front of the flat bay, the flat bay's
     # channel, the battery cable's channel to the PicoBlade (user, Dec 17: the hole 11.8 further right; Dec 18: the
     # battery bar's socket forward, the cable's channel only as far back as the PicoBlade's room)
-    "front tab": (-25.0, 5.0, -156.0, -125.0),  # the lip over a front tab, post 2's screw boss and hole
+    "front tab": (-25.0, 5.0, -166.0, -125.0),  # the lip over a front tab, post 2's screw boss and hole
     # the CB's ceiling and the lip in front of it, only from 1.0 under the ceiling up (user, Dec 15: a small test of
     # supports as bands against wave overhangs, a fork of OrcaSlicer): the walls' start, the ceilings, the top panel's
     # pocket, the PicoBlade's ceiling
@@ -151,8 +152,8 @@ CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whol
     # the palm rest (user, Dec 18): the front left corner (the left keys' slope, the side and its chamfer beside the
     # keyboard and over the palm rest, fading out to the front face, the corner's round), the middle (the TrackPoint
     # buttons' short slope, the keys' starts eased to it beside them, the rounded corners at the opening)
-    "palm left": (-150.0, -105.0, -156.0, -112.0),
-    "palm middle": (-70.0, 40.0, -156.0, -120.0),
+    "palm left": (-150.0, -105.0, -166.0, -112.0),  # (Dec 18: the palm rest 10 longer, the crops too)
+    "palm middle": (-70.0, 40.0, -166.0, -120.0),
     # the rim (user, Dec 18): the left side's chamfer running on to the rear lip, round the lip's corner (where the
     # 1.0 x 1.5 of case beside the keys' way out was), along the lip, round the top bar's notch's corners
     "rim left": (-150.0, -110.0, -12.0, 8.0),
@@ -228,6 +229,7 @@ BAR_SKIN = 0.8  # a bar's top over the cutout for the FFC cables (bridged)
 FINGER = 10.0  # the cutouts to lift a bar by (user, Dec 10: a finger, open up to the keyboard)
 FINGER_R = 0.5  # their corners, seen from above (user, Dec 11: smaller: a big one left slivers where it met the bar)
 UNDER = 1.0  # how far they go under the bar (user, Dec 11: more than FINGER_R, the walls cross the bar's edge straight)
+MIN_BLOCK = 3.0  # case left standing between two cuts narrower than this goes (user, Dec 18: small blocks in the CB's way)
 FFC_FLOOR = 2.0  # the FFC cables' tunnel goes down to this over the underside (user, Dec 10: 1 to 2; Dec 11: 2)
 DRAIN = (1.0, 0.75, 1.6)  # the drain slots (user, Dec 17: margins fine): this much wider than the plate's cutout each
 # side, under the plate behind its front edge, forward into the case's front wall past the gap (2.5 in all, user Dec
@@ -288,12 +290,8 @@ SLIDER = (0.15, 1.0)  # its body behind the board's edge (user, Dec 10: 0.1 to 0
 CEILING = 0.3  # over the slider's fork, under the case (user, Dec 11: 0.2 to 0.3; a bridge sags, it mustn't lock).
 # Over its body the channel goes up to the CB's ceiling (user, Dec 16: one overhang; the wall over the fork holds it)
 SWITCH_TRAVEL = 3.0  # the slide switch's knob slides 3 mm along +X, towards USB-C (user, Dec 9)
-FEET = Feet(  # rubber in 2 slots along the front; the legs off (user, Dec 10: they'll sketch them)
-    slots=((-120.0, -40.0), (40.0, 120.0)),
-    legs=(),
-)
-# Legs (user, Dec 16: sketch "Legs"; Dec 17: plan H, a coupon first: rethink_case/legs.py, cell "Legs coupon"). Not in
-# the case yet (H2): FEET until then
+# Legs (user, Dec 16: sketch "Legs"; Dec 17: plan H, a coupon first: rethink_case/legs.py, cell "Legs coupon"; Dec 18:
+# into the case, H2, with the third coupon's values before it is printed)
 STRIP = Strip(  # silicone (cast; TPU no grip, user Dec 17), front and rear (0°); the section the user's (Dec 16): 3.3 of case under the USB-C's room
     length=40.0,  # 3 at the front, 2 at the rear (plan item 24)
     inside=1.4,  # the lip, and the tabs 1.4 over it: the 2.9 split about in half (user, Dec 16)
@@ -304,6 +302,8 @@ STRIP = Strip(  # silicone (cast; TPU no grip, user Dec 17), front and rear (0°
 )
 LEG_TILT = 5.0  # degrees the open legs tilt the case (user, Dec 17, the coupon printed: 3° was an estimate, 3 to 6
 # is right, the shorter the leg the stronger; 5: the arms need the length, see arm_len)
+LEG_SPAN = 174.0  # from the front strips' middle line to the open legs' caps, along Y (Dec 18: the palm rest 10 longer, was
+# 163; test_t420_legs checks the case's against it)
 LEG_LEAN = 2.0  # open, the leg leans this far past plumb on the desk (foot behind the hinge: the weight holds it on its
 # stop). H1 leaned 2 (5 past square at 3° tilt); the second coupon 1 (user, Dec 17: the force more vertical); user,
 # Dec 17, the second coupon printed: back to H1's, it was better
@@ -312,7 +312,7 @@ FOLDING_LEG = FoldingLeg(  # PETG + silicone cap, at both rear corners (plan ite
     # 8.5 each side of its middle (x 137.55): 0.05 into the CB's room (no wall there, user; the peg's end flush with it),
     # 0.8 to the side face (at least 0.8, user). User, Dec 17 (second coupon): longer pegs, the leg 0.4 narrower for them
     thick=5.0,  # the axis 2.5 up: 0.9 of wall under the holes; beside the CB 6.5 of case: 1.1 over the pocket
-    reach=round(163 * math.tan(math.radians(LEG_TILT)) + 1.0, 2),  # over the 163 from the front strips to the foot, plus the strips' 1.0
+    reach=round(LEG_SPAN * math.tan(math.radians(LEG_TILT)) + 1.0, 2),  # over the span from the front strips to the foot, plus the strips' 1.0
     past=LEG_TILT + LEG_LEAN,  # open past square to the underside, on its stop
     cap=1.2,  # silicone 50A (user, Dec 17: TPU gave no grip and peeled off; a friend's 50A sample: grippy, squishy enough)
     cap_wall=1.0,  # cast onto a tenon 3.0 long: 1.2 at the end, 1.0 on the sides and inner face
@@ -338,9 +338,21 @@ FOLDING_LEG = FoldingLeg(  # PETG + silicone cap, at both rear corners (plan ite
     ride=0.35,
     finger=(10.0, 3.0),  # a scoop in front of the folded leg to open it (user, Dec 17): width, depth
 )
+LEGS = Legs(  # into the case (H2, user Dec 18: "add the newly made legs"; plan item 24, the places Dec 17)
+    STRIP,
+    FOLDING_LEG,
+    front=(-115.0, 0.0, 115.0),  # x -135..-95, -20..20, 95..135: the corners and the middle (the sketch), 5.0 behind the front face
+    rear=((-90.0, 14.0), (80.0, 14.0)),  # x -110..-70 (solid) and 60..100 (under the CB: 4.5 of case, a 1.6 ceiling); not
+    # under the USB-C (the rear panel's recess, 1.4) nor the slider's channel (x 114..122)
+    folding=((-137.55, 12.0), (137.55, 12.0)),  # the right one from the CB's room (x 129.1) to the side face (user, Dec
+    # 17), the left one its mirror image; the axis at y 12: the pocket and scoop y -11.6..15 between the CB bar's right
+    # socket (y < -12.1) and the rear panel's (y > 17)
+)
 LEG_SPRINGS = (1.0, 1.2)  # the coupon's legs (Dec 17, second coupon): H1's 1.0 click, and a firmer one (user, Dec 17: both work well)
 LEG_HOLE_WALLS = (-0.05, 0.8)  # the coupon's case past the holes as at the right rear corner: open into the CB's room, 0.8 to the side face
-WALLS = Walls(rear=1.65, floor=1.6, edge=1.0, round=0.0, rim=0.0)  # the rear: from the USB-C's room (the
+WALLS = Walls(front=18.55, rear=1.65, floor=1.6, edge=1.0, round=0.0, rim=0.0)  # the front: the palm rest 10 longer
+# than the default's 8.55 (user, Dec 18: 0.5 to 1 cm; 1 cm: every slope 10 longer, the TrackPoint buttons' 19.85, the
+# front face at y -165). The rear: from the USB-C's room (the
 # receptacle's mouth 1.8 behind the rear face; user, Dec 15: 0.4 less than 2.05, no overmold recess: it doesn't
 # print well), all of it the rear panel's recess there. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its
 # underside (-2.9); 1.6 under the battery (user, Dec 18: the battery 0.35 lower, 1.8; Dec 18 again: 0.2 lower
@@ -365,7 +377,6 @@ PROFILE = dict(palm=2.0, front=-3.0, steep=80.0, ease=10.0, chamfer=1.0, round=0
 # the rear lip and round the top bar's notch, the 1.0 x 1.5 of case left beside the keys' way out at the lip's ends
 # (x ±143..±144, y -2.85..-1.35) gone; the edge where the palm rest meets the opening rounded 0.5 all along (it was
 # the inside rounds' where they reached: here and there)
-LEG_ANGLES = ()  # the rear legs Export writes, a set per angle (degrees more than kb_angle): off
 LOGO_BOTTOM = Logo(-1.1, -67.2, 121.0, up=(1.0, 1.0, 0.0))  # grooved 0.4 into the underside (user, Dec 11: a big
 # one, "stealth": the groove's ceiling prints as a bridge, a texture unlike the bed's; Dec 13: bigger, as the
 # prototype's). Its middle (x, y) and width; up: its top as you look at the underside. The prototype's, measured on
@@ -379,6 +390,9 @@ SHARP = (box("rear ledge", -130.0, 1.55, 25.0, 1.75, 5.3, 5.5), box("beside the 
 # edges that stay sharp (not rounded): the ledge's front edge at y 1.65, z 5.4, in front of the rear lip (user, Dec
 # 16: its round removed); the CB's room's left edge at x 39.8, where the battery cable's channel (z 0.3) drops into
 # the room, beside all of the board (user, Dec 18: no round beside the board; there was one at y 3.75..16.15)
+KNOWN_SMALL = 53  # the case's small faces (Case.small_features) when last looked at (Dec 18, after the cleanup: the palm
+# rest's front-face strips, the drains' ends, the AB room's corners, the battery's ledges, the legs' lead-ins, ...; the
+# user goes through them in the cell "Small features"): test_t420_small_features fails on more
 LAND = 1.5  # the case the lip in front of the CB's top panel stands on: from the rear strip's room to the panel's
 # pocket (user, Dec 13: the lip between the keyboard's opening and the pocket stood on 0.1 of case)
 
@@ -415,10 +429,17 @@ def _room(kb, name: str):
     return next(r for r in kb.spec.room if r.name.startswith(name))
 
 
-def _with_hooks(name: str, x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, hooks, edge: str) -> Prism:
+def _with_hooks(name: str, x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, hooks, edge: str,
+                within: tuple[float, float] | None = None) -> Prism:
     """A bar's plate seen from above: the rectangle x0..x1, y0..y1 with trapezoid hooks on its `edge` ("front":
     y0, reaching -Y; "rear": y1, reaching +Y), its corners rounded (ROUND, the hooks' HOOK_ROUND). Each hook
-    (a, b, tip): a..b at its tip, at y `tip`, its sides at 45° down to the edge (user, Dec 10)."""
+    (a, b, tip): a..b at its tip, at y `tip`, its sides at 45° down to the edge (user, Dec 10). `within` (x0, x1):
+    the room the hooks reach into (the board's): a hook's side, with the round at its root and its pocket's
+    BAR_GAP, ends inside it, the hook that much narrower (user, Dec 18: the CB bar's right hook's root round, x
+    134.95..135.31, cut a small round into the case's wall past the room's end, x 135.1)."""
+    if within is not None:
+        m = HOOK_ROUND + BAR_GAP  # the root's round reaches HOOK_ROUND tan 22.5° along the edge, its pocket BAR_GAP more
+        hooks = tuple((max(a, within[0] + m + abs(tip - (y1 if edge == "rear" else y0))), min(b, within[1] - m - abs(tip - (y1 if edge == "rear" else y0))), tip) for a, b, tip in hooks)
     pts, radii = [], []
     if edge == "front":
         pts, radii = [(x0, y0)], [ROUND]
@@ -494,7 +515,6 @@ def control_board_bar(kb, bay, left: tuple[float, float], post_z: float, deep: t
     # the left one to the small parts; the right one from 0.4 right of the last header column (x 125.0; user, Dec 11:
     # wider, R5 under the column is further in than LIP), over the mounting hole's pad
     hooks = ((b.min.X + LIP, b.min.X + 6.55, tip), (b.max.X - 8.0, b.max.X - LIP, tip))
-    c0, c1 = _ffc_way(bay, "FP243A")
     # the board's room in front of it (its way in) goes down to the box under the board, swept forward: the rib that
     # deep over that box's length, BAR_GAP over its floor and in from its ends (user, Dec 15: down to z -3.05)
     under = next(r for r in bay.part.regions() if r.side == "bottom" and r.pocket is None)
@@ -522,7 +542,7 @@ def control_board_bar(kb, bay, left: tuple[float, float], post_z: float, deep: t
         bay.name,
         name="control board: bar",
         blocks=(
-            _with_hooks("plate", x0, front, x1, back, base, top, hooks, "rear"),
+            _with_hooks("plate", x0, front, x1, back, base, top, hooks, "rear", within=(room.min.X, room.max.X)),
             # as long as the board: its pocket (BAR_GAP bigger) inside the board's room (user, Dec 13: as long as the
             # room, it cut 0.1 into the room's end walls)
             # from the block over the flat bay on (user, Dec 18: their square ends stood out of the plate's round corners)
@@ -532,7 +552,9 @@ def control_board_bar(kb, bay, left: tuple[float, float], post_z: float, deep: t
             *floors,
         ),
         cuts=(
-            box("FFC cables", c0, front - 1.0, c1, back + 1.0, floor - 1.0, top - BAR_SKIN),  # through the rib
+            # through the rib; as wide as the tunnel under it and BAR_GAP more, as the blocks beside it end (user, Dec 18:
+            # it was the CB's sockets' way, x 48.6..75.2, the blocks' ends 48.4 and 75.3: slivers)
+            box("FFC cables", t0 - BAR_GAP, front - 1.0, t1 + BAR_GAP, back + 1.0, floor - 1.0, top - BAR_SKIN),
         ),
         snaps=((lx, left_y, post_z), (rx, (front + back) / 2, base)),  # the right one on the plate (the pit beside it)
         # past the CB's way in front of it, the case stood up to the keyboard in front of its right end (user,
@@ -1246,8 +1268,12 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up, floor: float, 
     hx1 = max(x for x, _ in battery.hole.points)
     strip = _block(kb, "rear strip").z0 - KEYBOARD.floor
     # in front of the board (into the hole: no faces on each other), into the CB's way, to where the floor under the
-    # board's bottom box goes deeper
-    flat = box("flat bay", hx1 - 0.2, way, deep + 0.1, c.min.Y, floor, strip + 0.1)
+    # board's bottom box goes deeper, or on to the FFC tunnel if less than MIN_BLOCK of case would stand between them
+    # (user, Dec 18: a block 1.6 x 2.0 at x 46.9..48.5, y -30.65..-28.65). Back to the CB bar's pocket's rear
+    # (BAR_GAP behind the board's room's front; user, Dec 18: the channel's step 0.1 in front of the pocket's wall)
+    t0 = min(c0, d0)
+    right = t0 + 0.1 if 0 < t0 - deep < MIN_BLOCK else deep + 0.1
+    flat = box("flat bay", hx1 - 0.2, way, right, c.min.Y + BAR_GAP, floor, strip + 0.1)
     plug = next(r for r in cb.part.regions(up=cb.up(up)) if "battery plug" in r.labels)  # with the connector
     p, at = plug.area.bounding_box(), cb.at.position
     board_top = _placed(cb, cb.part.board).max.Z
@@ -1263,12 +1289,15 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up, floor: float, 
     level = swept.bounding_box().max.Z  # the slope's highest: at the lip's front
     slope = kb.keepout(up=up) & Box(lx1 - lx0, 10.0, 0.6).moved(Location(((lx0 + lx1) / 2, lip + 5.0, level - 0.35)))
     back = max(y for _, y in _block(kb, "rear strip").points) + KEYBOARD.side  # the strip's room's rear: the slope's end
-    lip_flat = box("under the lip, level", lx0, lip - 0.1, lx1, min(slope.bounding_box().max.Y, back), z0, level)
+    lip_back = min(slope.bounding_box().max.Y, back)
+    lip_flat = box("under the lip, level", lx0, lip - 0.1, lx1, lip_back, z0, level)
     px0, px1 = p.min.X + at.X, p.max.X + at.X
     # with the room behind it to the board's rear edge (as high as the plug's box: BoardSpec.rear_wall)
     tall = cb.keepout(up, pockets=False) & Box(px1 - px0 - 0.2, 40.0, 0.2).moved(Location(((px0 + px1) / 2, p.max.Y + at.Y + 20.0, board_top + plug.height - 0.2)))
     py1 = tall.bounding_box().max.Y if tall is not None and tall.volume > 1e-6 else p.max.Y + at.Y
-    picoblade = box("PicoBlade, as high as the lip", px0, p.min.Y + at.Y, px1, py1, board_top, level)
+    py0 = p.min.Y + at.Y
+    py0 = lip_back if 0 < py0 - lip_back < 0.5 else py0  # from the level cut's end (user, Dec 18: a 0.1 ledge, y 1.65..1.75)
+    picoblade = box("PicoBlade, as high as the lip", px0, py0, px1, py1, board_top, level)
     # as high as the plug's box: one ceiling over both (user, Dec 11: two levels 0.3 apart printed as two bridges)
     rear = py1  # as far back as the PicoBlade's room (user, Dec 18: one wall)
     if battery.part.cable_out in ("end", "rear"):  # out of the envelope's right end: as far back as its slot, and 0.5
@@ -1344,7 +1373,7 @@ def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     cuts = channels(kb, cb_bay, ab_bay, battery_bay, base, bottom, up, flat_bay, way, deep[0]) + envelope_hold(kb, home, up) + drains(kb)
     profile = front_profile(kb, **PROFILE) if PROFILE else None
     flat = tuple(Frames.printed_on(0.0, on).print_up)  # the pins are placed for the flat case: the same at every angle
-    return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, FEET, profile, logo=LOGO_BOTTOM, pin_up=flat, sharp=SHARP))
+    return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, LEGS, profile, logo=LOGO_BOTTOM, pin_up=flat, sharp=SHARP))
 
 
 def envelope_for(cell: Battery):
@@ -1358,7 +1387,7 @@ def assembly_movie(case: Case):
     still, see-through. The CB along its way in; the slider from the rear, then to its USB-C end while the rear
     panel goes on (turned, its left end in, slid left, its right end pressed in), then back; the top panel (tilted,
     its tongue first); the CB's bar; the battery in its envelope; its bar; the AB along its way and its bar; the
-    keyboard (its way in: keyboards/t420.py); its screws; the rubber feet."""
+    keyboard (its way in: keyboards/t420.py); its screws; the strips, the folding legs."""
     from rethink_case.assembly import Movie, Pose, piece, way_in
 
     bays = {b.name: b for b in case.spec.bays}
@@ -1387,8 +1416,10 @@ def assembly_movie(case: Case):
     movie.add(piece("keyboard", kb.body(), "gray", pivot=tuple(pivot), axis="x"))
     screws = [f"screw {k}" for k, s in enumerate(kb.screws(), 1)]
     movie.add(*(piece(name, s, "black") for name, s in zip(screws, kb.screws())))
-    rubber = [f"rubber {k}" for k, _ in enumerate(case.rubber(), 1)] if case.spec.feet else []
-    movie.add(*(piece(name, r, "dimgray") for name, r in zip(rubber, case.rubber() if rubber else [])))
+    strips = case.strips() if case.spec.legs else {}
+    legs = case.folding_legs() if case.spec.legs else {}
+    movie.add(*(piece(name, s, "dimgray") for name, s in strips.items()))
+    movie.add(*(piece(name, body, "sandybrown", extra=((cap, "dimgray", 1.0),)) for name, (body, cap) in legs.items()))
 
     down, usb_end = [Pose((0, 0, 20)), Pose()], Pose((SWITCH_TRAVEL, 0, 0))
     movie.step("the control board: down into its way, back into its place", {"control board": way_in(bays["control board"].removal)})
@@ -1410,8 +1441,10 @@ def assembly_movie(case: Case):
     keyboard_way = [Pose(tuple(b + out + Vector(0, 0, 25)), tilt), Pose(tuple(b + out), tilt), Pose(tuple(b), tilt), Pose(tuple(b)), Pose()]
     movie.step("the keyboard: tilted, its rear under the rear lip, dropped flat, slid forward", {"keyboard": keyboard_way})
     movie.step("its screws, from below", {name: [Pose((0, 0, -15)), Pose()] for name in screws})
-    if rubber:
-        movie.step("the rubber feet", {name: [Pose((0, 0, -10)), Pose()] for name in rubber})
+    if strips:
+        movie.step("the strips: bowed, both tabs in, pressed flat", {name: [Pose((0, 0, -10)), Pose()] for name in strips})
+    if legs:
+        movie.step("the folding legs: in at an angle, one peg first, folded", {name: [Pose((0, 0, -15)), Pose()] for name in legs})
     return movie
 
 
@@ -1423,7 +1456,7 @@ if __name__ == "__main__":
     from ocp_vscode import show
 
     SHOW_BARS = True  # the bars and panels in their places, their windows, the feet (M5)
-    LEG_ANGLE = 3.5  # the legs shown: for this angle more (one of LEG_ANGLES)
+    LEGS_OPEN = True  # the folding legs open too (see-through)
     SHOW_ROOMS = False  # True: every room too (what the case is cut by)
     SHOW_PROTOTYPE = True  # True: the Fusion prototype's case, to compare (reference/, if you have it)
     SHOW_PRINTING = True  # True: the slicer's helpers too (printing.py): the fuzzy skin's band, the supports
@@ -1438,9 +1471,12 @@ if __name__ == "__main__":
     if SHOW_BARS:
         rows += [(bar, name, "sandybrown", 1) for name, bar in case.bars.items()]  # "control board: bar", ...
         rows += [(w, f"{name}: windows", "lightcyan", 0.8) for name, w in case.windows.items()]
-        rows += [(r, f"rubber {k}", "dimgray", 1) for k, r in enumerate(case.rubber(), 1)]
-        for name, (leg, pad) in case.legs(LEG_ANGLE).items():
-            rows += [(leg, f"{name} ({LEG_ANGLE:g}°)", "sandybrown", 1), (pad, f"{name}: pad", "dimgray", 1)]
+        rows += [(s, name, "dimgray", 1) for name, s in case.strips().items()]
+        for name, (leg, cap) in case.folding_legs().items():
+            rows += [(leg, name, "sandybrown", 1), (cap, f"{name}: cap", "dimgray", 1)]
+        if LEGS_OPEN:
+            for name, (leg, cap) in case.folding_legs(open=True).items():
+                rows += [(leg, f"{name}, open", "sandybrown", 0.4), (cap, f"{name}, open: cap", "dimgray", 0.4)]
     if SHOW_ROOMS:
         rows += [(room, f"{name}: room", colors[name], 0.2) for name, room in case.rooms.items()]
         rows += [(layer.solid, f"layer: {layer.under} / {layer.over}", "red", 0.6) for layer in case.layers]
@@ -1534,7 +1570,7 @@ if __name__ == "__main__":
         print(f"{name}: {size.X:.1f} x {size.Y:.1f} x {size.Z:.2f}, {bar.volume / 1000:.2f} cm3, snaps {snaps or 'none'}, problems: {problems(bar) or 'none'}")
     print("bars touching the case or a part at rest, or each other (without the snaps' pins):", case.bars_touching() or "none")
     print("bars that can't be lifted out (the ones that should):", case.bars_stuck() or "none")
-    print("legs' snaps:", ", ".join(f"beta {beta:g}" for _, beta in case.leg_snaps))
+    print(f"legs open: the case leans back {case.leg_tilt():.2f}° (LEG_TILT {LEG_TILT:g}°)")
     print("notes:", case.notes or "none")
     ok, size = fits(body, case.frames.kb_to_print, H2D)
     print(f"fits the {H2D.name}: {ok} ({size.X:.1f} x {size.Y:.1f} x {size.Z:.1f})")
@@ -1549,6 +1585,27 @@ if __name__ == "__main__":
     for c in (c for c in found if c.kind == "support"):  # the supports file holds their loose parts
         m = c.face.center()
         print(f"  needs support: {sum(p.area for p in c.loose):6.0f} of {c.face.area:6.0f} mm2, {c.size[0]:5.1f} x {c.size[1]:5.1f}, around ({m.X:7.1f}, {m.Y:7.1f}, {m.Z:5.1f})")
+
+# %% Small features
+# Small features (user, Dec 18: the slivers, jogs and blocks where two features nearly meet; found here on every
+# keyboard, each then fixed by a rule in the feature that makes it): every face of the case smaller than 1 mm² or
+# narrower than 0.3 that isn't a cutter's own (a socket's chamfer, a hook's end: Case.small_features), with the cutters
+# it lies on or touches ("the block": the outside); in red over the case (see-through). The bars' small faces listed too
+if __name__ == "__main__":
+    from build123d import Compound
+    from ocp_vscode import show
+
+    from rethink_case.checks import small_faces
+
+    case = t420_case()
+    found = case.small_features()
+    print(f"{len(found)} small faces in the case (not a cutter's own; KNOWN_SMALL {KNOWN_SMALL}):")
+    for f in sorted(found, key=lambda f: (f["at"][0], f["at"][1])):
+        x, y, z = f["at"]
+        print(f"  ({x:7.2f}, {y:7.2f}, {z:6.2f}) {f['area']:6.3f} mm2, {f['width']:.3f} wide: {', '.join(f['by']) or 'the block'}")
+    for key, part in case.bars.items():
+        print(f"{key}: {len(small_faces(part))} small faces (its rounds, its pins' details)")
+    show(case.body, Compound([f["face"] for f in found]), names=["case", "small faces"], colors=["khaki", "red"], alphas=[0.3, 1.0])
 
 # %% Angles
 # Angles: every kb_angle x print direction of STUDY in a table, and the cases side by side on the desk. The first
@@ -1711,9 +1768,6 @@ if __name__ == "__main__":
                 shape = printed_bar(c, spec.key, f"T420 {spec.key}") if typed else c.bars_printed()[spec.key][0]
                 pieces.setdefault(stem, {})[angle] = shape
                 kinds[stem] = SLICER_PARTS if typed else None
-            for legs in LEG_ANGLES:
-                pads = [piece for leg, pad in c.legs_printed(legs) for piece in (leg, pad)]  # the pads: a body each
-                export(Compound(pads), OUT / f"T420_legs_{legs:g}deg_for_case_{angle:g}deg", formats=FORMATS)
         for stem, shapes in pieces.items():  # the same at every angle: one file without the angle
             first = next(iter(shapes.values()))
             if all(same(first, shape) for shape in shapes.values()):

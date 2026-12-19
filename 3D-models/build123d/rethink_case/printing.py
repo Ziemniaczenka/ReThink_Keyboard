@@ -276,7 +276,7 @@ def fuzzy_skin(case, depth: float = FUZZ, crop: tuple[float, float, float, float
     cuts = [*case.rooms.values(), *case.bar_pockets.values(), *case.screw_holes]
     cuts += [_solid(p) for bar in case.spec.bars for p in (*bar.pry, *bar.room)]
     cuts += [_solid(c) for _, c in case.spec.cuts]
-    cuts += list(case.feet_negatives) if case.spec.feet else []
+    cuts += list(case.legs_negatives.values()) if case.spec.legs else []
     near = []
     for cut in cuts:  # whatever comes within `depth` of the outside: what of it does, LINE bigger
         hit = cut & whole

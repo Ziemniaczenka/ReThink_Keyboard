@@ -1,6 +1,6 @@
 """The case skeleton (M3): the T420 case, laid out as the Fusion prototype, flat and (slow: other angles are parked,
 user Dec 13) tilted, printed on its bottom or its rear (M4); its summary and crops. Its features (M5): bars, panels,
-channels, feet; its profile (M7, second try)."""
+channels, legs (H2); its profile (M7, second try)."""
 
 import math
 import re
@@ -9,7 +9,7 @@ import pytest
 from build123d import Box, Location, Pos, Rot, Vector
 
 from rethink_case.case import BAR_GAP, Bay
-from rethink_case.cases.t420 import CROPS, LEG_ANGLES, OUT_BACK, t420_case
+from rethink_case.cases.t420 import CROPS, KNOWN_SMALL, LEG_TILT, OUT_BACK, t420_case
 from rethink_case.checks import H2D, fits, overlaps, problems
 from rethink_case.moves import Slide, swept
 from rethink_case.parts.battery import POUCH_503450
@@ -70,7 +70,8 @@ def test_t420_outline_is_the_prototypes(case):
     battery, 0.35 lower). The
     prototype's 13.75 was set by its screw heads (2 mm into the posts, now 3), then by the CB's USB-C and the AB's
     FFC guide (now pockets)."""
-    assert case.extent == pytest.approx((-146.85, 146.85, -155.0, 20.8), abs=0.01)  # Dec 15: the rear face 0.4 nearer the CB
+    assert case.extent == pytest.approx((-146.85, 146.85, -165.0, 20.8), abs=0.01)  # Dec 15: the rear face 0.4 nearer the CB;
+    # Dec 18: the palm rest 10 longer
     assert case.heights() == pytest.approx({"front": 13.55, "rear": 13.55}, abs=0.01)
 
 
@@ -583,6 +584,52 @@ def test_t420_rear_panel_and_slider(case):
     main = _board_edge(cb, 55.0, 65.0)  # the board's rear edge away from the notch and USB-C's bump
     for zz in (board.max.Z + 1.0, z, board.min.Z - 1.0):  # the case right behind it, over, beside and under the board
         assert case.body.is_inside(Vector(60.0, main + 0.3, zz)), zz
+
+
+def test_t420_cb_rear_lip(case):
+    """User, Dec 18: something holds the CB's rear edge down (as the AB is held): a lip of case over the board's rear
+    edge, behind its parts (BoardSpec.rear_lip 3.0: 2.85 over the board at the left, 0.85 at x 110..126), 0.1 over
+    the board (the slab's gap); the board slides back under it. The PicoBlade's room reaches back to it."""
+    cb = case.spec.bays[0]
+    board = (cb.at * cb.part.board).bounding_box()
+    top = board.max.Z
+    for x, y in ((50.0, 15.5), (60.0, 15.5), (70.0, 14.3), (118.0, 15.6), (130.0, 15.0)):  # over the board, behind its parts
+        assert case.body.is_inside(Vector(x, y, top + 0.5)) and not case.body.is_inside(Vector(x, y, top + 0.05)), (x, y)
+    for x, y in ((60.0, 13.0), (118.0, 14.9), (50.0, 12.6)):  # in front of it: the parts' room, the PicoBlade's
+        assert not case.body.is_inside(Vector(x, y, top + 0.5)), (x, y)
+
+
+def test_t420_small_spots_gone(case):
+    """User, Dec 18: small faces and a block where features nearly met. The CB bar's FFC cutout as wide as the tunnel
+    and BAR_GAP (the blocks beside it end at 48.4 and 75.3, it was 48.6..75.2); the flat bay back to the bar's pocket
+    (y -9.55: the step at -9.65 left a 0.1 jog with a small round, x 40.07..40.4); the bar's right hook's root round
+    inside the board's room (it cut a round into the wall past x 135.1, y -9.55); no block at x 46.9..48.5, y
+    -30.65..-28.65 (the flat bay on to the FFC tunnel)."""
+    from rethink_case.checks import small_faces
+
+    bar = case.bars["control board: bar"]
+    for face, _, _ in small_faces(bar):  # nothing small at the FFC cutout's walls (item 56's step beside it stays)
+        bb = face.bounding_box()
+        flat = face.geom_type.name == "PLANE"  # the hooks' root rounds are round, and one sits near 48.4
+        assert not (flat and any(bb.min.X - 0.3 < x < bb.max.X + 0.3 and bb.max.X - bb.min.X < 1.0 for x in (48.4, 75.3))), (bb, face.area)
+    planes = [f for f in bar.faces() if f.geom_type.name == "PLANE" and abs(f.normal_at().X) > 0.99]
+    xs = sorted({round(f.center().X, 2) for f in planes if 47.5 < f.center().X < 80.0})  # 46.95: item 56's step
+    assert xs == [48.4, 75.3], xs  # one wall each side of the cutout, as the tunnel ± BAR_GAP
+    body = case.body
+    assert not body.is_inside(Vector(47.7, -29.65, -1.5))  # the block's place: the flat bay's floor (-2.45) under it
+    for face, _, _ in small_faces(body):
+        at = face.position_at(0.5, 0.5)
+        for x, y in ((135.1, -9.55), (40.2, -9.6), (47.7, -29.65)):
+            assert abs(at.X - x) > 1.0 or abs(at.Y - y) > 1.0, (at, face.area)
+
+
+def test_t420_small_features(case):
+    """User, Dec 18: find small faces where features nearly meet, on every keyboard (Case.small_features: smaller than
+    1 mm² or narrower than 0.3, not a cutter's own). The T420 has no more than when last looked at (KNOWN_SMALL): a change
+    that adds one fails here, with its place and the cutters it lies on."""
+    found = case.small_features()
+    listed = "\n".join(f"{f['at']} {f['area']} mm2, {f['width']} wide: {f['by']}" for f in found)
+    assert len(found) <= KNOWN_SMALL, listed
 
 
 def test_t420_sharp_ledge(case):
@@ -1291,9 +1338,10 @@ def test_supports_only_a_band_of_a_wide_ceiling(case):
     z = ceiling.face.center().Z - 0.5
     middle = Vector(board.center().X, board.center().Y, z)
     assert whole.is_inside(middle) and not enforcers.is_inside(middle)
-    for piece in banded:  # each piece within BAND of a free edge
-        at = piece.center() if piece.is_inside(piece.center(), 1e-4) else piece.position_at(0.5, 0.5)
-        assert min(e.distance_to(at) for e in ceiling.free) <= BAND + 1e-3
+    for piece in banded:  # each piece within BAND of a free edge: every corner of it (Dec 18: with the CB's rear lip
+        # the ceiling's rear edge isn't free, the bands along its front and round the windows one L, its middle off it)
+        for v in piece.vertices():
+            assert min(e.distance_to(v) for e in ceiling.free) <= BAND + 1e-3, (v.X, v.Y)
     for c in ceilings(case):  # a narrow loose part: whole
         for piece in c.loose:
             if c.free and not _wide(piece, c):  # within two BANDs of a free edge
@@ -1376,26 +1424,46 @@ def test_t420_adapter_board_bar(case):
     assert (bar & case.rooms["keyboard"]).volume < 1e-3  # the keel clear of the keyboard's way (post 1)
 
 
-# --- feet (M5) and profile (M7)
-def test_t420_feet(case):
-    """Rubber in the front slots (squeezed by their mouths); legs snapped on at the rear (off for now, user Dec 10:
-    none): on the desk the case leans back by the legs' angle."""
-    rubber = case.rubber()
-    assert len(rubber) == 2
-    for r in rubber:
-        squeeze = (r & case.body).volume
-        assert 0 < squeeze < 0.05 * r.volume
-    front = rubber[0].bounding_box()
-    for angle in LEG_ANGLES:
-        legs = case.legs(angle)
-        assert len(legs) == 2
-        for name, (leg, pad) in legs.items():
-            assert leg.is_valid and pad.is_valid and len(leg.solids()) == 1, (angle, name)
-            assert overlaps({name: leg}, {"case": case.body}).get((name, "case"), 0.0) < 1.0  # the snap's preload only
-            low = pad.bounding_box()
-            slope = (front.min.Z - low.min.Z) / (low.max.Y - front.center().Y)  # the desk under the case
-            assert slope == pytest.approx(math.tan(math.radians(angle)), abs=0.002), (angle, name)
-    assert all(b == pytest.approx(-90.0) for _, b in case.leg_snaps)  # the sockets open on the bed
+# --- legs (H2) and profile (M7)
+def test_t420_legs(case):
+    """Plan H2 (user, Dec 18): 3 strips along the front, 5.0 behind the front face, 2 at the rear, a folding leg at each
+    rear corner. Their negatives inside the case: clear of every room, pocket, socket and cut, the strips' ceilings
+    (Strip.ceiling) and the pockets' (1.0) left over them. Folded, a leg's PETG (without its pegs and ridge) and its
+    cap meet no case, the whole leg only by the click's seat; a strip only by its hooks. Open, the case leans back
+    LEG_TILT on the front strips and the caps."""
+    legs = case.spec.legs
+    negatives = case.legs_negatives
+    assert sorted(negatives) == ["leg 1", "leg 2", "strip, front 1", "strip, front 2", "strip, front 3", "strip, rear 1", "strip, rear 2"]
+    front = case.extent[2] + legs.inset
+    assert all(case.leg_frames[f"strip, front {k}"].origin.Y == pytest.approx(front) for k in (1, 2, 3))
+    cutters = {k: v for k, v in case.cutters().items() if not k.startswith(("legs:", "profile", "opening"))}
+    for name, n in negatives.items():
+        assert n.is_valid, name
+        bb = n.bounding_box()
+        up = legs.strip.ceiling if name.startswith("strip") else 1.0
+        grown = Pos(0, 0, up) * n  # the case it needs over it
+        for other, c in cutters.items():
+            if not _near_xy(bb, c.bounding_box()):
+                continue
+            hit = grown & c
+            # the right leg's inner hole opens into the CB's room by 0.05 (user, Dec 17: no wall there)
+            limit = 1.0 if (name, other) == ("leg 2", "room: control board") else 1e-3
+            assert hit is None or hit.volume < limit, (name, other, hit.volume)
+        x0, x1, y0, y1 = case.extent
+        assert x0 < bb.min.X and bb.max.X < x1 and y0 < bb.min.Y and bb.max.Y < y1, name
+    body = case.body
+    for name, (leg, cap) in case.folding_legs(plain=True).items():
+        assert not overlaps({name: leg, f"{name}: cap": cap}, {"case": body}), name
+    for name, (leg, cap) in case.folding_legs().items():
+        assert overlaps({name: leg}, {"case": body}).get((name, "case"), 0.0) < 1.0, name  # the click's seat only
+    for name, strip in case.strips().items():
+        squeeze = (strip & body).volume
+        assert 0 < squeeze < 0.01 * strip.volume, name  # the hooks only
+    assert case.leg_tilt() == pytest.approx(LEG_TILT, abs=0.1)
+
+
+def _near_xy(a, b, m: float = 0.5) -> bool:
+    return a.min.X - m <= b.max.X and b.min.X - m <= a.max.X and a.min.Y - m <= b.max.Y and b.min.Y - m <= a.max.Y
 
 
 def test_t420_profile(case):

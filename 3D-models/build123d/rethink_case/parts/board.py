@@ -31,6 +31,10 @@ THE KEEPOUT (semi-automatic, the user's way):
            outline, as high as the box: the case stands behind the board, no ledge over its rear edge (user,
            Dec 11: it was a slot, and a ceiling of its own for the printer). In keepout() only: regions() keeps
            the boxes as they are.
+    rear_lip   (BoardSpec.rear_lip) the case comes down to the slab's top over the board's rear edge, behind
+           every part on its top (each grown and swept forward: the board slides back into place under it), at
+           most this deep: it holds the rear edge down (user, Dec 18: as the adapter board is held; the CB's rear
+           had nothing). Pieces narrower than MIN_LIP across go. In keepout() only.
 Prisms only (level tops, upright walls): simple for printing, fast and safe for solidsweep.
 
 THE GAPS: see clearance.py. Two sets: BOARD for the slab (the case holds the board: 0.15 at its edges,
@@ -44,7 +48,7 @@ is the board's X, or the board's Y when Z points along X.
 
 from dataclasses import dataclass, field
 
-from build123d import Axis, Box, Compound, Face, Location, Part, Plane, Pos, Shape, Vector, Wire, extrude
+from build123d import Axis, Box, Compound, Face, GeomType, Location, Part, Plane, Pos, Shape, Vector, Wire, extrude
 
 from rethink_case.clearance import BOARD, PARTS, Clearance, Gaps, grow
 from rethink_case.sources import StepItem
@@ -91,6 +95,7 @@ class BoardSpec:
                  floor under it (see the module docstring)
     boxes        True: one box per side around all of it instead of the hull (see the module docstring)
     rear_wall    with boxes: the boxes over the board reach its rear edge (see the module docstring)
+    rear_lip     the case's lip over the board's rear edge, at most this deep (0: none; see the module docstring)
     headroom     with boxes: side -> the shared box (not the own blocks, not the pockets) this much taller: room
                  for the case's ceiling over it to sag
     """
@@ -106,6 +111,7 @@ class BoardSpec:
     pockets: dict[str, str] = field(default_factory=dict)
     boxes: bool = False
     rear_wall: bool = False
+    rear_lip: float = 0.0
     headroom: dict[str, float] = field(default_factory=dict)
 
 
@@ -368,7 +374,32 @@ class Board:
         blocks = [self._block(r) for r in regions if pockets or r.pocket is None]
         blocks += [self._block(r) for r in self._to_the_rear_edge(regions, gaps)]
         room = slab + blocks if blocks else slab
+        lips = [Pos(0, 0, gaps.z1) * extrude(face, amount=max(r.height for r in regions) + 1.0) for face in self.rear_lip(gaps, part_gaps)]
+        if lips:
+            room = room - lips
         return Part(room.clean().wrapped)
+
+    def rear_lip(self, gaps: Gaps, parts: Gaps) -> list[Face]:
+        """BoardSpec.rear_lip seen from above (the board frame): the slab's outline behind every part on the top
+        (each grown by `parts`, swept forward), at most rear_lip deep, a face per piece; pieces narrower than MIN_LIP
+        across go."""
+        depth = self.spec.rear_lip
+        top = [f for f in self.footprints() if f.side == "top"]
+        if not depth or not top:
+            return []
+        outline = grow(self.outline, gaps)
+        b = outline.bounding_box()
+        boxes = [r.area.bounding_box() for r in self._regions(parts, self._slab_face(gaps, parts)) if r.side == "top"]
+        xs = [x for b in boxes for x in (b.min.X, b.max.X)]  # as wide as the room over the board: to its end walls
+        # one straight band: `depth` in front of the outline's rear edge (its longest edge along X: a notch or a tab
+        # doesn't shape it), back past the outline (the room behind it is the case's anyway)
+        along = [e for e in outline.edges() if e.geom_type == GeomType.LINE and abs(e.start_point().Y - e.end_point().Y) < EPS and e.start_point().Y > b.center().Y]
+        edge = max(along, key=lambda e: e.length).start_point().Y
+        lip = _rectangle(min(xs), edge - depth, max(xs), b.max.Y + 1.0)
+        for f in top:  # it and everything in front of it: its way in, under the lip's place
+            points = _grown([f], parts)
+            lip = lip - _polygon(points + [(x, y - 1000.0) for x, y in points])
+        return [face for face in lip.faces() if face.bounding_box().size.X >= MIN_LIP]
 
     def _to_the_rear_edge(self, regions: list[Region], gaps: Gaps) -> list[Region]:
         """BoardSpec.rear_wall: behind each box over the board, the board's outline (grown by the board's side

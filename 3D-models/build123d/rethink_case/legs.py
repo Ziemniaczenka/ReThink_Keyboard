@@ -13,6 +13,9 @@
                 rear-top corner and drops into a notch in the rear face (closed) or the ceiling (open). A scoop in
                 front of the pocket for a finger to open it. The cap is cast onto a tenon at the foot, all round it
                 (its mold: FoldingLeg.mold()).
+    Legs        where a case's strips and folding legs go (H2): the front strips behind its front face, the rear
+                strips and the legs where it gives them, in K. The case cuts their negatives (Case.legs_negatives)
+                and places the parts (Case.strips, Case.folding_legs).
     coupon()    a block of case with one pocket and one strip's slot, both as tight as in the case: a test print.
 
 Why the pegs are straight and the leg goes in pinched (Dec 17, the coupon printed): the first pegs (1.0 in, the
@@ -475,6 +478,22 @@ class FoldingLeg:
         """The pocket's x0, x1, y0, y1 in U (holes and scoop included)."""
         bb = self.negative().bounding_box()
         return bb.min.X, bb.max.X, bb.min.Y, bb.max.Y
+
+
+@dataclass(frozen=True)
+class Legs:
+    """Where a case's strips and folding legs go (H2, user Dec 18), each by its frame on the underside (U), given in
+    K: a strip by its slot's middle (along X), a leg by its axis (x the pocket's middle; it folds forward). The front
+    strips' y is the case's: `inset` behind its front face. The leg's reach is its own (FoldingLeg.reach): the case's
+    span (front strips to foot) and tilt are checked against it."""
+
+    strip: Strip
+    leg: FoldingLeg
+    front: tuple[float, ...]  # the front strips' middles along X
+    rear: tuple[tuple[float, float], ...] = ()  # the rear strips' middles (x, y)
+    folding: tuple[tuple[float, float], ...] = ()  # the folding legs' axes (x, y)
+    inset: float = 5.0  # the front strips' middle line behind the front face: half a strip (3.0), the underside's
+    # chamfer (1.0), 1.0 clear of it
 
 
 def coupon(strip: Strip, leg: FoldingLeg, wall: float = 3.0, leg_ceiling: float = 1.1, hole_walls: tuple[float, float] | None = None) -> Part:

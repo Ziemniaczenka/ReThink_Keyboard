@@ -33,8 +33,9 @@ Features (M5):
                keyboard's opening (Profile.opening): behind the sides the rim (the opening's outline at the top,
                its corners rounded) chamfered as the sides are; the palm rest's edge rounded. The opening's
                corners in front are the keyboard's own (rounded in its model)
-    feet       (Feet) what it stands on: rubber pressed into slots along the front, swappable legs at the rear
-               (snap fits: the pin on the leg, the socket in the case), one set per angle: legs(angle)
+    legs       (CaseSpec.legs, legs.py: Legs) what it stands on: silicone strips in slots along the front and the
+               rear, folding legs at the rear corners (user, Dec 16-18; the snap-on legs and rubber cords, Feet,
+               dropped Dec 18): their negatives cut from the body, the parts placed (strips(), folding_legs())
     logo       (CaseSpec.logo, logo.py) grooved into the underside: a "stealth" logo (user, Dec 11)
 
 Checks (checks.py and here): valid, the parts at rest don't touch it, no way out cuts the case's top outside
@@ -56,6 +57,7 @@ from rethink_case.checks import H2D, Printer, faults, fits, overhangs, problems
 from rethink_case.clearance import KEYBOARD
 from rethink_case.frames import Frames, on_bed
 from rethink_case.keyboard import Keyboard, Post, Prism
+from rethink_case.legs import Legs
 from rethink_case.logo import Logo
 from rethink_case.moves import Move, Slide
 
@@ -353,25 +355,6 @@ class Profile:
         return found
 
 
-@dataclass(frozen=True)
-class Feet:
-    """What the case stands on (user, Dec 10: a thin case, its angle set by the rear legs). In front: rubber
-    (a square cord or strip) pressed into slots in the underside, sticking out `out`. At the rear: legs, one set
-    per angle (Case.legs(angle)), each with a snap fit's pin (the socket in the case), its top in a shallow
-    recess (it can't turn), a pad under it (TPU: a second material, or a stick-on rubber foot)."""
-
-    slots: tuple[tuple[float, float], ...]  # the front slots along X: (x0, x1) each, in K
-    legs: tuple[tuple[float, float], ...]  # the rear legs: their pins' axes (x, y), in K
-    inset: float = 4.0  # the slots' middle line behind the case's front face
-    rubber: tuple[float, float] = (3.0, 3.0)  # the rubber's width and height
-    out: float = 1.0  # how far it sticks out under the case
-    grip: float = 0.15  # the slot's mouth narrower by this each side: it holds the rubber
-    leg: tuple[float, float] = (12.0, 12.0)  # a leg's footprint, x by y
-    recess: float = 0.6  # a leg's top sits this deep in the case's underside
-    pad: float = 1.0  # the pad under a leg
-    snap: str = "M"
-
-
 @dataclass(frozen=True, eq=False)
 class CaseSpec:
     name: str
@@ -381,7 +364,7 @@ class CaseSpec:
     frames: Frames = Frames()
     bars: tuple[BarSpec, ...] = ()
     cuts: tuple[tuple[str, Prism], ...] = ()  # other negatives by name (in K): cable channels
-    feet: Feet | None = None
+    legs: Legs | None = None
     profile: Profile | None = None
     logo: Logo | None = None  # grooved into the underside
     pin_up: tuple[float, float, float] | None = None  # the case's print the pins on the bars are placed for (in K;
@@ -597,7 +580,7 @@ class Case:
 
     @cached_property
     def body(self) -> Part:
-        """The case (see the module docstring), in K: with the snap fits' pins and sockets, the feet, the logo."""
+        """The case (see the module docstring), in K: with the snap fits' pins and sockets, the legs' slots and pockets, the logo."""
         specs = {bar.key: bar for bar in self.spec.bars}
         pins = [pin for k, pins in self.snap_pins.items() if specs[k].socket == "bar" for pin in pins]
         body = copy.deepcopy(self.plain) - self.logo_cut if self.logo_cut is not None else self.plain  # a copy: see rounded
@@ -668,11 +651,11 @@ class Case:
 
     @cached_property
     def plain(self) -> Part:
-        """The case without its logo and the pins on it: the snap fits' sockets and the feet's slots cut."""
+        """The case without its logo and the pins on it: the snap fits' sockets and the legs' negatives cut."""
         specs = {bar.key: bar for bar in self.spec.bars}
         sockets = [s for k in self.snaps if specs[k].socket == "case" for s in self._sockets(k)]
         body = copy.deepcopy(self.rounded) - sockets if sockets else self.rounded  # a copy: see rounded
-        return Part((body - self.feet_negatives).wrapped) if self.spec.feet else Part(body.wrapped)
+        return Part((body - list(self.legs_negatives.values())).wrapped) if self.spec.legs else Part(body.wrapped)
 
     @cached_property
     def logo_cut(self) -> Part | None:
@@ -810,109 +793,50 @@ class Case:
             found[bar.key] = _union(pocket + [_solid(o) for o in bar.over])
         return found
 
-    # --- Feet
+    # --- Legs (legs.py)
     def _under(self, x: float, y: float) -> Plane:
         """The underside's frame at (x, y) in K: z up from the desk, x along K's X."""
         return Plane((x, y, self.bottom_z(x, y)), x_dir=(1, 0, 0), z_dir=self.frames.desk_up)
 
-    def _slot_planes(self) -> list[tuple[Plane, float]]:
-        """Each front slot: the plane of its cross-section at its left end (x along the underside's Y, y up,
-        z along X) and its length."""
-        feet, y0 = self.spec.feet, self.extent[2]
-        found = []
-        for x0, x1 in feet.slots:
-            under = self._under(x0, y0 + feet.inset)
-            found.append((Plane(under.origin, x_dir=under.y_dir, z_dir=under.x_dir), x1 - x0))
-        return found
+    @cached_property
+    def leg_frames(self) -> dict[str, Plane]:
+        """Each strip's and folding leg's frame U on the underside (legs.py), by name ("strip, front 1", ...,
+        "strip, rear 1", ..., "leg 1", ...): the front strips `inset` behind the front face."""
+        legs, y0 = self.spec.legs, self.extent[2]
+        found = {f"strip, front {k}": self._under(x, y0 + legs.inset) for k, x in enumerate(legs.front, 1)}
+        found |= {f"strip, rear {k}": self._under(x, y) for k, (x, y) in enumerate(legs.rear, 1)}
+        return found | {f"leg {k}": self._under(x, y) for k, (x, y) in enumerate(legs.folding, 1)}
 
     @cached_property
-    def leg_snaps(self) -> list[tuple[Location, float]]:
-        """Each rear leg's snap fit: the joint's frame (the pin goes up into the case) and the socket's beta. The
-        arms bend along whichever of X, Y fits; the socket's block must be inside the case, clear of other
-        sockets."""
-        from snapshroom import SnapSocket, mate_location
+    def legs_negatives(self) -> dict[str, Part]:
+        """What the case loses for each strip (its slot: the mouth less the hooks, the tabs' room) and folding leg
+        (its pocket, the click's track and notches, the holes, the finger's scoop), in K, by name."""
+        legs = self.spec.legs
+        strip, leg = legs.strip.negative(), legs.leg.negative()
+        return {name: Part((u.location * (leg if name.startswith("leg") else strip)).wrapped) for name, u in self.leg_frames.items()}
 
-        feet, up = self.spec.feet, self.frames.desk_up
-        others = [s for b in self.spec.bars if b.socket == "case" for s in self._sockets(b.key)]
-        inside = copy.deepcopy(self.cut) - others if others else self.cut  # a copy: see rounded
-        found = []
-        for x, y in feet.legs:
-            point = self._under(x, y).from_local_coords((0, 0, feet.recess))
-            for arms in ((1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0)):
-                place, beta = mate_location(point, insert=up, print_up=self.up, arm_dir=arms)
-                outside = (place * SnapSocket(feet.snap, beta).block()) - inside
-                if outside is None or outside.volume < 1e-3:
-                    break
-            else:
-                raise ValueError(f"the leg at ({x}, {y}): its {feet.snap} socket doesn't fit in the case")
-            found.append((place, beta))
-        return found
+    def strips(self) -> dict[str, Part]:
+        """The strips in their slots, in K, by name."""
+        part = self.spec.legs.strip.part()
+        return {name: Part((u.location * part).wrapped) for name, u in self.leg_frames.items() if name.startswith("strip")}
 
-    @cached_property
-    def feet_negatives(self) -> list[Part]:
-        """Cut from the body: the front slots (the mouth narrower: it holds the rubber), each leg's recess (its
-        footprint BAR_GAP bigger) and socket."""
-        from build123d import Polyline, make_face
-        from snapshroom import SnapSocketNegative
+    def folding_legs(self, open: bool = False, plain: bool = False) -> dict[str, tuple[Part, Part]]:
+        """Each folding leg in K, folded or open: (its PETG, its cap). `plain`: the PETG without its pegs and ridge
+        (what must never meet the case)."""
+        leg = self.spec.legs.leg
+        pose = leg.pose(leg.open_angle if open else 0.0)
+        body, cap = leg.plain() if plain else leg.body(), leg.cap_part()
+        return {name: (Part((u.location * pose * body).wrapped), Part((u.location * pose * cap).wrapped)) for name, u in self.leg_frames.items() if name.startswith("leg")}
 
-        feet = self.spec.feet
-        w, h = feet.rubber
-        a, b, d = w / 2 - feet.grip, w / 2, h - feet.out  # the mouth, inside, the depth
-        profile = make_face(Polyline((-a, -1.0), (a, -1.0), (a, 0.0), (b, 0.6), (b, d), (-b, d), (-b, 0.6), (-a, 0.0), close=True))
-        found = [Part(extrude(plane * profile, amount=length).wrapped) for plane, length in self._slot_planes()]
-        lw, ld = feet.leg
-        for x, y in feet.legs:
-            recess = Box(lw + 2 * BAR_GAP, ld + 2 * BAR_GAP, feet.recess + 1.0, align=UP_FROM_BASE)
-            found.append(Part((self._under(x, y).location * Pos(0, 0, -1.0) * recess).wrapped))
-        found += [Part((place * SnapSocketNegative(feet.snap, beta)).wrapped) for place, beta in self.leg_snaps]
-        return found
-
-    def rubber(self) -> list[Part]:
-        """The front rubber in its slots (to look at), in K."""
-        from build123d import Rectangle
-
-        w, h = self.spec.feet.rubber
-        out = self.spec.feet.out
-        return [Part(extrude(plane * Pos(0, (h - 2 * out) / 2) * Rectangle(w, h), amount=length).wrapped) for plane, length in self._slot_planes()]
-
-    def legs(self, angle: float) -> dict[str, tuple[Part, Part]]:
-        """The rear legs that tilt the case `angle` degrees more (its rear up) on the desk: leg -> (its body
-        with the pin, its pad), in K. Its underside is the desk: through the front rubber's bottom, `angle` to
-        the case's underside. angle 0: as high as the rubber."""
-        from snapshroom import SnapPin
-
-        feet = self.spec.feet
-        front = self._slot_planes()[0][0].origin  # on the front rubber's middle line
-        t = math.radians(angle)
-        lw, ld = feet.leg
-        found = {}
-        for k, ((x, y), (place, _)) in enumerate(zip(feet.legs, self.leg_snaps), 1):
-            under = self._under(x, y)
-            dy = under.to_local_coords(front).Y  # the front rubber, in front of the leg
-            desk = Plane((0, dy, -feet.out), x_dir=(1, 0, 0), z_dir=(0, math.sin(t), math.cos(t)))
-            low = -feet.out + dy * math.tan(t) - lw - ld  # well under the leg
-            block = Pos(0, 0, low) * Box(lw, ld, feet.recess - low, align=UP_FROM_BASE)
-            above = desk * Box(1000, 1000, 100, align=UP_FROM_BASE)
-            pad = desk * Box(1000, 1000, feet.pad, align=UP_FROM_BASE)
-            leg = block & above
-            body = Part((under.location * (leg - pad)).wrapped) + place * SnapPin(feet.snap)
-            found[f"leg {k}"] = (Part(body.clean().wrapped), Part((under.location * (leg & pad)).wrapped))
-        return found
-
-    def legs_printed(self, angle: float, spacing: float = 5.0) -> list[tuple[Part, Part]]:
-        """The legs for `angle`, each turned onto its pad (the pin up) and on the bed, side by side along X."""
-        t = math.radians(angle)
-        found, x = [], 0.0
-        for (body, pad), (lx, ly) in zip(self.legs(angle).values(), self.spec.feet.legs):
-            under = self._under(lx, ly)
-            down = under.location * Plane((0, 0, 0), x_dir=(1, 0, 0), z_dir=(0, math.sin(t), math.cos(t))).location
-            turn = down.inverse()
-            body, pad = turn * body, turn * pad
-            bb = (body + pad).bounding_box()
-            to_bed = Pos(x - bb.min.X, -bb.center().Y, -bb.min.Z)
-            found.append((to_bed * body, to_bed * pad))
-            x += bb.size.X + spacing
-        return found
+    def leg_tilt(self) -> float:
+        """Degrees the case leans back on the desk with its legs open: on the front strips' and the caps' lowest
+        points (seen along X: the front strips' line to the caps')."""
+        strip = min(p.bounding_box().min.Z for name, p in self.strips().items() if "front" in name)
+        front_y = self.extent[2] + self.spec.legs.inset
+        caps = [cap.bounding_box() for _, cap in self.folding_legs(open=True).values()]
+        low = min(c.min.Z for c in caps)
+        foot_y = sum(c.center().Y for c in caps) / len(caps)
+        return math.degrees(math.atan2(strip - low, foot_y - front_y))
 
     def bars_stuck(self) -> dict[str, float]:
         """Bar -> how much case its way out takes (mm³): lifted straight up past the case's top (the keyboard
@@ -1002,6 +926,53 @@ class Case:
             d = ra.distance_to(rb)
             if EPS < d < limit:
                 found.append((a, b, d))
+        return found
+
+    def cutters(self) -> dict[str, Shape]:
+        """Everything the body is cut by, by name: the rooms, the layers, the screw holes, the bars' pockets, pry
+        notches and rooms, the cuts, the profile, the sockets, the legs' negatives (what small_features() names)."""
+        found = {f"room: {k}": v for k, v in self.rooms.items()}
+        found |= {f"layer: {layer.under} / {layer.over}": layer.solid for layer in self.layers}
+        found |= {f"screw hole {k}": h for k, h in enumerate(self.screw_holes, 1)}
+        found |= {f"pocket: {k}": v for k, v in self.bar_pockets.items()}
+        found |= {f"{bar.key}: {getattr(p, 'name', None) or f'room {k}'}": _solid(p) for bar in self.spec.bars for k, p in enumerate((*bar.pry, *bar.room), 1)}
+        found |= {f"cut: {name}": _solid(c) for name, c in self.spec.cuts}
+        if self.spec.profile:
+            p, (x0, x1, y0, _) = self.spec.profile, self.extent
+            found |= {f"profile {k}": n for k, n in enumerate(p.negatives(self.top, y0, max(-x0, x1) + 3.0), 1)}
+            found |= {f"opening {k}": n for k, n in enumerate(p.opening(self.top), 1)}
+        found |= {f"socket: {k} {i}": sk for k in self.snaps for i, sk in enumerate(self._sockets(k), 1)}
+        return found | ({f"legs: {k}": v for k, v in self.legs_negatives.items()} if self.spec.legs else {})
+
+    def small_features(self, area: float = 1.0, width: float = 0.3, shape: Shape | None = None, own: bool = False) -> list[dict]:
+        """The body's small faces (checks.small_faces; user, Dec 18: slivers, jogs and blocks where two features
+        nearly meet, on every keyboard): for each its place (a point on the face, in K), area, width, the cutters
+        whose surface it lies on or touches (`by`; empty: the block's own outside) and whether it is a cutter's
+        own small face (`own`: a socket's chamfer, a hook's end, the same face in the cutter alone). Those are left
+        out unless `own`; so are the logo's grooves. `shape`: another shape than the body (a crop)."""
+        from rethink_case.checks import small_faces
+
+        cutters = self.cutters()
+        boxes = {name: c.bounding_box() for name, c in cutters.items()}
+        logo = self.logo_cut.bounding_box() if self.logo_cut is not None else None
+        theirs: dict[str, list[tuple[Face, float]]] = {}
+
+        def of(name: str) -> list[tuple[Face, float]]:  # a cutter's own small faces, their areas
+            if name not in theirs:
+                theirs[name] = [(f, a) for f, a, _ in small_faces(cutters[name], area, width)]
+            return theirs[name]
+
+        found = []
+        for face, a, w in small_faces(shape if shape is not None else self.body, area, width):
+            bb = face.bounding_box()
+            at = bb.center()
+            if logo is not None and _near_point(logo, at, 0.01):
+                continue
+            near = [name for name in cutters if _boxes_meet(boxes[name], bb, 0.01)]
+            by = [name for name in near if cutters[name].distance_to(face) < 1e-3]  # it lies on them, or touches them
+            mine = any(abs(a - qa) <= 0.05 * qa + 1e-4 and face.distance_to(q) < 1e-3 for name in by for q, qa in of(name))
+            if own or not mine:
+                found.append({"at": (round(at.X, 2), round(at.Y, 2), round(at.Z, 2)), "area": round(a, 4), "width": round(w, 3), "by": by, "own": mine, "face": face})
         return found
 
     def summary(self, limit: float = 45.0, printer: Printer = H2D) -> dict:
@@ -1757,6 +1728,14 @@ def _prism(prism, grow: float = 0.0) -> Part:
     if grow:
         face = offset(face, grow, kind=Kind.INTERSECTION).faces()[0]
     return Part((Pos(0, 0, prism.z0) * extrude(face, amount=prism.z1 - prism.z0, dir=(0, 0, 1))).wrapped)
+
+
+def _boxes_meet(a, b, m: float) -> bool:
+    return a.min.X - m <= b.max.X and b.min.X - m <= a.max.X and a.min.Y - m <= b.max.Y and b.min.Y - m <= a.max.Y and a.min.Z - m <= b.max.Z and b.min.Z - m <= a.max.Z
+
+
+def _near_point(box, p: Vector, m: float) -> bool:
+    return box.min.X - m <= p.X <= box.max.X + m and box.min.Y - m <= p.Y <= box.max.Y + m and box.min.Z - m <= p.Z <= box.max.Z + m
 
 
 def _solid(item) -> Part:

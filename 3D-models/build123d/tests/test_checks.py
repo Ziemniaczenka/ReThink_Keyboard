@@ -70,3 +70,18 @@ def test_same():
     assert not same(a, Pos(0.01, 0, 0) * Box(10, 10, 10))  # moved
     assert not same(a, Box(10, 10, 10.01))  # bigger
     assert not same(a, Box(10, 10, 10) - Pos(0, 0, 5) * Box(1, 1, 1))  # a notch: the box isn't
+
+
+def test_small_faces_finds_a_jog():
+    """Two cuts whose walls are 0.1 apart leave a face 0.1 wide between them (user, Dec 18: such jogs in the case):
+    small_faces finds it and only it."""
+    from build123d import Box, Pos
+
+    from rethink_case.checks import small_faces
+
+    body = Box(20, 20, 10) - Pos(-5, 5, 5) * Box(10, 10, 10) - Pos(5, 5.1, 5) * Box(10, 10, 10)
+    found = small_faces(body)
+    assert len(found) == 1
+    face, area, width = found[0]
+    assert area == pytest.approx(0.5) and width == pytest.approx(0.1, abs=0.01)
+    assert face.bounding_box().size.Y == pytest.approx(0.1)
