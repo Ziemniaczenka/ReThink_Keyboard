@@ -10,7 +10,8 @@
                 spring arms (the slots beside them) in holes in the pocket's walls; it goes in at an angle, one peg
                 first, and the arms share the other's bend (each slot takes half a peg). The click: the middle's round end (the shoe) hangs on a thin wall
                 across x and gives along the leg; a ridge on its tip rides an arc about the axis in the pocket's
-                rear-top corner and drops into a notch in the rear face (closed) or the ceiling (open). A scoop in
+                rear-top corner and drops into a notch in the rear face (closed) or the ceiling (open: `notch_past` beyond, so
+                it pushes the leg onto its stop and nothing rocks). A scoop in
                 front of the pocket for a finger to open it. The cap is cast onto a tenon at the foot, all round it
                 (its mold: FoldingLeg.mold()).
     Legs        where a case's strips and folding legs go (H2): the front strips behind its front face, the rear
@@ -22,8 +23,9 @@ Why the pegs are straight and the leg goes in pinched (Dec 17, the coupon printe
 end chamfered 0.5) and the lead-in under each hole (0.5) did the camming together, 0.5 of each peg straight: a wobble
 that bent an arm 0.5 put the chamfer on the hole's edge, and pulled the leg out (user: "the leg just removes pegs from
 the hole and falls out"). A straight peg (1.3 in) can't be cammed in by a lead-in: the lead-in would reach into the
-hole and cam it out the same way. So the lead-in stays small, a ledge between it and the hole, and the hand does the
-rest. Pulled down, a peg meets a whole round hole: no force along x, it stays.
+hole and cam it out the same way. So the lead-in stayed small, a ledge between it and the hole, and the hand did the
+rest. Pulled down, a peg meets a whole round hole: no force along x, it stays. Since the leg goes in at an angle (third
+coupon, Dec 17) there's no lead-in at all (`lead` 0; user, Dec 19, the third coupon printed: not needed).
 
 Why each slot takes only half a peg (user, Dec 17, the second coupon: still too easy in and out, at an angle most):
 pulled along x, the far peg bottoms in its hole, its arm bends into its slot and the near peg slides out: one arm's
@@ -204,12 +206,16 @@ class FoldingLeg:
     ridge_w: float = 5.0  # its length along x
     ride: float = 0.35  # how far the arc presses it in between the notches
     seat: float = 0.05  # in a notch it is still pressed in this much (no play)
-    gap: float = 0.1  # the leg to the pocket's walls, each side
+    notch_past: float = 4.0  # degrees: the open notch this far past the open angle: the ridge sits on its near flank and
+    # pushes the leg onto its stop (user, Dec 19, the third coupon: the open leg rocked; 0: centred)
+    gap: float = 0.05  # the leg to the pocket's walls, each side
     gap_end: float = 0.3  # in front of the leg's farthest point (the foot's corner as it swings)
     gap_top: float = 0.4  # over the folded leg
     hole_gap: float = 0.1  # a hole's radius over the peg's, and its bottom past the peg's end
-    lead: float = 0.5  # a lead-in at each peg's way up the wall: this deep at the underside, 45°, under the hole
+    lead: float = 0.0  # a lead-in at each peg's way up the wall: this deep at the underside, 45°, under the hole (user,
+    # Dec 19: none, the leg goes in at an angle; it was 0.5)
     finger: tuple[float, float] = (10.0, 3.0)  # a scoop in front of the folded leg to open it (user, Dec 17): width, depth (45°)
+    finger_round: float = 1.0  # the case's two edges where the scoop's sides meet the pocket's front, rounded (user, Dec 19)
 
     @property
     def axis_z(self) -> float:
@@ -426,9 +432,9 @@ class FoldingLeg:
             hole = _rod("x", r, x0, x1, (0, 0, self.axis_z))
             # a teardrop's roof (the case prints on its bottom: the hole's top hangs otherwise)
             hole += Pos(0, 0, self.axis_z) * Rot(45, 0, 0) * _box(x0, x1, 0, r, 0, r)
-            # the lead-in: at the underside `lead` into the wall, 45° up to nothing, as wide as the hole
-            lead = make_face(Polyline((self.wall - 0.01, -BELOW), (self.wall + self.lead + BELOW, -BELOW), (self.wall, self.lead), (self.wall - 0.01, self.lead), close=True))
-            hole += extrude(Plane.XZ.offset(-r) * lead, amount=2 * r)  # Plane.XZ: normal -y, its y = K z; from y r to -r
+            if self.lead > 0:  # the lead-in: at the underside `lead` into the wall, 45° up to nothing, as wide as the hole
+                lead = make_face(Polyline((self.wall - 0.01, -BELOW), (self.wall + self.lead + BELOW, -BELOW), (self.wall, self.lead), (self.wall - 0.01, self.lead), close=True))
+                hole += extrude(Plane.XZ.offset(-r) * lead, amount=2 * r)  # Plane.XZ: normal -y, its y = K z; from y r to -r
             found.append(hole if side > 0 else hole.mirror(Plane.YZ))
         return found[0] + found[1]
 
@@ -451,16 +457,26 @@ class FoldingLeg:
         corner = self._sector(10.0, x) - self._sector(self.track_r, x)
         inside = self._sector(self.track_r, x)
         centre = self.ridge_r - self.seat - self.ridge  # a notch: the ridge's rod, `seat` further in
-        for angle in (0.0, self.open_angle):
+        for angle in (0.0, self.open_angle + self.notch_past):  # the open one past the stop: the click pushes onto it
             inside += Pos(0, 0, self.axis_z) * Rot(angle, 0, 0) * _rod("x", self.ridge, -x, x, (0, centre, 0))
         return corner, inside
 
     def _finger(self) -> Part:
-        """The scoop in front of the folded leg: `depth` deep at the pocket's front, 45° up to the underside."""
+        """The scoop in front of the folded leg: `depth` deep at the pocket's front, 45° up to the underside; the case's
+        edges where its sides meet the pocket's front rounded `finger_round`."""
         w, d = self.finger
         y = -self.front
         section = make_face(Polyline((y + 0.01, -BELOW), (y + 0.01, d), (y - d - BELOW, -BELOW), close=True))  # (U's y, z)
-        return extrude(Plane.YZ.offset(-w / 2) * section, amount=w)
+        r = min(self.finger_round, self.wall - w / 2 - 0.01)
+        scoop = extrude(Plane.YZ.offset(-w / 2) * section, amount=w)
+        if r <= 0:
+            return scoop
+        wide = extrude(Plane.YZ.offset(-w / 2 - r) * section, amount=w + 2 * r)
+        for side in (1, -1):  # the corner's inside a quarter round: what the case loses there
+            x = side * (w / 2 + r / 2)
+            corner = _box(x - r / 2, x + r / 2, y - r, y + 0.01, -BELOW, d) - _rod("z", r, -BELOW - 1, d + 1, (side * (w / 2 + r), y - r, 0))
+            scoop += corner & wide
+        return scoop
 
     @property
     def front(self) -> float:

@@ -171,6 +171,15 @@ def test_click_seats_closed_and_open_and_rides_between():
     assert min(riding) > 2 * max(seated)
 
 
+def test_click_pushes_the_open_leg_onto_its_stop():
+    """User, Dec 19 (the third coupon): the open leg rocked. The open notch is past the stop: at open the ridge is
+    pressed in more than seated, less and less towards the notch (it pushes the leg open, onto the stop), more
+    towards closing."""
+    ridge, t = LEG._ridge(), LEG.open_angle
+    at, beyond, back = (_into_case(ridge, a) for a in (t, t + LEG.notch_past, t - 2.0))
+    assert LEG.notch_past > 0 and beyond < at < back
+
+
 def test_coupon():
     block = coupon(S, LEG)
     assert _one_valid_solid(block)
@@ -185,8 +194,8 @@ def test_coupon():
     expected = {  # point -> material?
         (w + 0.5, 0, a): False,  # a hole
         (w + 0.5, 0, a + 2.1): False,  # its teardrop roof
-        (w + 0.3, 0, 0.1): False,  # the lead-in
-        (w + 0.3, 0, 0.7): True,  # the wall under the hole over the lead-in
+        (w + 0.3, 0, 0.1): True,  # no lead-in under the hole (user, Dec 19: the leg goes in at an angle)
+        (w + 0.3, 0, 0.7): True,  # the wall under the hole
         (0, 2.9, 0.1): True,  # behind the stop
         arc(60, rr): True,  # the arc's corner, over the ridge
         arc(60, rr, LEG.wall - 0.5): False,  # beside it the pocket as before
@@ -195,6 +204,9 @@ def test_coupon():
         arc(LEG.open_angle, rr): False,  # the notch open (the ceiling)
         (0, -LEG.front - 1.0, 0.5): False,  # the finger's scoop
         (0, -LEG.front - LEG.finger[1] - 0.6, 0.5): True,  # past it
+        (LEG.finger[0] / 2 + 0.1, -LEG.front - 0.1, 0.5): False,  # its edges at the pocket's front rounded (user, Dec 19)
+        (-LEG.finger[0] / 2 - 0.1, -LEG.front - 0.1, 0.5): False,
+        (LEG.finger[0] / 2 + 0.1, -LEG.front - LEG.finger_round - 0.2, 0.5): True,  # past the round
         (0, at, 0.5): False,  # the strip's mouth
         (0, at + S.width / 2 - 0.05, 0.5): True,  # a hook
         (S.length / 2 + 2, at, 0.7): True,  # the lip under a tab

@@ -623,6 +623,24 @@ def test_t420_small_spots_gone(case):
             assert abs(at.X - x) > 1.0 or abs(at.Y - y) > 1.0, (at, face.area)
 
 
+def test_t420_small_spots_gone_dec19(case):
+    """User, Dec 19: the top panel's holes one box round every angle it tilts in by (the turned copies left steps at
+    x 123.97, y 9.6); the AB's ceiling cut from the board's top + 0.05 and over its front edge (slivers at y -141.045;
+    its port's ledges at x 36.95 and 61.75 stay: the room's own, 0.05 under the cut); no wall between the TrackPoint shield's legs' room and the AB's (x 1.0
+    ..2.1, y -109.45..-81.05); the legs' lead-ins gone (x ±130.6, ±144.5)."""
+    from rethink_case.checks import small_faces
+
+    body = case.body
+    for y in (-108.0, -95.0, -85.0, -82.0):
+        assert not body.is_inside(Vector(1.6, y, -2.0)), y  # the wall's place
+    assert body.is_inside(Vector(1.6, -95.0, -3.2))  # the floor under it
+    spots = ((123.97, 9.6), (2.92, -141.04), (83.78, -141.04), (130.6, 12.0), (144.5, 12.0), (-130.6, 12.0), (-144.5, 12.0))
+    for face, _, _ in small_faces(body):
+        at = face.center()
+        for x, y in spots:
+            assert abs(at.X - x) > 0.5 or abs(at.Y - y) > 2.0, (at, face.area)
+
+
 def test_t420_small_features(case):
     """User, Dec 18: find small faces where features nearly meet, on every keyboard (Case.small_features: smaller than
     1 mm² or narrower than 0.3, not a cutter's own). The T420 has no more than when last looked at (KNOWN_SMALL): a change

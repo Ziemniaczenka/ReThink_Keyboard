@@ -5,6 +5,8 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 .pytest_cache/
+# Pickled shapes from debugging (Dec 18: cut.pkl, cut2.pkl, rounded.pkl were committed by mistake): scratch only
+*.pkl
 
 # Reference files
 reference/

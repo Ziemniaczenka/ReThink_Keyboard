@@ -157,6 +157,10 @@ CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whol
     # the rim (user, Dec 18): the left side's chamfer running on to the rear lip, round the lip's corner (where the
     # 1.0 x 1.5 of case beside the keys' way out was), along the lip, round the top bar's notch's corners
     "rim left": (-150.0, -110.0, -12.0, 8.0),
+    # the AB (user, Dec 19: from the palm rest to its bar): its room and ceiling, the lip over its front edge open
+    # up to the plate, the bar's pocket, sockets and finger cutouts, post 1's slot, the FFC cables' cutout, the
+    # TrackPoint shield's legs' room beside it, the middle front strip's slot
+    "adapter board": (-9.0, 94.0, -166.0, -66.0),
 }
 
 CONTROL_BOARD_AT = Pos(87.45, 4.25, 0.0)  # the board frame's origin: the middle of the board, on its top face. 6 further
@@ -390,9 +394,10 @@ SHARP = (box("rear ledge", -130.0, 1.55, 25.0, 1.75, 5.3, 5.5), box("beside the 
 # edges that stay sharp (not rounded): the ledge's front edge at y 1.65, z 5.4, in front of the rear lip (user, Dec
 # 16: its round removed); the CB's room's left edge at x 39.8, where the battery cable's channel (z 0.3) drops into
 # the room, beside all of the board (user, Dec 18: no round beside the board; there was one at y 3.75..16.15)
-KNOWN_SMALL = 53  # the case's small faces (Case.small_features) when last looked at (Dec 18, after the cleanup: the palm
-# rest's front-face strips, the drains' ends, the AB room's corners, the battery's ledges, the legs' lead-ins, ...; the
-# user goes through them in the cell "Small features"): test_t420_small_features fails on more
+KNOWN_SMALL = 38  # the case's small faces (Case.small_features) when last looked at (Dec 19: 53 on Dec 18; the top panel's
+# holes, the AB's ceiling cut, the wall beside the AB, the legs' lead-ins fixed. Left: the palm rest's front-face strips,
+# the drains' ends, the AB room's corners and its port's ledges, the battery's ledges, ...; the user goes through them in
+# the cell "Small features"): test_t420_small_features fails on more
 LAND = 1.5  # the case the lip in front of the CB's top panel stands on: from the rear strip's room to the panel's
 # pocket (user, Dec 13: the lip between the keyboard's opening and the pocket stood on 0.1 of case)
 
@@ -879,9 +884,15 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
     # rear panel's socket, its face 0.7 nearer now)
     px, py = x1 - TAB - 0.75, by - 0.5
     tl, tt = TOP_TONGUE
+    # the holes: HOLE round the tunnels' block and the plunger, turned about the tongue up to TILT_IN, the right end
+    # up. The tunnels': a box round every angle (user, Dec 19: 5 turned copies left steps under 0.1 at the pocket's
+    # floor, x 122.4..124, y 6.5..12.7; a hull of every angle slivered on the CB room's ceiling); square seen from
+    # above, over the pocket's floor in the pocket. The plunger's: the copies at 0, 1.5 .. TILT_IN (a box round it ate
+    # the button's stop beside it: its foot swings 0.12 right, under the stop's level)
     pivot = Axis((x0, 0, z0 + tt), (0, 1, 0))  # the tongue's top at the pocket's left end: it turns there
-    grown = [_extruded(rounded("tunnels", *_grown(tunnels, HOLE), tunnels.r + HOLE)), _extruded(box("plunger", *_grown(plunger, HOLE)))]
-    turned = [g.rotate(pivot, -a) for a in (1.5, 3.0, 4.5, TILT_IN) for g in grown]  # the right end up
+    plunger_hole = _extruded(box("plunger's hole", *_grown(plunger, HOLE)))
+    holes = [_extruded(box("tunnels' hole", *_turned_bounds(_grown(tunnels, HOLE), (x0, z0 + tt), TILT_IN))),
+             plunger_hole + [plunger_hole.rotate(pivot, -a) for a in (1.5, 3.0, 4.5, TILT_IN)]]
     free = (x0 + ISLAND, leds[0].X - w / 2 - wall - HOLE - ISLAND)  # the logo: between the panel's rounded left
     tall = logo_faces(1.0).bounding_box().size.Y  # end and the windows' hole in the case; its height per mm of width
     width = min(LOGO_PANEL, free[1] - free[0], (y1 - y0 - 2 * LOGO_EDGE) / tall)
@@ -904,7 +915,7 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
         ),
         windows=tuple(rounded(f"cap {i}", p.X - w / 2, p.Y - w / 2, p.X + w / 2, p.Y + w / 2, top - cap, top, 0.8) for i, p in enumerate(leds, 1)),
         room=(
-            grown[0] + grown[1:] + turned,  # the holes
+            holes[0] + holes[1],
             # SAG more over the tongue (its pocket's ceiling is an overhang: user, Dec 16)
             box("over the tongue", x0 - tl - BAR_GAP, yc - 2.5 - BAR_GAP, x0, yc + 2.5 + BAR_GAP, z0 + tt + BAR_GAP - 0.01, z0 + tt + BAR_GAP + SAG),
         ),
@@ -920,6 +931,23 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
         print_up=(0.0, 0.0, -1.0),
         lifts=False,  # the tongue: it tilts out
     )
+
+
+def _turned_bounds(bounds: tuple[float, ...], pivot: tuple[float, float], angle: float) -> tuple[float, ...]:
+    """A box (x0, y0, x1, y1, z0, z1) and every copy of it turned about the Y axis through pivot (x, z) from 0 to
+    `angle` degrees, the +X end up: the box round them all (steps of 0.5°; its corners' paths are arcs)."""
+    x0, y0, x1, y1, z0, z1 = bounds
+    px, pz = pivot
+    steps = max(2, math.ceil(angle / 0.5))
+    xs, zs = [], []
+    for i in range(steps + 1):
+        a = math.radians(angle * i / steps)
+        c, s = math.cos(a), math.sin(a)
+        for x in (x0, x1):
+            for z in (z0, z1):
+                xs.append(px + (x - px) * c - (z - pz) * s)
+                zs.append(pz + (x - px) * s + (z - pz) * c)
+    return (min(xs), y0, max(xs), y1, min(zs), max(zs))
 
 
 def _grown(block, by: float = BAR_GAP) -> tuple[float, ...]:
@@ -1307,9 +1335,11 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up, floor: float, 
     lift = next(m.vector[2] for m in ab.removal if isinstance(m, Slide) and m.vector[2] > 0)
     # clear of the AB room's faces (OCCT got faces lying on each other wrong: a self-intersection): 0.5 in from its
     # sides (a ledge over the board's side edges), 1.0 in from its rear, one layer over its top when lifted. Its
-    # corners square: a ceiling (user, Dec 11: it bridges better)
+    # corners square: a ceiling (user, Dec 11: it bridges better). From the board's top + 0.05 and over its front
+    # edge, as the two cuts there (user, Dec 19: it started at the top itself and AB_LIP back: 0.05 steps and slivers
+    # at y -141.045, x 2.7..3.15 and 83.55..84)
     x0, x1, ceiling = k.min.X + 0.5, k.max.X - 0.5, k.max.Z + lift + 0.2
-    over = box("over the adapter board", x0, k.min.Y + AB_LIP, x1, k.max.Y - 1.0, a.max.Z, ceiling)
+    over = box("over the adapter board", x0, k.min.Y - 0.05, x1, k.max.Y - 1.0, a.max.Z + 0.05, ceiling)
     top = next(r for r in ab.part.regions(up=ab.up(up)) if r.side == "top" and r.pocket is None).area.bounding_box()
     t0 = top.min.X + ab.at.position.X - 0.05  # just past its parts' room
     # over its front edge one rectangle as wide as the room over it (user, Dec 11: the slicer's bridge had a jog):
@@ -1320,7 +1350,34 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up, floor: float, 
     kx = (plate.face() & Box(400.0, 0.2, 2.0).moved(Location((0.0, lip_y, 0.0)))).bounding_box().max.X + KEYBOARD.side
     under = box("under the keyboard over the adapter board's front", t0, k.min.Y - 0.05, kx, k.min.Y + AB_LIP + 0.5, a.max.Z + 0.05, plate.z0 - KEYBOARD.floor + 0.1)
     front = box("over the adapter board's front", kx - 0.1, k.min.Y - 0.05, x1, k.min.Y + AB_LIP + 0.5, a.max.Z + 0.05, ceiling)
-    return (("FFC cables", ffc), ("flat bay", flat), ("battery cable", cable), ("under the lip, level", lip_flat), ("PicoBlade", picoblade), ("over the adapter board", over),("over the adapter board's front", front), ("under the keyboard over the adapter board's front", under))
+    found = [("FFC cables", ffc), ("flat bay", flat), ("battery cable", cable), ("under the lip, level", lip_flat), ("PicoBlade", picoblade), ("over the adapter board", over),
+             ("over the adapter board's front", front), ("under the keyboard over the adapter board's front", under)]
+    # beside the AB's room (and its way back to the bar's pocket): where one of the keyboard's blocks goes down beside
+    # it (under the board's top) with less than MIN_BLOCK of case between their rooms, that case goes, down to the
+    # block's room's floor (user, Dec 19: a wall 1.1 thick at x 1.0..2.1, y -109.45..-81.05, between the TrackPoint
+    # shield's legs' room and the AB's). Only the nearest block where several are (the TrackPoint inside its shield's
+    # legs' room: two cuts on each other made the case take 10 minutes)
+    rear = k.max.Y + sum(m.vector[1] for m in ab.removal if isinstance(m, Slide))  # its room's rear: its way's end
+    near = {-1: [], 1: []}  # side -> (gap, x from, x to, y0, y1, floor, name)
+    for b in (b for b in (*kb.spec.blocks, *kb.spec.extras) if isinstance(b, Prism)):  # posts are round: not beside it
+        xs, ys = [x for x, _ in b.points], [y for _, y in b.points]
+        bx0, by0, bx1, by1 = min(xs) - KEYBOARD.side, min(ys) - KEYBOARD.side, max(xs) + KEYBOARD.side, max(ys) + KEYBOARD.side
+        floor = b.z0 - KEYBOARD.floor
+        ya, yb = max(by0, k.min.Y), min(by1, rear)
+        if floor >= a.max.Z or yb <= ya:  # not down beside the board, or not beside its room
+            continue
+        for side, xa, xb in ((-1, bx1, k.min.X), (1, k.max.X, bx0)):  # the block left of the room, right of it
+            if 0 < xb - xa < MIN_BLOCK:
+                near[side].append((xb - xa, xa, xb, ya, yb, floor, b.name))
+    for side, blocks in near.items():
+        kept = []
+        for gap, xa, xb, ya, yb, floor, bname in sorted(blocks):  # the nearest first; one further away only where
+            if any(y0 <= ya and yb <= y1 for *_, y0, y1, _, _ in kept):  # none nearer is
+                continue
+            kept.append((gap, xa, xb, ya, yb, floor, bname))
+            name = f"between the adapter board and {bname}"
+            found.append((name, box(name, xa - 0.1, ya, xb + 0.1, yb, floor, plate.z0 - KEYBOARD.floor)))
+    return tuple(found)
 
 
 @lru_cache
