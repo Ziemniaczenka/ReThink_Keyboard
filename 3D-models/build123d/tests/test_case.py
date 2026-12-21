@@ -9,7 +9,7 @@ import pytest
 from build123d import Box, Location, Pos, Rot, Vector
 
 from rethink_case.case import BAR_GAP, Bay
-from rethink_case.cases.t420 import CROPS, DIMS, KNOWN_SMALL, LEG_TILT, t420_case
+from rethink_case.cases.t420_case import CROPS, DIMS, KNOWN_SMALL, LEG_TILT, t420_case
 from rethink_case.checks import H2D, fits, overlaps, problems
 from rethink_case.moves import Slide, swept
 from rethink_case.parts.battery import POUCH_503450
@@ -364,7 +364,7 @@ def test_t420_battery_bar_and_envelope(case):
     503450 against the rear; the bar ends at the hole's end, its right pin on a tab forward of it. Later (Dec 18):
     the envelope 7.0 high (the cell's room: 6.5 + 0.5); the bar's right end as deep as its left (its +X+Y corner cut
     away), finger cutouts in front of both ends."""
-    from rethink_case.cases.t420 import envelope_for
+    from rethink_case.cases.t420_case import envelope_for
     from rethink_case.features.battery import cable_exit_y, cell_at
 
     battery = next(b for b in case.spec.bays if b.name == "battery")
@@ -664,7 +664,8 @@ def test_t420_panels_dec20(case):
     slide = DIMS.rear_tongue[0] + DIMS.tongue_slot
     for dx, a in ((slide, DIMS.rear_turn_in), (0.0, DIMS.rear_turn_in), (0.0, 2.0)):  # the rear panel's way: turned, slid left, turned in
         moved = P(dx, 0, 0) * P(x0, face, 0) * Rot(0, 0, a) * P(-x0, -face, 0) * rp
-        assert _meets(moved, case.body, Box(6.0, 4.0, 5.0).moved(Location((x0 + at, wall, hs)))) < 1e-4, (dx, a)  # round the peg
+        assert _meets(moved, case.body, Box(6.0, 4.0, 5.0).moved(Location((x0 + at, wall, hs)))) < 0.05, (dx, a)  # round the peg:
+        # its square end rubs 0.03 on its hole at 4° (user, Dec 21: square even if it collides going in)
     zp = z0 + DIMS.top_tongue[1]
     for a in (DIMS.top_tilt_in, 3.0, 1.0):  # the top panel's: tilted about its tongue
         moved = P(x0, 0, zp) * Rot(0, -a, 0) * P(-x0, 0, -zp) * tp
@@ -755,7 +756,7 @@ def test_t420_bars_print(case):
 
 def test_t420_cable_channels(case):
     """The FFC cables' way from the AB's rear edge to the CB's front is open, under the plate; the bars over it
-    have a cutout for them under their top skin. The keyboard's cables (a template: keyboards/t420.py) have room
+    have a cutout for them under their top skin. The keyboard's cables (a template: keyboards/t420_keyboard.py) have room
     under the plate, up the step to the rear strip and under it."""
 
     ab = next(b for b in case.spec.bays if b.name == "adapter board")
@@ -816,7 +817,7 @@ def test_t420_battery_bar_under_the_keyboards_cables(case):
 def test_t420_drain_slots(case):
     """Under the plate's cutouts at its front edge (user, Dec 17): a slot straight down through the floor, open into
     the pocket up to the plate's top, the lip over it closed (not seen from the top)."""
-    from rethink_case.keyboards.t420 import DRAINS, WIDTH
+    from rethink_case.keyboards.t420_keyboard import DRAINS, WIDTH
 
     body = case.body
     for x0, x1, edge in DRAINS:
@@ -1235,7 +1236,7 @@ def test_t420_logos(case):
 
     from build123d import GeomType
 
-    from rethink_case.cases.t420 import LOGO_BOTTOM
+    from rethink_case.cases.t420_case import LOGO_BOTTOM
     from rethink_case.logo import logo_faces
 
     def layer(logo, a, b, z, outward):  # the logo's letters from a to b into the face
@@ -1561,15 +1562,18 @@ def test_t420_legs(case):
             if not _near_xy(bb, c.bounding_box()):
                 continue
             hit = grown & c
-            # the right leg's inner hole under the CB's room (user, Dec 21: they may overlap); the USB-C's pocket open to
-            # the rear right strip's slot (user, Dec 21: no floor needed there)
-            if (name, other) == ("leg 2", "room: control board") or (name == "strip, rear 2" and ("control board" in other or "USB-C" in other)):
+            # the right leg's inner hole under the CB's room (user, Dec 21: they may overlap)
+            if (name, other) == ("leg 2", "room: control board"):
                 continue
+            if name == "strip, rear 2" and "control board" in other:  # under the USB-C: one layer is enough (user, Dec 21)
+                hit = Pos(0, 0, 0.2) * n & c
             limit = 1e-3
             assert hit is None or hit.volume < limit, (name, other, hit.volume)
         x0, x1, y0, y1 = case.extent
         assert x0 < bb.min.X and bb.max.X < x1 and y0 < bb.min.Y and bb.max.Y < y1, name
     body = case.body
+    closed = body.bounding_box().min.Z + legs.strip.room_top + 0.12  # the layer between the USB-C and the strip's slot
+    assert all(body.is_inside(Vector(x, y, closed)) for x in (114.0, 118.2, 122.4) for y in (11.5, 14.0, 16.5))
     for name, (leg, cap) in case.folding_legs(plain=True).items():
         assert not overlaps({name: leg, f"{name}: cap": cap}, {"case": body}), name
     for name, (leg, cap) in case.folding_legs().items():

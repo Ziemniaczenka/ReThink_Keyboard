@@ -1,5 +1,5 @@
-"""The features' dimensions (split out of cases/t420.py, Dec 21, 2026): one object, Dims, that every builder in
-features/ gets. The defaults are what the T420's test prints settled on, each with its reason; a variant (cases/t420.py)
+"""The features' dimensions (split out of cases/t420_case.py, Dec 21, 2026): one object, Dims, that every builder in
+features/ gets. The defaults are what the T420's test prints settled on, each with its reason; a variant (cases/t420_case.py)
 gives its layout (`battery_place`) and overrides only what differs: Dims(battery_place=..., keel=0.9)."""
 
 from dataclasses import dataclass
@@ -148,9 +148,10 @@ class Dims:
     # behind the CB (y 16.15..18.05), the top panel's down into its pocket's floor
     top_peg: tuple[float, float] = (0.5, 0.4)  # the top panel's: how long, the case left under it (user, Dec 21: a floor under it again,
     # thin is fine: 2 layers over the CB's room)
-    rear_peg: tuple[float, float, float] = (0.6, 1.2, 0.15)  # the rear panel's, a wedge (user, Dec 21): how long on the tongue's side (it passes
+    rear_peg: tuple[float, float, float] = (0.6, 1.2, 0.0)  # the rear panel's, a wedge (user, Dec 21): how long on the tongue's side (it passes
     # the case there while the panel slides left turned `rear_turn_in`), on the other side (what holds: a tall, sharp wall),
-    # and how much that wall leans, with its hole's (the peg swings in on an arc)
+    # and how much that wall leans, with its hole's (0.15 on Dec 21 for the arc the peg swings in on; user, the same day: square, even if it
+    # rubs going in)
     top_wall: float = 1.5  # the top panel this much shorter at its rear (user, Dec 20: 1 to 1.5): a wall 1.15 thick stands
     # between its pocket and the rear panel's recess, up from the CB's ceiling to the top
     slider_guide: float = 0.15  # over the slider's body, under the rear panel's filler (user, Dec 20: no top guide for the slider)

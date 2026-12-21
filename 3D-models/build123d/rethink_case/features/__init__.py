@@ -1,4 +1,4 @@
-"""The case's features, shared by every keyboard's case (split out of cases/t420.py, Dec 21, 2026). Each builder gets the
+"""The case's features, shared by every keyboard's case (split out of cases/t420_case.py, Dec 21, 2026). Each builder gets the
 dimensions first (dims.py: Dims, `like this` below), the keyboard and the bays it needs, and gives BarSpecs or cuts in K:
 
     dims.py       every dimension with its reason

@@ -9,7 +9,6 @@ from rethink_case.features.battery import cable_exit_y
 from rethink_case.features.common import _block, _extruded, _ffc_way, _lip_front, _placed
 from rethink_case.features.dims import Dims
 from rethink_case.keyboard import Prism, box, rounded
-from rethink_case.moves import Slide
 
 
 def drains(dims: Dims, kb, cutouts) -> tuple[tuple[str, Prism], ...]:
@@ -146,22 +145,4 @@ def channels(dims: Dims, kb, cb, ab, battery, base: float, bottom: float, up, fl
             kept.append((gap, xa, xb, ya, yb, floor, bname))
             name = f"between the adapter board and {bname}"
             found.append((name, box(name, xa - 0.1, ya, xb + 0.1, yb, floor, plate.z0 - KEYBOARD.floor)))
-    return tuple(found)
-
-
-def strip_open(strip, places, cb, bottom: float, up) -> tuple[tuple[str, Prism], ...]:
-    """Where a strip's slot (legs.Strip, along X with its middle at each of `places`) lies under one of the board's
-    pockets (the CB's USB-C) with less case between them than the strip's ceiling: open (user, Dec 21: no floor needed
-    there; it would be one layer)."""
-    found = []
-    top = bottom + strip.room_top
-    for k, (x, y) in enumerate(places, 1):
-        half, w = strip.length / 2 + strip.tab + strip.end_gap, strip.width / 2 + strip.side_gap
-        for name, pocket in cb.pockets(up).items():
-            b = pocket.bounding_box()
-            front = b.min.Y + sum(m.vector[1] for m in cb.removal if isinstance(m, Slide))  # its way out
-            x0, x1, y0, y1 = max(b.min.X, x - half), min(b.max.X, x + half), max(front, y - w), min(b.max.Y, y + w)
-            if x0 < x1 and y0 < y1 and top - 0.05 < b.min.Z < top + strip.ceiling:
-                label = f"{name} over the rear strip {k}"
-                found.append((label, box(label, x0, y0, x1, y1, top - 0.1, b.min.Z + 0.1)))
     return tuple(found)

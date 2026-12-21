@@ -10,7 +10,7 @@ from rethink_case import cache
 from rethink_case.checks import fits, problems
 from rethink_case.clearance import BOARD, Gaps, grow
 from rethink_case.keyboard import Filleted, Keyboard, KeyboardSpec, Post, Prism, box
-from rethink_case.keyboards.t420 import OPEN, POSTS, T420, TILT, WIDTH, prototype, t420
+from rethink_case.keyboards.t420_keyboard import OPEN, POSTS, T420, TILT, WIDTH, prototype, t420
 from rethink_case.parts.screws import M2X5
 
 LEFT = -WIDTH / 2  # the plate's left edge
@@ -151,7 +151,7 @@ def test_t420_cables_measured():
     bracket 42.5 wide with its ears (5 wide, 10.5 deep from the rear tab's edge), its body 7 deeper, 1.1 thick; the
     cables 0.5, sloping up the step from the plate's rear edge to the bracket's front: stairs whose floors stay
     under the slope."""
-    from rethink_case.keyboards.t420 import CABLE, SLOPE
+    from rethink_case.keyboards.t420_keyboard import CABLE, SLOPE
 
     rooms = {r.name: r for r in T420.room}
     bracket = rooms["cables' bracket under the rear strip"]

@@ -46,6 +46,18 @@ One parametric case generator for all supported keyboards, in [build123d](https:
 - Few screws: snap fits wherever they can hold.
 - Made for the Bambu Lab H2D. Panels with light windows print in two materials: translucent windows, opaque tunnels around each LED. Numpad keyboards are wider than the bed: their cases will be split in three, joined with long snap pins.
 
+What to run for which model (in `3D-models/build123d/`, setup in [build123d CAD](docs/build123d.md)): open the file in VS Code and run its cells, or run the whole file with the venv's Python. Output goes to `3D-models/`:
+
+| Model | Run | Cells | Output |
+| --- | --- | --- | --- |
+| T420 case, bars, panels, slider, battery envelopes | `rethink_case/cases/t420_case.py` | Setup, The case, Export | `release/T420/` |
+| Test prints of parts of the T420 case | the same file | Setup, The case, Export | `tests/T420/` |
+| T420 fit gauge (does the keyboard fit?) | `rethink_case/keyboards/t420_keyboard.py` | Setup, The keyboard, Fit gauge | `tests/T420/` |
+| Folding leg (every keyboard, 2 per case) | `rethink_case/legs.py` | all | `release/universal/` |
+| Molds for the silicone: the legs' caps, the strips under the case | the same file | all; `LEGS_IN_MOLD` and `STRIPS_IN_MOLD` in Molds set how many each casts, the console shows how much silicone to mix | `release/tools/` |
+| Legs coupon (test print), leg and strip in TPU | the same file | all | `tests/legs/` |
+| FFC cable guide (every keyboard) | `ReThink_adapter/ffc_guide.py` | all | `release/universal/` |
+
 Files:
 - [build123d CAD](docs/build123d.md): setup, workflow, files (WIP)
 - `3D-models/build123d/rethink_case/`: the generator. Done: Control Board, adapter board and batteries with their keepouts and connector datums. Next: the T420 keyboard and its case.

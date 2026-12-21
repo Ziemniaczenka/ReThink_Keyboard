@@ -18,6 +18,10 @@
                 strips and the legs where it gives them, in K. The case cuts their negatives (Case.legs_negatives)
                 and places the parts (Case.strips, Case.folding_legs).
     coupon()    a block of case with one pocket and one strip's slot, both as tight as in the case: a test print.
+    STRIP, FOLDING_LEG  the ones every case uses (user, Dec 21: other keyboards hopefully the same): exported from here.
+
+Cells: Setup → The strip → The folding leg → The legs in a case, the coupon → Preview → Molds → Export. The last three run
+only when you run THIS file.
 
 Why the pegs are straight and the leg goes in pinched (Dec 17, the coupon printed): the first pegs (1.0 in, the
 end chamfered 0.5) and the lead-in under each hole (0.5) did the camming together, 0.5 of each peg straight: a wobble
@@ -41,15 +45,24 @@ How the tenon holds it (user, Dec 21, the first caps cast: good, but a cap's sho
 tear it). Three things, each against one way off:
     head     the tenon's end wider than its neck (a hammer's head, in the layers' plane: its strongest way): the cap's
              short sides are 2.2 thick behind its ears, not a 1.0 skin
-    windows  two holes through it: the cap's two faces are joined through them
+    slot     one hole through it, back to the bottom of the tuck: the cap's two faces are joined through it
     tuck     a groove round the tenon's root, under a lip of the leg's own skin: the cap's rim is buried in it, no edge
              to get under
 The foot is `foot_out` thicker than the rest (into the pocket) for it, and longer.
 
-The sole (user, Dec 21: a better way to cast it): cut to lie flat on the desk when the leg is open, all of it on the
-desk (the first cap stood on a rounded edge). So the mold can be a chimney (FoldingLeg.mold): the leg stands in it
-foot up, leaning so that the sole is level: the silicone is poured from above, the air leaves upwards, and its level
-top IS the sole. Nothing is pushed out: no notches, no moat, nothing to trim but the brim.
+One slot, not two windows (Dec 21, the second look; user: the old cap tore where the silicone went through, the windows
+2.2 x 1.7 each may too; the PETG beside them 1.4 and 1.6 wide, 2.5 is better for wave overhangs). What holds is the
+silicone's section in the hole: 7.5 mm² in the two windows; 16.5 with both 3.75 long (back to the tuck's bottom, as the
+user asked), the walls as thin as before; 13.4 in one slot with 2.5 of PETG on each side. One slot has no thin wall in its
+middle, half as many edges for a tear to start at, fills easier, and its corners are rounded.
+
+The mold (user, Dec 21, after the chimney mold, never printed): it opens towards the leg's outer face (the underside's,
+folded): the leg lies in it upside down from how it prints, that face level with the mold's flat top. The silicone is poured
+into the slot and round the tenon from above, the air leaves upwards, and a blade drawn over the top cuts the excess off
+before it sets, as with the strips' mold. The scraped face is the one that matters least. So the cap is flush with the leg
+there, and its edges there are sharp (a round would hang over the cavity); all its others are rounded, the tip's too.
+
+The sole is cut to lie flat on the desk when the leg is open, all of it on the desk (the first cap stood on a rounded edge).
 
 Why the click is where it is (Dec 17): the hinge's axis is half the leg's thickness over the underside, so the
 leg's sides and faces away from the axis are outside the case when it's open; the round end stays in the case at
@@ -63,10 +76,17 @@ its hinge's axis (x: the pocket's middle); the axis along x, a leg folded points
 The case places them (H2); the coupon here.
 """
 
+# %% Setup
 import math
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
-from build123d import Align, Box, Cone, Cylinder, Location, Part, Plane, Polyline, Pos, RectangleRounded, Rot, extrude, make_face
+LIB = Path(__file__).resolve().parents[1]  # ...\3D-models\build123d, the folder with rethink_case
+if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every rerun
+    sys.path.insert(0, str(LIB))
+
+from build123d import Align, Axis, Box, Compound, Cone, Cylinder, Location, Part, Plane, Polyline, Pos, RectangleRounded, Rot, extrude, fillet, make_face  # noqa: E402
 
 BELOW = 1.0  # a negative goes this far under the underside: it opens the underside cleanly
 _MIN = (Align.CENTER, Align.CENTER, Align.MIN)
@@ -91,6 +111,7 @@ def _rod(axis: str, radius: float, a0: float, a1: float, at: tuple[float, float,
     return Pos(*mid) * turn * Cylinder(radius, a1 - a0)
 
 
+# %% The strip
 @dataclass(frozen=True)
 class Strip:
     """A TPU strip and its slot (see the module docstring). Its section is the user's (Dec 16): under the USB-C's
@@ -175,6 +196,7 @@ class Strip:
         return Pos(0, 0, depth + floor) * block
 
 
+# %% The folding leg
 @dataclass(frozen=True)
 class FoldingLeg:
     """A folding leg and its pocket (see the module docstring). The leg's own frame L: the axis = L's x axis, the
@@ -189,9 +211,9 @@ class FoldingLeg:
     axis over the ridge's width: the ridge rides on it (pressed `ride` in) and drops into a notch at closed (the
     pocket's rear face: the ridge points to the rear) and at open (its ceiling: the ridge points up).
 
-    The foot: a tenon (see the module docstring: its head, windows, the tuck round its root), the silicone cap cast on
-    it. The cap has the foot's outline less `cap_inset` all round (that step is where the mold seals), its sole cut to
-    lie on the desk when open. Values: the T420's, printed and cast Dec 17..21, each with its reason."""
+    The foot: a tenon (see the module docstring: its head, slot, the tuck round its root), the silicone cap cast on
+    it. The cap has the foot's outline less `cap_inset` at the sides and the inner face (that step is where the mold
+    seals), flush with the leg's outer face, its sole cut to lie on the desk when open. Values: the T420's, printed and cast Dec 17..21, each with its reason."""
 
     span: float = 172.0  # the hinge's axis behind the front strips' middle line, along Y (the case's: Legs)
     tilt: float = 5.0  # degrees the open legs tilt the case (user, Dec 17: 3 to 6 is right; 5: the arms need the length)
@@ -202,16 +224,18 @@ class FoldingLeg:
     past: float = 15.0  # open: degrees past square to the underside (user, Dec 21: "fold out more"; it was 7). On the desk
     # it leans past + tilt from plumb (the case leans back too): 20°, was 12: the weight pushes it onto its stop
     foot_out: float = 0.5  # the foot this much thicker, into the pocket (user, Dec 21: more room for the silicone)
-    foot_back: float = 3.0  # that far behind the shoulder too, then 45° down (the mold's bore holds it there)
+    foot_back: float = 3.0  # that far behind the shoulder too, then 45° down
     cap: float = 1.4  # silicone under the tenon (at the sole, square to it)
     cap_wall: float = 1.0  # over the tenon's inner face and round its head
-    cap_inset: float = 0.15  # the cap's outline inside the leg's, all round: the step the mold seals on
+    cap_inset: float = 0.15  # the cap's outline inside the leg's, at the sides and the inner face: the step the mold seals on
     cap_out: float = 1.2  # the cap over the tenon's outer face (user, Dec 17, second coupon: silicone won't stick to PETG,
     # the tenon all round in it): the tenon prints that far over the bed, on supports (printed(): the enforcer)
-    cap_edge: float = 0.5  # its edges along the leg rounded (user, Dec 17)
+    cap_edge: float = 1.0  # its edges rounded, the tip's too (user, Dec 21; 0.5 and only along the leg before), but those of the
+    # outer face: the mold is open there
     tenon: float = 4.2  # the tenon's length at its middle (its end parallel to the sole)
     neck: tuple[float, float] = (1.8, 1.1)  # behind its head: long, narrower than the head on each side
-    windows: tuple[float, float, float] = (2.2, 1.7, 1.9)  # two holes through it: x, y, their middles this far from its middle
+    slot_hole: tuple[float, float, float] = (2.5, 2.95, 1.0)  # the hole through it, from the tuck's bottom on: the PETG left on each side
+    # (wide enough for wave overhangs), its far end this far past the shoulder, its corners' rounds
     tuck: tuple[float, float] = (0.8, 0.6)  # the groove round its root: deep (into the leg), the leg's skin over it
     arm: float = 1.9  # a hinge arm's thickness along x. User, Dec 17: 1.5 too bendy; 2.0 till Dec 21 (longer pegs bend it more)
     slot: float = 1.1  # the slot inside each arm: half a peg and 0.1 (user, Dec 17: it goes in at an angle, one peg first, the
@@ -340,16 +364,22 @@ class FoldingLeg:
         return self.width / 2 - self.cap_inset - self.cap_wall
 
     def _tenon(self) -> Part:
-        """The PETG the cap is cast on, in L: the neck (from the tuck's bottom), the head, the windows; its end parallel to
+        """The PETG the cap is cast on, in L: the neck (from the tuck's bottom), the head, the slot; its end parallel to
         the sole, `cap` inside it."""
         z0, z1 = -self.thick / 2 + self.cap_out, self.foot_top - self.cap_inset - self.cap_wall
         (long, less), root, far = self.neck, self.shoulder + self.tuck[0] + 0.01, -self.length - 1.0
         tenon = _box(-self.head + less, self.head - less, far, root, z0, z1) + _box(-self.head, self.head, far, self.shoulder - long, z0, z1)
         beyond = self._sole(self.cap).location * Box(100, 100, 100, align=_MIN)  # out of the end's plane
-        wx, wy, off = self.windows
-        y = self.shoulder - self.tenon / 2
-        holes = [_box(s * off - wx / 2, s * off + wx / 2, y - wy / 2, y + wy / 2, -self.thick, self.thick) for s in (-1, 1)]
-        return tenon - beyond - holes
+        x0, x1, y0, y1, r = self.hole
+        hole = Pos((x0 + x1) / 2, (y0 + y1) / 2, 0) * _rounded_box((x1 - x0) / 2, (y1 - y0) / 2, r, -self.thick, self.thick)
+        return tenon - beyond - hole
+
+    @property
+    def hole(self) -> tuple[float, float, float, float, float]:
+        """The slot through the tenon: x0, x1, y0, y1 (the tuck's bottom), its corners' radius, in L."""
+        wall, far, r = self.slot_hole
+        x = self.head - self.neck[1] - wall
+        return -x, x, self.shoulder - far, self.shoulder + self.tuck[0], r
 
     def _tuck(self) -> Part:
         """The groove round the tenon's root, under the leg's skin (the tenon not taken away), in L."""
@@ -358,13 +388,16 @@ class FoldingLeg:
         return _box(-w, w, self.shoulder - 0.01, self.shoulder + deep, -self.thick / 2 + skin, self.foot_top - skin)
 
     def _cap_outline(self, over: float = 0.0) -> Part:
-        """The cap's outline (the mold's cavity), in L: the foot's less `cap_inset` all round, its edges along the leg
-        rounded, from the shoulder to the sole (`over`: that much past it)."""
-        i, w = self.cap_inset, self.width / 2 - self.cap_inset
-        z0, z1 = -self.thick / 2 + i, self.foot_top - i
-        section = Plane((0, self.shoulder, (z0 + z1) / 2), x_dir=(1, 0, 0), z_dir=(0, -1, 0)) * RectangleRounded(2 * w, z1 - z0, self.cap_edge)
-        solid = extrude(section, amount=self.length + self.shoulder + over + 10.0)
-        return solid - self._sole(-over).location * Box(100, 100, 100, align=_MIN)
+        """The cap's outline (the mold's cavity), in L, from the shoulder to the sole: the foot's less `cap_inset`, flush at
+        the outer face (`over`: that much past it, for the cavity), all other edges rounded but the shoulder's."""
+        w = self.width / 2 - self.cap_inset
+        solid = _box(-w, w, -self.length - 10.0, self.shoulder, -self.thick / 2 - over, self.foot_top - self.cap_inset)
+        solid -= self._sole().location * Box(100, 100, 100, align=_MIN)
+        inner = solid.faces().sort_by(Axis.Z)[-1]
+        sole = solid.faces().sort_by(Axis.Y)[0]
+        edges = [e for e in inner.edges() if e.center().Y < self.shoulder - 0.01]
+        edges += [e for e in sole.edges() if abs(e.center().X) > w - 0.01]
+        return Part(fillet(edges, self.cap_edge).wrapped)
 
     def _slots(self) -> Part:
         """The arms' slots and the click's two slots (the wall between them), all through the leg."""
@@ -393,7 +426,7 @@ class FoldingLeg:
         return self.plain() + self._ridge() + self._pegs()
 
     def cap_part(self) -> Part:
-        """The silicone cap as cast on the tenon (in its windows and the tuck too), in L."""
+        """The silicone cap as cast on the tenon (in its slot and the tuck too), in L."""
         return (self._cap_outline() + self._tuck()) - self._tenon()
 
     def printed(self, cap: bool = False) -> dict[str, Part]:
@@ -407,46 +440,40 @@ class FoldingLeg:
         under = _box(-self.head, self.head, -self.length, self.shoulder - 0.4, -self.thick / 2, z0 + 0.5)
         return {"part": lift * self.body(), "supports": lift * (under - self._sole(self.cap).location * Box(100, 100, 100, align=_MIN))}
 
-    BORE = 3.0  # the mold holds the leg this far behind its shoulder (its foot is as thick there: foot_back)
-    MOLD_GAP = 0.1  # the bore round the leg, each side
-    MOLD_RIBS = 0.1  # its crush ribs this much into the leg: it stays by itself, pushed up to the step
+    MOLD_GAP = 0.1  # the bed the leg lies in, each side
+    MOLD_RIBS = 0.1  # its two crush ribs this much into the leg: it stays where it's pushed
+    MOLD_TAIL = 3.0  # the mold ends this far short of the axis: the pegs stay outside, the round end is the handle
+    MOLD_FLOOR = 1.2
 
     def in_mold(self) -> Location:
-        """L -> the mold's frame as it's used (see mold()): the leg foot up, the sole level at z 0 (the mold's top)."""
-        return Rot(self.lean - 90.0, 0, 0) * Pos(0, self.middle_length, 0)
+        """L -> the mold's frame (see mold()): the leg on its inner face, its outer face up, level with the mold's top (z 0),
+        its foot to +y."""
+        return Pos(0, 0, -self.thick / 2) * Rot(180, 0, 0)
 
-    def mold(self, n: int = 2, side: float = 3.0, under: float = 1.5) -> Part:
-        """A chimney mold to cast the caps on n legs (user, Dec 21: the first one left a lot to cut off), as it's used:
-        a plate on two walls, the legs pushed up into it from below, foot first, until the step (`cap_inset`) at each
-        cavity's bottom stops them: it seals there; crush ribs hold them. They lean (`lean`) so the sole is level: fill
-        from above with a little too much, tap the air out, draw a blade over the top. Cured, push the leg back down: the
-        cap is smaller than the bore. Prints upside down (the top on the bed, mold_printed()): no overhangs."""
+    def mold(self, n: int = 2, side: float = 3.0) -> Part:
+        """An open mold to cast the caps on n legs beside each other, as it's used and as it prints (open up, its top at
+        z 0). Each leg lies in its bed, upside down from how it printed, pushed towards its foot until its shoulder meets
+        the cavity's step (`cap_inset`): it seals there; two crush ribs hold it. Pour into the slot and round the tenon,
+        draw a blade over the top along x. Cured, lift the leg by its round end: the cavity has no undercut."""
         to = self.in_mold()
-        pitch = self.width + 2 * (self.wall - self.width / 2 + self.peg_in) + side  # the pegs of two legs beside each other
-        g, w = self.MOLD_GAP, self.width / 2
-        y0, y1 = self.shoulder, self.shoulder + self.BORE
-        # the bore: the foot's outline, g bigger, from the step down out of the plate (as wide on: the leg's tail goes through)
-        bore = _box(-w - g, w + g, y0, 5.0, -self.thick / 2 - g, self.foot_top + g)
-        for x in (-2.2, 2.2):  # the ribs, on both faces, where the leg's middle is solid
-            for z, s in ((-self.thick / 2 - g, 1), (self.foot_top + g, -1)):
-                section = make_face(Polyline((x - 0.4, z - s * 0.01), (x + 0.4, z - s * 0.01), (x, z + s * (g + self.MOLD_RIBS)), close=True))
-                bore -= extrude(Plane.XZ.offset(-(y1 - 0.4)) * section, amount=self.BORE - 1.0)  # towards -y, to 0.6 from the step
-        cavity = to * (self._cap_outline(over=1.0) + bore)
-        leg = (to * self.body()).bounding_box()
-        low = leg.min.Z - under  # the table
-        plate = min((to * Pos(0, y1, z)).position.Z for z in (-self.thick / 2, self.foot_top))  # its underside
-        front, back = (f((to * Pos(0, y, z)).position.Y for y in (-self.middle_length, y1) for z in (-self.thick / 2, self.foot_top)) for f in (min, max))
-        hx = (n - 1) * pitch / 2 + self.wall + self.peg_in + 1.0
-        block = _box(-hx - side, hx + side, front - side, back + side, plate, 0)
-        for s in (-1, 1):
-            block += _box(*sorted((s * hx, s * (hx + side))), min(front, leg.min.Y) - side, max(back, leg.max.Y) + side, low, 0)
+        pitch = 2 * (self.wall + self.peg_in) + 1.0  # the pegs of two legs beside each other
+        g, w, h, y0 = self.MOLD_GAP, self.width / 2, self.thick / 2, self.shoulder
+        a = y0 + self.foot_back + self.foot_out + 0.4  # the thicker foot ends there: 0.4 more, to push the leg along
+        top = -h - 1.0  # past the mold's top
+        bed = _box(-w - g, w + g, y0, a, top, self.foot_top + g) + _box(-w - g, w + g, a - 0.1, 5.0, top, h)
+        for s in (-1, 1):  # the ribs, where the leg is solid: between its shoulder and its slots
+            rib = make_face(Polyline((s * (w + g + 0.01), y0 + 0.5), (s * (w - self.MOLD_RIBS), y0 + 1.0), (s * (w + g + 0.01), y0 + 1.5), close=True))
+            bed -= Pos(0, 0, -h + 0.6) * extrude(rib, amount=self.thick)  # from 0.6 under the top: the leg finds its place first
+        hollow = to * (self._cap_outline(over=1.0) + bed)
+        hx = (n - 1) * pitch / 2 + w + side
+        block = _box(-hx, hx, self.MOLD_TAIL, self.length + side, -self.thick - self.foot_out - g - self.MOLD_FLOOR, 0)
         for i in range(n):
-            block -= Pos((i - (n - 1) / 2) * pitch, 0, 0) * cavity
+            block -= Pos((i - (n - 1) / 2) * pitch, 0, 0) * hollow
         return block
 
     def mold_printed(self, n: int = 2) -> Part:
-        """The mold as it prints: its top on the bed (smooth: the blade runs over it), on the bed, centered."""
-        mold = Rot(180, 0, 0) * self.mold(n)
+        """The mold as it prints: open up, on the bed, centered."""
+        mold = self.mold(n)
         bb = mold.bounding_box()
         return Pos(-bb.center().X, -bb.center().Y, -bb.min.Z) * mold
 
@@ -534,6 +561,12 @@ class FoldingLeg:
         return bb.min.X, bb.max.X, bb.min.Y, bb.max.Y
 
 
+# %% The legs in a case, the coupon
+STRIP = Strip()  # the ones every case uses; the values with their reasons: the classes' defaults
+FOLDING_LEG = FoldingLeg()  # its span and tilt are the T420's: a case with another span leans a little differently
+COUPON_HOLE_WALLS = (0.8, 0.9)  # the coupon's case past the holes: 0.9 to the side face, as at the T420's right rear corner
+
+
 @dataclass(frozen=True)
 class Legs:
     """Where a case's strips and folding legs go (H2, user Dec 18), each by its frame on the underside (U), given in
@@ -572,3 +605,75 @@ def coupon_strip_at(strip: Strip, leg: FoldingLeg, wall: float = 3.0) -> Locatio
     """The strip's place in the coupon (U): in front of the pocket, its block overlapping the leg's by 0.5."""
     _, _, y0, _ = leg.extent()
     return Pos(0, y0 - wall - (strip.width / 2 + strip.side_gap + wall) + 0.5, 0)
+
+
+def silicone(what: dict[str, tuple[int, float]], spare: float = 0.3) -> float:
+    """Prints how much silicone to mix for `what` (name -> (how many, mm³ each)), `spare` more for the cup and the brim.
+    Returns it in ml."""
+    total = 0.0
+    for name, (n, each) in what.items():
+        total += n * each / 1000
+        print(f"  {name:20} {n} x {each / 1000:.2f} ml = {n * each / 1000:.2f} ml")
+    print(f"  silicone needed: {total:.2f} ml; mix {total * (1 + spare):.1f} ml ({spare:.0%} spare)")
+    return total * (1 + spare)
+
+
+def _export(shape: Part | dict[str, Part], folder: Path, name: str) -> None:
+    """STEP and 3MF into `folder`; a dict: one object, its parts typed for the slicer by their names."""
+    from cad_tools import export
+    from rethink_case.printing import SLICER_PARTS
+
+    typed = isinstance(shape, dict)
+    bodies = shape if typed else {name: shape}
+    for label, body in bodies.items():
+        body.label = label
+    export(Compound(label=name, children=list(bodies.values())), folder / name, formats=("step", "3mf"), parts=SLICER_PARTS if typed else None)
+
+
+# %% Preview
+# Preview: the coupon with the strip in its slot, the leg folded and open (see-through), its cap
+if __name__ == "__main__":
+    from rethink_case.bench import _show
+
+    block, strip_at = coupon(STRIP, FOLDING_LEG, hole_walls=COUPON_HOLE_WALLS), coupon_strip_at(STRIP, FOLDING_LEG)
+    body, cap = FOLDING_LEG.body(), FOLDING_LEG.cap_part()
+    print(f"leg {FOLDING_LEG.length:.2f} from its axis, {FOLDING_LEG.reach:.2f} under the underside open; strip needs {STRIP.needs:.1f} of case")
+    rows = [(block, "coupon", "khaki", 1), (strip_at * STRIP.part(), "strip", "dimgray", 1)]
+    for angle, name, alpha in ((0, "folded", 1), (FOLDING_LEG.open_angle, "open", 0.35)):
+        rows += [(FOLDING_LEG.pose(angle) * body, f"leg {name}", "steelblue", alpha), (FOLDING_LEG.pose(angle) * cap, f"cap {name}", "dimgray", alpha)]
+    _show(rows)
+
+# %% Molds
+# Molds: how many each casts, the silicone they need (in the console); the legs' mold with a leg in it, the strips' beside it
+LEGS_IN_MOLD = 2  # a case has 2
+STRIPS_IN_MOLD = 5  # a case has 5
+if __name__ == "__main__":
+    from rethink_case.bench import _show
+
+    leg_mold, strip_mold = FOLDING_LEG.mold(LEGS_IN_MOLD), STRIP.mold(STRIPS_IN_MOLD)
+    body, cap = FOLDING_LEG.body(), FOLDING_LEG.cap_part()
+    print("silicone for both molds:")
+    silicone({"folding legs' caps": (LEGS_IN_MOLD, cap.volume), "strips": (STRIPS_IN_MOLD, STRIP.part().volume)})
+    first = Pos(leg_mold.bounding_box().min.X + 3.0 + FOLDING_LEG.width / 2, 0, 0) * FOLDING_LEG.in_mold()  # 3.0: mold(side)
+    _show([
+        (leg_mold, "legs' mold", "khaki", 1),
+        (first * body, "leg in the mold", "steelblue", 1),
+        (first * cap, "cap in the mold", "dimgray", 0.6),
+        (Pos(0, -40, leg_mold.bounding_box().min.Z) * strip_mold, "strips' mold", "khaki", 1),
+    ])  # fmt: skip
+
+# %% Export
+# Export (STEP and 3MF; a file changes only when the geometry did): the leg into 3D-models/release/universal, the molds into
+# release/tools, the coupon and the TPU versions into tests/legs
+if __name__ == "__main__":
+    from rethink_case import RELEASE, TESTS
+
+    EXPORT = True
+    if EXPORT:
+        _export(FOLDING_LEG.printed(), RELEASE / "universal", "folding_leg")  # with the support under its tenon
+        _export(FOLDING_LEG.mold_printed(LEGS_IN_MOLD), RELEASE / "tools", f"folding_leg_cap_mold_x{LEGS_IN_MOLD}")
+        _export(STRIP.mold(STRIPS_IN_MOLD), RELEASE / "tools", f"strip_mold_x{STRIPS_IN_MOLD}")
+        _export(coupon(STRIP, FOLDING_LEG, hole_walls=COUPON_HOLE_WALLS), TESTS / "legs", "legs_coupon")
+        # until the silicone comes (user, Dec 17): the leg with its cap in TPU on the second filament, the strip in TPU
+        _export(FOLDING_LEG.printed(cap=True), TESTS / "legs", "folding_leg_tpu_cap")
+        _export(STRIP.printed(), TESTS / "legs", "strip_tpu")

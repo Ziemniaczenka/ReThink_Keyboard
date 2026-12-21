@@ -2,7 +2,7 @@
 
 The 3D-printed parts are written in Python with [build123d](https://github.com/gumyr/build123d). Every dimension is a parameter: change a number, rerun the file, and it exports a new STEP file.
 
-The exported parts go into [3D-models/release](../3D-models/release/): a folder per keyboard (`T420/`: the case and the parts that go on it) and `universal/` for the parts every ReThink uses (the FFC guide). While the cases are prereleases, the keyboards' folders are not kept in git: run the case's file to export them. You only need the steps below to change a part.
+The exported parts go into [3D-models/release](../3D-models/release/): a folder per keyboard (`T420/`: the case and the parts that go on it) `universal/` for the parts every ReThink uses (the FFC guide, the folding leg) and `tools/` for the molds that cast the silicone parts. While the cases are prereleases, the keyboards' folders are not kept in git: run the case's file to export them. You only need the steps below to change a part.
 
 ## Files
 
@@ -15,9 +15,10 @@ The exported parts go into [3D-models/release](../3D-models/release/): a folder 
 | `3D-models/build123d/rethink_case/` | the case generator (WIP): frames, models of existing parts, cache, checks, removal moves (`moves.py`), gaps by print direction (`clearance.py`) |
 | `3D-models/build123d/rethink_case/parts/` | the parts that go into the case: Control Board, adapter board, batteries, screws. Each board file shows the board, its keepout and datums when you run it |
 | `3D-models/build123d/rethink_case/keyboard.py` | a ThinkPad keyboard as a few blocks: its pocket in the case (swept along the way it goes in) and a fit gauge |
-| `3D-models/build123d/rethink_case/keyboards/` | one file per keyboard (`t420.py`): its numbers. Run it to see the keyboard and its pocket, compare them with the Fusion prototype, export its fit gauge (into `3D-models/tests/T420/`, not kept in git) and watch it go in |
+| `3D-models/build123d/rethink_case/keyboards/` | one file per keyboard (`t420_keyboard.py`): its numbers. Run it to see the keyboard and its pocket, compare them with the Fusion prototype, export its fit gauge (into `3D-models/tests/T420/`, not kept in git) and watch it go in |
 | `3D-models/build123d/rethink_case/case.py` | the case: the parts' bays and their ways out, the stack-up (the bottom from the lowest part, parallel to the desk), the outline from the wall thicknesses, the body, its checks; the bars and panels that hold the parts (separate prints with snap fits), cable channels, the feet (front rubber, rear legs per angle), the top's profile in front of the keyboard |
-| `3D-models/build123d/rethink_case/cases/` | one file per case (`t420.py`): where the parts sit, the walls, the angle (0 for now: the rear legs will tilt the case), the bars, panels, feet and profile. Run it to see the case, its stack-up and checks, a table of keyboard angles × print directions, test crops, and watch it go together (Assembly), and export the case with its slicer helpers, each bar and panel, the legs (into `3D-models/release/T420/`) and the crops (into `3D-models/tests/T420/`, not kept in git) |
+| `3D-models/build123d/rethink_case/cases/` | one file per case (`t420_case.py`): where the parts sit, the walls, the angle (0 for now: the rear legs will tilt the case), the bars, panels, feet and profile. Run it to see the case, its stack-up and checks, a table of keyboard angles × print directions, test crops, and watch it go together (Assembly), and export the case with its slicer helpers, each bar and panel (into `3D-models/release/T420/`) and the crops (into `3D-models/tests/T420/`, not kept in git) |
+| `3D-models/build123d/rethink_case/legs.py` | the silicone strips and the folding legs with their silicone caps, the same for every keyboard, and their molds. Run it to see them, set how many a mold casts (`LEGS_IN_MOLD`, `STRIPS_IN_MOLD`), read how much silicone to mix, and export the leg (`3D-models/release/universal/`), the molds (`3D-models/release/tools/`) and a test coupon (`3D-models/tests/legs/`) |
 | `3D-models/build123d/tests/` | tests of the case generator: run `pytest` in `3D-models/build123d` |
 | `3D-models/build123d/.cache/` | not in git: STEP files read once, sweeps, downloads. Delete it to clear it |
 | `3D-models/build123d/requirements.txt` | packages to install |
@@ -26,7 +27,7 @@ The exported parts go into [3D-models/release](../3D-models/release/): a folder 
 | `3D-models/build123d/rethink_case/logo.py` | the ReThink logo as a shallow groove in a face that prints on the bed (the case's underside, as big as on the prototype; the CB's top panel) |
 | `3D-models/build123d/rethink_case/assets/` | the logo's SVG: a copy of `docs/assets/ReThink_logo.svg`, so each can change on its own |
 | `3D-models/build123d/rethink_case/printing.py` | what the slicer needs besides the case: a fuzzy skin modifier for its outside, support enforcers where a ceiling can't bridge |
-| `3D-models/release/` | exported STEP files to print (for CAD and for slicers): a folder per keyboard (not in git while they're prereleases), `universal/` for the FFC guide |
+| `3D-models/release/` | exported STEP files to print (for CAD and for slicers): a folder per keyboard (not in git while they're prereleases), `universal/` for the FFC guide and the folding leg, `tools/` for the molds |
 | `3D-models/tests/` | not in git: test prints (fit gauges, crops of the case), a folder per keyboard |
 
 The board the parts are fitted to is the KiCad STEP export in `circuit/ReThink_adapter/`.

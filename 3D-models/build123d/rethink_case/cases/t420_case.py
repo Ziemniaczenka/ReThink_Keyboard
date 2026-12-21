@@ -1,4 +1,4 @@
-"""The T420 case (M3, M4, M5 sixth try, M7 first try: off): the keyboard (keyboards/t420.py) and the parts under
+"""The T420 case (M3, M4, M5 sixth try, M7 first try: off): the keyboard (keyboards/t420_keyboard.py) and the parts under
 it, laid out as in the Fusion prototype (user, Dec 9: "prototype layout is good and optimal"). Only what is the T420's:
 its layout, walls, palm rest, legs' places, crops. The features it uses (bars, envelope, panels, channels) are in
 features/, their dimensions in features/dims.py; what the cells run is in bench.py (split Dec 21, 2026).
@@ -29,7 +29,8 @@ over it: the boxes over the board reach its rear edge). One ceiling where two le
 all of it over the AB). Angle: kb_angle 0 (flat: the user's choice, Dec 10; Dec 13: other angles parked, the rear
 legs will tilt it). Printed on its bottom (as it stands on the desk). All stay parameters.
 
-Cells: Setup → The case → Preview → Battery → Assembly → Stack-up → Check → Small features → Angles → Crops → Legs coupon → Export.
+Cells: Setup → The case → Preview → Battery → Assembly → Stack-up → Check → Small features → Angles → Crops → Export.
+The legs, their coupon and molds: legs.py's own cells.
 All but the first two run only when you run THIS file. After a change in another file (features/, legs.py, ...) restart the
 kernel; a change here needs only its cell run again.
 """
@@ -53,14 +54,14 @@ from rethink_case.clearance import BOARD, KEYBOARD  # noqa: E402
 from rethink_case.features.bars import adapter_board_at, adapter_board_bar, adapter_board_way, control_board_bar  # noqa: E402
 from rethink_case.features.battery import battery_ahead, battery_envelope, battery_home, battery_parts, envelope_hold, envelope_top  # noqa: E402
 from rethink_case.features.cb_panels import control_board_rear_panel, control_board_top_panel, rear_panel_left, switch_slider  # noqa: E402
-from rethink_case.features.channels import channels, drains, strip_open  # noqa: E402
+from rethink_case.features.channels import channels, drains  # noqa: E402
 from rethink_case.features.common import _ffc_way, _lip_front, _placed  # noqa: E402
 from rethink_case.features.dims import Dims  # noqa: E402
 from rethink_case.features.profile import front_profile  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import Prism, box  # noqa: E402
-from rethink_case.keyboards.t420 import CORNER as KB_CORNER, DRAINS, WIDTH, t420  # noqa: E402
-from rethink_case.legs import FoldingLeg, Legs, Strip  # noqa: E402
+from rethink_case.keyboards.t420_keyboard import CORNER as KB_CORNER, DRAINS, WIDTH, t420  # noqa: E402
+from rethink_case.legs import FOLDING_LEG, STRIP, Legs  # noqa: E402
 from rethink_case.logo import Logo  # noqa: E402
 from rethink_case.moves import Slide  # noqa: E402
 from rethink_case.parts.adapter_board import adapter_board  # noqa: E402
@@ -116,34 +117,20 @@ DIMS = Dims(  # features/dims.py: what isn't here is as every case has it
     # end at 35.0, 4.8 short of the CB's room (the cable's channel and a wall); Framework's cable (15-20, their teardown
     # video) has about 14 to the plug. The pins that were in that gap went into the CB's way (`cb_pin_in_way`)
 )
-# Legs (user, Dec 16: sketch "Legs"; plan H; legs.py)
-STRIP = Strip(  # silicone (cast; TPU no grip, user Dec 17), front and rear (0°); the section the user's (Dec 16): 3.3 of case under the USB-C's room
-    length=40.0,  # 3 at the front, 2 at the rear (plan item 24)
-    inside=1.4,  # the lip, and the tabs 1.4 over it: the 2.9 split about in half (user, Dec 16)
-    tab_h=1.4,
-    over=0.1,  # over the tabs (user, Dec 16)
-    ceiling=0.4,  # 2 layers over the tabs' room: 1.4 + 1.4 + 0.1 + 0.4 = 3.3 (user, Dec 16: "like 0.4")
-    out=1.0,  # under the underside (user, Dec 16)
-)
-LEG_TILT = 5.0  # degrees the open legs tilt the case (user, Dec 17: 3 to 6 is right)
-LEG_AXIS = 12.0  # y of the folding legs' hinges: the pocket and scoop y -12..15.5, between the CB bar's right socket and the rear panel's
-FOLDING_LEG = FoldingLeg(  # PETG + silicone cap (legs.py: its values as printed and cast, with their reasons), at both rear corners
-    span=LEG_AXIS + 160.0,  # from the front strips' middle line (y -160: Legs.inset behind the front face; test_t420_legs checks it)
-    tilt=LEG_TILT,
-    strip_out=STRIP.out,
-)
+# Legs (user, Dec 16: sketch "Legs"; plan H): legs.py, the strips and folding legs every case uses
+LEG_TILT = FOLDING_LEG.tilt  # degrees the open legs tilt the case
+LEG_AXIS = 12.0  # y of the folding legs' hinges: the pocket and scoop y -12..15.5, between the CB bar's right socket and the rear panel's;
+# 172 behind the front strips' middle line (y -160: Legs.inset behind the front face), the leg's `span` (test_t420_legs)
 LEGS = Legs(  # into the case (H2, user Dec 18; the places: Dec 21)
     STRIP,
     FOLDING_LEG,
     front=(-119.0, 0.0, 119.0),  # 5.0 behind the front face; closer to the sides (user, Dec 21; ±115 before): 3.6 to the chamfer
     rear=((-103.0, 14.0), (103.0, 14.0)),  # closer to the sides (user, Dec 21; -90 and 80 before): 2.6 to the legs' holes. The right one
-    # under the USB-C's pocket: no floor between them there (user, Dec 21: not needed; strip_open())
+    # under the USB-C's pocket: 0.245 of floor between them, one layer (user, Dec 21: closed, even with a single layer)
     folding=((-137.2, LEG_AXIS), (137.2, LEG_AXIS)),  # the pocket and its holes x 128.45..145.95: 0.9 to the side face; the left hole under
     # the CB's room (user, Dec 21: they may overlap: the board's parts start 6.5 from its end; the hole stays 0.5 under its
     # floor, its roof's tip apart); the left leg its mirror image. 0.35 further in than till Dec 21: longer pegs
 )
-LEG_SPRINGS = (1.0,)  # the coupon's legs: the click's wall (user, Dec 17: 1.0 and 1.2 both work well)
-LEG_HOLE_WALLS = (0.8, 0.9)  # the coupon's case past the holes: 0.9 to the side face, as at the right rear corner
 WALLS = Walls(front=18.55, rear=1.65, floor=1.6, edge=1.0, round=0.0, rim=0.0)  # the front: the palm rest 10 longer
 # than the default's 8.55 (user, Dec 18: 0.5 to 1 cm; 1 cm: every slope 10 longer, the TrackPoint buttons' 19.85, the
 # front face at y -165). The rear: from the USB-C's room (the
@@ -166,7 +153,7 @@ PROFILE = dict(palm=2.0, front=-3.0, steep=80.0, ease=10.0, chamfer=1.0, round=0
 # 1.0 deep, over the palm rest 2.0, flat at the front face. The sides keep 0.85 level between the chamfer and the
 # round (user: 1.0; the sides can get wider if needed). The front face where it is (Walls.front 8.55; user: it
 # could be longer, undecided). Round the opening (user, Dec 18, after the crops): its corners 1.0 seen from above,
-# inside and outside, from the pocket's floor up (the keyboard's own, keyboards/t420.py `battery_bar_corner`, here KB_CORNER; the first try's R2
+# inside and outside, from the pocket's floor up (the keyboard's own, keyboards/t420_keyboard.py `battery_bar_corner`, here KB_CORNER; the first try's R2
 # from the plate's top up, 1.0 under it, dropped); the chamfer all round it at the top, behind the sides too: along
 # the rear lip and round the top bar's notch, the 1.0 x 1.5 of case left beside the keys' way out at the lip's ends
 # (x ±143..±144, y -2.85..-1.35) gone; the edge where the palm rest meets the opening rounded 0.5 all along (it was
@@ -232,7 +219,7 @@ def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     ffc = _ffc_way(ab_bay, "FH34SRJ")
     cb_bar = control_board_bar(DIMS, kb, cb_bay, (pin_x, left_y), flat_bay, deep, tunnel)
     bars = (cb_bar, envelope, battery_bar, adapter_board_bar(DIMS, kb, ab_bay, ffc[1], up), *panels)
-    cuts = channels(DIMS, kb, cb_bay, ab_bay, battery_bay, base, bottom, up, flat_bay, way, deep[0]) + envelope_hold(DIMS, kb, home, up) + strip_open(STRIP, LEGS.rear, cb_bay, bottom, up) + drains(DIMS, kb, tuple((x0 - WIDTH / 2, x1 - WIDTH / 2, y) for x0, x1, y in DRAINS))
+    cuts = channels(DIMS, kb, cb_bay, ab_bay, battery_bay, base, bottom, up, flat_bay, way, deep[0]) + envelope_hold(DIMS, kb, home, up) + drains(DIMS, kb, tuple((x0 - WIDTH / 2, x1 - WIDTH / 2, y) for x0, x1, y in DRAINS))
     profile = front_profile(kb, KB_CORNER, **PROFILE) if PROFILE else None
     flat = tuple(Frames.printed_on(0.0, on).print_up)  # the pins are placed for the flat case: the same at every angle
     return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, LEGS, profile, logo=LOGO_BOTTOM, pin_up=flat, sharp=SHARP))
@@ -248,7 +235,7 @@ def envelope_for(cell: Battery):
 # Preview: the case (see-through), the keyboard and the parts in it, the bars and panels, the legs, the prototype
 if __name__ == "__main__":
     from rethink_case import bench
-    from rethink_case.keyboards.t420 import prototype
+    from rethink_case.keyboards.t420_keyboard import prototype
 
     SHOW_PROTOTYPE = True  # the Fusion prototype's case, to compare (reference/, if you have it)
     # bars: the bars, panels, legs in their places; rooms=True: what the case is cut by; printing: the slicer's helpers
@@ -304,15 +291,6 @@ if __name__ == "__main__":
     from rethink_case import bench
 
     crops = bench.crops(t420_case(), CROPS, "T420")
-
-# %% Legs coupon
-# Legs coupon: a block of case with one folding leg's pocket and one strip's slot, the legs, the molds; shown and exported
-# into 3D-models/tests/T420 (EXPORT_LEGS)
-if __name__ == "__main__":
-    from rethink_case import TESTS, bench
-
-    EXPORT_LEGS = True  # a file changes only when the geometry did
-    bench.legs_coupon(STRIP, FOLDING_LEG, LEG_SPRINGS, LEG_HOLE_WALLS, TESTS / "T420" if EXPORT_LEGS else None, "T420")
 
 # %% Export
 # Export (STEP and 3MF), turned for printing and on the bed: into 3D-models/release/T420 the case at each of ANGLES with

@@ -221,9 +221,9 @@ def control_board_rear_panel(dims: Dims, kb, bay, rear: float, z0: float, z1: fl
     ps, pg, pa = dims.peg
     short, long, leans = dims.rear_peg
     pa0, pa1 = x0 + pa - ps / 2, x0 + pa + ps / 2
-    peg = Prism("peg", ((pa0, wall + 0.1), (pa0, wall - short), (pa1 - leans, wall - long), (pa1, wall), (pa1, wall + 0.1)), hs - ps / 2, hs + ps / 2)
+    peg = Prism("peg", ((pa0, wall + 0.1), (pa0, wall - short), (pa1 - leans, wall - long), (pa1, wall + 0.1)), hs - ps / 2, hs + ps / 2)
     mouth = wall - BAR_GAP  # the pocket's wall; the hole the peg's outline, pg round it
-    peg_hole = Prism("peg's hole", ((pa0 - pg, mouth + 0.05), (pa0 - pg, wall - short - pg), (pa1 - leans + pg, wall - long - pg), (pa1 + pg, wall), (pa1 + pg, mouth + 0.05)),
+    peg_hole = Prism("peg's hole", ((pa0 - pg, mouth + 0.05), (pa0 - pg, wall - short - pg), (pa1 - leans + pg, wall - long - pg), (pa1 + pg, mouth + 0.05)),
                      hs - ps / 2 - pg, hs + ps / 2 + pg)
     outline = _xz_plate(x0 - BAR_GAP, x1 + BAR_GAP, z0 - BAR_GAP, z1 + BAR_GAP, wall - 1.0, face + 0.1, dims.panel_round + BAR_GAP)
     w = dims.rgb_window

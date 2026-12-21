@@ -1,11 +1,10 @@
-"""The bench: what a variant's cells run on its case (split out of cases/t420.py, Dec 21, 2026). Each function takes any
-Case; the variant's file (cases/t420.py) keeps a short cell per function with its switches.
+"""The bench: what a variant's cells run on its case (split out of cases/t420_case.py, Dec 21, 2026). Each function takes any
+Case; the variant's file (cases/t420_case.py) keeps a short cell per function with its switches.
 
     preview()        the case, the parts, the bars, the legs, the slicer's helpers in the viewer
     cells_in_hole()  battery cells in their envelopes, the keyboard's room over them
     assembly_movie() the case put together step by step
     stackup(), check(), small_features(), angles(), crops()
-    legs_coupon()    the legs' coupon, molds and parts: shown and exported
     export_case()    the case, the bars, another cell's envelope; export_crops() the crops
 """
 
@@ -336,55 +335,3 @@ def assembly_movie(dims: Dims, case: Case, label: str):
     if legs:
         movie.step("the folding legs: in at an angle, one peg first, folded", {name: [Pose((0, 0, -15)), Pose()] for name in legs})
     return movie
-
-
-# %% Preview
-# Preview: the case (see-through), the keyboard and the parts in it, the bars and panels, the feet, the prototype
-
-
-def legs_coupon(strip, leg, springs, hole_walls, out=None, label: str = "case") -> None:
-    """The legs' coupon (legs.coupon: a block of case with one folding leg's pocket and one strip's slot), printed on
-    its underside; a leg for each of `springs` (PETG; and with a TPU cap, 2 filaments); the molds (PETG, open up): the
-    strips' and the caps'. Shown in the coupon's frame: the strip in its slot, the leg folded and open (see-through),
-    its cap; beside it the cap's mold with a leg in it. Exported into the folder `out` (None: not)."""
-    from rethink_case.legs import coupon, coupon_strip_at
-
-    block = coupon(strip, leg, hole_walls=hole_walls)
-    strip_at = coupon_strip_at(strip, leg)
-    body, cap = leg.body(), leg.cap_part()
-    cap_mold, strip_mold = leg.mold(1), strip.mold()
-    bb = block.bounding_box()
-    print(f"coupon {bb.size.X:.1f} x {bb.size.Y:.1f} x {bb.size.Z:.1f}, {block.volume / 1000:.1f} cm3, valid {block.is_valid}; "
-          f"leg {leg.length:.2f} from its axis, {leg.reach:.2f} under the underside open, "
-          f"its cap {cap.volume:.0f} mm3; strip needs {strip.needs:.1f} of case, {strip.part().volume:.0f} mm3")  # fmt: skip
-    stand = Pos(60, 0, -cap_mold.bounding_box().min.Z)  # the mold on the table, beside the coupon
-    in_mold = stand * leg.in_mold()
-    rows = [(block, "coupon", "khaki", 1), (strip_at * strip.part(), "strip", "dimgray", 1)]
-    for angle, name, alpha in ((0, "folded", 1), (leg.open_angle, "open", 0.35)):
-        rows += [(leg.pose(angle) * body, f"leg {name}", "steelblue", alpha), (leg.pose(angle) * cap, f"cap {name}", "dimgray", alpha)]
-    rows += [(stand * cap_mold, "cap mold", "khaki", 0.5), (in_mold * body, "leg in the mold", "steelblue", 1), (in_mold * cap, "cap in the mold", "dimgray", 1)]
-    _show(rows)
-    if out is None:
-        return
-
-    from cad_tools import export
-
-    from rethink_case.printing import SLICER_PARTS
-
-    def write(shape, name: str, parts=None) -> None:
-        children = [shape] if not isinstance(shape, dict) else [s for s in shape.values()]
-        if isinstance(shape, dict):
-            for key, s in shape.items():
-                s.label = key
-        else:
-            shape.label = f"{label} {name}"
-        export(Compound(label=f"{label} {name}", children=children), out / f"{label} {name}".replace(" ", "_"), formats=FORMATS, parts=parts)
-
-    write(block, "legs coupon")
-    write(strip.printed(), f"strip {strip.length:g}")
-    for spring in springs:
-        write(replace(leg, spring=spring).printed(), f"folding leg cap spring {spring:.1f}", SLICER_PARTS)  # with its support
-        # the same with its cap printed in TPU (user, Dec 17: until the silicone comes): one object, 2 filaments
-        write(replace(leg, spring=spring).printed(cap=True), f"folding leg tpu cap spring {spring:.1f}", SLICER_PARTS)
-    write(strip_mold, f"strip mold {strip.length:g}")
-    write(leg.mold_printed(2), "leg cap mold")
