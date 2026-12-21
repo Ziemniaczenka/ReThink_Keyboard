@@ -10,7 +10,9 @@ in the same file (user, Dec 14: files of their own were dropped onto the bed, ea
     supports()    support enforcers under the parts of ceilings that can't bridge (ceilings()), nowhere else: the
                   slicer's own supports also go under ceilings that bridge, and into the snap fits' sockets. Of a
                   wide one only a BAND along its free edges (user, Dec 15: the bridges print well, the outer wall
-                  of the overhang droops; fewer supports to pull out); a narrow one (a long ledge: all within two BANDs of a free edge) whole
+                  of the overhang droops; fewer supports to pull out); a narrow one (a long ledge: all within two BANDs of a free edge) whole.
+                  Split by level (user, Dec 21: supports over steps in the floor held on to them): each piece hangs
+                  under one ceiling and stands over one floor, STEP_GAP or SIDE_GAP to the next, so each support is a block of its own
     printed_bar() a bar or panel as it prints, with its windows (the second filament) and its own support
                   enforcers (BarSpec.supports: under a panel's tongue), one Compound as printed()
     printed()     the case and both helpers as they print: one Compound, exported with parts=SLICER_PARTS
@@ -36,14 +38,14 @@ In the slicer (Bambu Studio, OrcaSlicer):
     1. open the 3MF: one object with the parts "case", "fuzzy skin" (a modifier, fuzzy skin on: the outer walls) and
        "supports" (support enforcers). Imported as geometry only, Bambu Studio resets the modifier's settings: turn
        its fuzzy skin on by hand. A STEP has no types: set them by hand
-    2. supports on, a manual type (only on the enforcers)
+    2. supports on, a manual type (only on the enforcers), style "Snug" (the default, a grid, joins the blocks again)
     3. the preview: the supports stand on the floor under those ceilings; one in a snap fit's socket: paint a blocker
 """
 
 import math
 from dataclasses import dataclass, field
 
-from build123d import Align, Box, Compound, Face, GeomType, Kind, Part, Plane, Pos, Rectangle, Side, SlotCenterToCenter, Vector, Wire, extrude, offset
+from build123d import Align, Axis, Box, Compound, Face, GeomType, Kind, Part, Plane, Pos, Rectangle, Rot, Shape, ShapeList, Side, SlotCenterToCenter, Vector, Wire, extrude, offset
 
 FUZZ = 1.5  # mm: the fuzzy skin's band into the case from its outline (an outer wall is 0.4-0.5; the underside's
 # chamfer goes 1.0 in)
@@ -53,6 +55,12 @@ LINE = 0.5  # mm: the fuzzy skin this far from a cut's walls: their outer wall (
 # of the outside fuzzy right up to it
 BAND = 2.5  # mm: a wide ceiling's support only this far in from its free edges (user, Dec 15: the slicer's supports
 # were many and hard to remove; its bridges print well, the overhang's outer wall droops). Narrower loose parts whole
+STEP_GAP = 4.6  # mm: between two enforcers over different floors, under one ceiling: OrcaSlicer (support style "snug") joins
+# what is closer than about 4 in a layer and grows each 0.3 a side (sliced Dec 21: 1.0, 1.6, 2.4 and 3.2 came out joined at
+# the top); a short bridge between two supports. Style "default" (grid) joins these too
+SIDE_GAP = 1.6  # mm: between two under ceilings of different heights (never in one layer's contact: about 1.0 as sliced)
+SAME_LEVEL = 0.3  # mm: levels closer than this count as one (a layer or so: nothing for a support to hold on to)
+CRUMB = 3.0  # mm²: what the split leaves smaller than this goes: it hangs from its neighbours
 INTO = 0.5  # mm: the enforcers this far into the case. A slicer cuts each layer at its middle and supports what hangs in
 # a layer only where an enforcer is in that same cut: the first layer of a ceiling is cut up to a layer's height over
 # it (user, Dec 14: 0.1 left out the level ceilings at 0.2 layers, not at 0.16). More than the thickest layer
@@ -237,6 +245,91 @@ def _banded(c: Ceiling) -> list[Face]:
     return found
 
 
+def _by_level(pieces: list[Face], body: Part, up: Vector) -> list[Face]:
+    """The pieces to support split by level (user, Dec 21): where the floor under one changes by more than SAME_LEVEL, or
+    a piece at another height is beside it, half of STEP_GAP (SIDE_GAP) off each side. Only when the case prints lying
+    flat (its floors level) and for level pieces; the others stay as they are."""
+    level = [p for p in pieces if up.Z > 1 - 1e-6 and p.normal_at().Z < -1 + 1e-6]
+    if not level:
+        return pieces
+    bed = body.bounding_box().min.Z
+    parts: list[tuple[float, float, Shape]] = []  # (the piece's height, the floor's, a slab z 0..1 of what is over that floor)
+    for piece in level:
+        z = piece.center().Z
+        whole = extrude(Pos(0, 0, -z) * piece, amount=1.0, dir=(0, 0, 1))
+        for floor, area in _floors(piece, z, body, bed):
+            over = (whole & area).solids() if area is not None else [whole]
+            parts += [(z, floor, s) for s in over if s.volume > 1e-3]
+    found = []
+    boxes, grown = [part.bounding_box() for _, _, part in parts], {}
+    for k, (z, floor, part) in enumerate(parts):
+        a, off = boxes[k], []
+        for n, (z2, floor2, other) in enumerate(parts):
+            gap = SIDE_GAP if abs(z - z2) > SAME_LEVEL else STEP_GAP if abs(floor - floor2) > SAME_LEVEL else 0.0
+            if n == k or not gap or not _meet(a, boxes[n], gap / 2):
+                continue
+            if (n, gap) not in grown:
+                grown[n, gap] = [(tool, tool.bounding_box()) for tool in _fattened(other, gap / 2)]
+            off += [(tool, b) for tool, b in grown[n, gap] if _meet(a, b)]
+        left = [part]  # one tool after the other: all at once (20 to 30 that overlap) took OCCT 10 times as long
+        for tool, b in off:
+            left = [s for part in left for s in ((part - tool).solids() if _meet(part.bounding_box(), b) else [part])]
+        found += [Pos(0, 0, z) * f for part in left for f in part.faces() if f.normal_at().Z < -0.99 and f.area >= CRUMB]
+    return found + [p for p in pieces if not any(p is q for q in level)]
+
+
+def _meet(a, b, by: float = 0.0) -> bool:
+    """Two bounding boxes overlap seen from above, or are closer than `by`."""
+    return b.min.X < a.max.X + by and b.max.X > a.min.X - by and b.min.Y < a.max.Y + by and b.max.Y > a.min.Y - by
+
+
+def _fattened(slab: Shape, by: float) -> list[Shape]:
+    """A slab (z 0..1) and all within `by` of it seen from above, a bit higher and lower: its underside and a strip
+    along each of its edges (a line's a box: square ends)."""
+    found = []
+    for bottom in (f for f in slab.faces() if f.normal_at().Z < -0.99):
+        flat = [bottom]
+        for e in bottom.edges():
+            if e.geom_type == GeomType.LINE:
+                a, m = e.position_at(0), e.position_at(0.5)
+                found.append(Pos(m.X, m.Y, 0.5) * Rot(0, 0, math.degrees(math.atan2(m.Y - a.Y, m.X - a.X))) * Box(e.length + 2 * by, 2 * by, 2.0))
+            else:
+                flat += _strips([e], by, Plane.XY)
+        found += [extrude(Pos(0, 0, -0.5 - f.center().Z) * f, amount=2.0, dir=(0, 0, 1)) for f in flat]
+    return found
+
+
+def _floors(piece: Face, z: float, body: Part, bed: float) -> list[tuple[float, Part | None]]:
+    """What a support under the piece (level, at z) stands on: (height, that floor's area as a slab z -1..2), the level
+    floors that differ by no more than SAME_LEVEL as one. [(height, None)]: one floor under all of it. Where the floor
+    slopes (a chamfer) or is round it belongs to the lowest."""
+    column = extrude(piece, amount=z - bed + 1.0, dir=(0, 0, -1)) - body
+    column = next((s for s in ShapeList(column.solids()).sort_by(Axis.Z, reverse=True) if s.bounding_box().max.Z > z - 1e-3), None)
+    if column is None:
+        return [(bed, None)]
+    floors = sorted(((f.center().Z, f) for f in column.faces() if f.geom_type == GeomType.PLANE and f.normal_at().Z < -1 + 1e-6 and f.area > 0.05), key=lambda p: -p[0])
+    groups: list[list[tuple[float, Face]]] = []  # from the highest down
+    for height, f in floors:
+        if groups and groups[-1][-1][0] - height <= SAME_LEVEL:
+            groups[-1].append((height, f))
+        else:
+            groups.append([(height, f)])
+    if len(groups) < 2:
+        return [(max(floors[0][0], bed) if floors else bed, None)]
+    found, higher = [], None
+    for k, group in enumerate(groups):
+        area = [extrude(Pos(0, 0, -1.0 - h) * f, amount=3.0, dir=(0, 0, 1)) for h, f in group]
+        area = area[0] + area[1:] if len(area) > 1 else area[0]
+        if k == len(groups) - 1:  # the lowest: all the rest
+            b = piece.bounding_box()
+            area = Pos(b.center().X, b.center().Y, 0.5) * Box(b.size.X + 1, b.size.Y + 1, 3.0)
+        seen = area - higher if higher else area  # not what lies under a higher floor
+        if seen.solids():
+            found.append((group[0][0], seen))
+        higher = area if higher is None else higher + area
+    return found
+
+
 def supports(case, crop: tuple[float, float, float, float] | None = None, band: bool = True) -> Part | None:
     """Support enforcers (in K): under what needs support of each ceiling (its `loose` part; band: only a BAND of it
     along the ceiling's free edges where it's wide, _banded), a slab from 1 under it to INTO the case. None: nothing
@@ -244,7 +337,7 @@ def supports(case, crop: tuple[float, float, float, float] | None = None, band: 
     body, cuts = _body(case, crop)
     up = Vector(*case.up).normalized()
     found = _ceilings(case, body, cuts)
-    pieces = [p for c in found for p in (_banded(c) if band else c.loose)]
+    pieces = _by_level([p for c in found for p in (_banded(c) if band else c.loose)], body, up)
     slabs = [Pos(*(up * INTO)) * extrude(p, amount=1.0 + INTO, dir=tuple(-up)) for p in pieces]
     if not slabs:
         return None

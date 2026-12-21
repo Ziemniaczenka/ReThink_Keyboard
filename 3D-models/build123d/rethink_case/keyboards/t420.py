@@ -129,7 +129,7 @@ def _slope(strip: float) -> tuple[Prism, ...]:
 
 DRAINS = (  # the drain slots in the laptop (user, Dec 17): the plate's rim is cut away at its front edge there, the
     (43.0, 57.0, -124.6),  # water runs forward over the edge, then down. x0, x1 from the left edge, the plate's front
-    (243.7, 255.7, -131.6),  # edge there. The case drains them: cases/t420.py, drains()
+    (243.7, 255.7, -131.6),  # edge there. The case drains them: features/channels.py, drains()
 )  # fmt: skip
 CORNER = 1.0  # the corners of the plate's front part seen from above (user, Dec 18: the keyboard has them, about 1;
 # not modeled before): the case's walls round them get this radius. The model's own radii are the room's gap

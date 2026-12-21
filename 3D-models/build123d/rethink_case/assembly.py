@@ -18,7 +18,6 @@ object (user, Dec 11: the bars stood still): in the viewer the pieces are named 
 
 import re
 from dataclasses import dataclass
-from itertools import accumulate
 
 from build123d import Color, Compound, Pos, Shape, Vector
 
@@ -50,10 +49,16 @@ def piece(name: str, shape: Shape, color: str, alpha: float = 1.0, pivot=(0.0, 0
 
 
 def way_in(removal, above: float = 20.0) -> list[Pose]:
-    """The poses along a way in: the way out's slides backwards, starting `above` over where they end."""
-    ends = list(accumulate((Vector(*m.vector) for m in removal), initial=Vector(0, 0, 0)))
-    start = ends[-1] + Vector(0, 0, above)
-    return [Pose(tuple(p)) for p in (start, *reversed(ends))]
+    """The poses along a way in: the way out backwards, starting `above` over where it ends. A turn (about X)
+    turns the piece about its pivot: give it the turn's axis there (less the slides before it)."""
+    at, angle, poses = Vector(0, 0, 0), 0.0, [Pose()]
+    for m in removal:
+        if hasattr(m, "vector"):
+            at = at + Vector(*m.vector)
+        else:
+            angle += m.angle * m.axis.direction.X
+        poses.append(Pose(tuple(at), angle))
+    return [Pose(tuple(at + Vector(0, 0, above)), angle), *reversed(poses)]
 
 
 class Movie:

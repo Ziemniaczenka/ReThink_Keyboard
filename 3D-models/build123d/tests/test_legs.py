@@ -5,7 +5,7 @@ import math
 from dataclasses import replace
 
 import pytest
-from build123d import Compound, Pos, Vector
+from build123d import Compound, GeomType, Pos, Vector
 
 from rethink_case.cases.t420 import FOLDING_LEG, LEG_SPRINGS, STRIP
 from rethink_case.legs import _box, coupon, coupon_strip_at
@@ -37,7 +37,13 @@ def test_strip_prints_tabs_down():
     bb = p.bounding_box()
     assert bb.min.Z == pytest.approx(0) and bb.size.X == pytest.approx(S.length + 2 * S.tab)
     bottom = p & _box(-50, 50, -50, 50, 0, 0.01)  # the whole long plate on the bed
-    assert bottom.volume == pytest.approx((S.length + 2 * S.tab) * S.width * 0.01, rel=1e-3)
+    assert bottom.volume == pytest.approx(((S.length + 2 * S.tab) * S.width - (4 - math.pi) * S.corner**2) * 0.01, rel=1e-3)
+
+
+def test_strip_corners_rounded():
+    """User, Dec 21: small rounds at its corners: the pad's and the tabs' (seen from below); its slot has room for them."""
+    upright = [e for e in S.part().edges() if e.geom_type == GeomType.CIRCLE and e.radius == pytest.approx(S.corner)]
+    assert S.corner > 0 and len(upright) >= 16  # 8 corners, above and below
 
 
 @pytest.mark.parametrize("spring", LEG_SPRINGS)
@@ -50,9 +56,26 @@ def test_leg_bodies_are_valid(spring):
 def test_leg_folded_flush_open_reaches():
     leg = LEG.body() + LEG.cap_part()
     folded = (LEG.pose(0) * leg).bounding_box()
-    assert folded.min.Z == pytest.approx(0, abs=1e-6) and folded.max.Z == pytest.approx(LEG.thick, abs=1e-6)
+    assert folded.min.Z == pytest.approx(0, abs=1e-6) and folded.max.Z == pytest.approx(LEG.thick + LEG.foot_out, abs=1e-6)
     opened = (LEG.pose(LEG.open_angle) * leg).bounding_box()
-    assert opened.min.Z == pytest.approx(-LEG.reach, abs=1e-3)
+    assert opened.min.Z == pytest.approx(LEG.axis_z - LEG.length * math.cos(math.radians(LEG.past)) + LEG.thick / 2 * math.sin(math.radians(LEG.past)), abs=0.05)  # the edge of its outer face
+
+
+def test_open_sole_lies_on_the_desk():
+    """User, Dec 21: open further (105°). The desk touches the front strips (strip_out under the underside, `span` in front
+    of the hinge) and tilts `tilt`: the open cap's whole sole lies in that plane, and nothing of the leg under it."""
+    assert LEG.open_angle == pytest.approx(105.0) and LEG.lean == pytest.approx(20.0)
+    leg = LEG.pose(LEG.open_angle)
+    t = math.radians(LEG.tilt)
+
+    def under(p):  # how far a point (U) is over the desk
+        return (p.Z + LEG.strip_out + (p.Y + LEG.span) * math.tan(t)) * math.cos(t)
+
+    cap = [under(v) for v in (leg * LEG.cap_part()).vertices()]
+    assert min(cap) == pytest.approx(0, abs=1e-3)
+    assert min(under(v) for v in (leg * LEG.body()).vertices()) > LEG.cap - 0.01  # silicone all under the PETG
+    soles = [f for f in (leg * LEG.cap_part()).faces() if f.geom_type == GeomType.PLANE and all(abs(under(v)) < 1e-3 for v in f.vertices())]
+    assert sum(f.area for f in soles) > 60.0
 
 
 def _into_case(shape, angle, down=0.0):
@@ -85,63 +108,63 @@ def test_pegs_hold_straight():
     meets the whole round hole. Each slot takes half a peg (it goes in at an angle, the arms share the bend): pulled
     along x, one arm's bend frees no peg."""
     assert LEG.peg_in - LEG.chamfer >= 1.0
-    assert LEG.lead + 0.3 <= LEG.axis_z - LEG.peg / 2 - LEG.hole_gap
+    assert LEG.peg_in >= 2.0 and LEG.chamfer == 0  # user, Dec 21: longer, no chamfers
     assert LEG.peg_in / 2 < LEG.slot < LEG.peg_in - 0.3
     strain = 1.5 * LEG.slot * LEG.arm / LEG.arm_len**2  # a cantilever bent at its end, as far as its slot lets it
     assert strain < 0.025
 
 
 def test_cap_is_cast_on_a_tenon():
-    """The slots end before the tenon's shoulder; cap and tenon fill the cap's outline; the cap wraps the tenon on
-    every side (user, Dec 17: off the outer face too) and goes through its hole. The tenon's first layer is its two
-    arms (off the shoulder), the bars between them a layer higher (they bridge)."""
-    assert -(LEG.arm_len + LEG.slot / 2) - LEG.shoulder >= 1.5
-    outline, tenon = LEG._cap_outline(), LEG._tenon()
-    assert LEG.cap_part().volume + (outline & tenon).volume == pytest.approx(outline.volume, rel=1e-6)
-    assert _one_valid_solid(LEG.cap_part())
-    under = tenon & _box(-50, 50, -50, 50, -LEG.thick / 2 - 1, -LEG.thick / 2 + LEG.cap_out - 0.01)
-    assert not under or under.volume < 1e-6
-    shoulder = [f for f in outline.faces() if abs(f.center().Y - LEG.shoulder) > 1e-6]  # all but the shoulder's
-    assert tenon.distance_to(Compound(shoulder)) > 0.75  # silicone all round it
-    z0 = -LEG.thick / 2 + LEG.cap_out
-    assert len((tenon & _box(-50, 50, -50, 50, z0, z0 + LEG.layer - 0.01)).solids()) == 2
-    assert len((tenon & _box(-50, 50, -50, 50, z0 + LEG.layer + 0.01, z0 + 2 * LEG.layer)).solids()) == 1
+    """The slots end before the tenon's root; the cap wraps the tenon on every side but its root, goes through its two
+    windows and behind its head, and into the groove round its root (user, Dec 21: the cap's short edges could be lifted
+    and torn off: now its edge there is under the leg's skin)."""
+    assert -(LEG.arm_len + LEG.slot / 2) - LEG.shoulder >= 1.0
+    cap, tenon = LEG.cap_part(), LEG._tenon()
+    assert _one_valid_solid(cap)
+    outside = [f for f in LEG._cap_outline().faces() if abs(f.center().Y - LEG.shoulder) > 1e-6]  # all but the root's
+    head = tenon & _box(-50, 50, -50, LEG.shoulder - 0.01, -50, 50)
+    assert head.distance_to(Compound(outside)) > 0.95  # silicone all round it
+    y = LEG.shoulder - LEG.tenon / 2
+    for s in (-1, 1):
+        assert cap.is_inside(Vector(s * LEG.windows[2], y, 0))  # through the windows
+        assert cap.is_inside(Vector(s * (LEG.head - LEG.neck[1] / 2), LEG.shoulder - LEG.neck[0] / 2, 0))  # behind the head
+        # the short edges: silicone in the groove, the leg's skin outside it
+        x = s * (LEG.width / 2 - LEG.tuck[1])
+        assert cap.is_inside(Vector(x - s * 0.1, LEG.shoulder + LEG.tuck[0] / 2, 0))
+        assert LEG.body().is_inside(Vector(x + s * 0.1, LEG.shoulder + LEG.tuck[0] / 2, 0))
 
 
-def test_cap_is_drafted_and_rounded():
-    """User, Dec 17: the cap narrower towards its end (it comes out of the mold), its edges rounded: the edge it stands
-    on `cap_round`, the others `cap_edge`."""
+def test_cap_outline_steps_in_for_the_mold():
+    """`cap_inset` inside the leg all round: there the mold seals. Its edges along the leg rounded."""
     bb = LEG._cap_outline().bounding_box()
     assert bb.size.X == pytest.approx(LEG.width - 2 * LEG.cap_inset)
-    end = LEG._cap_outline() & _box(-50, 50, -LEG.length, -LEG.length + 0.01, -50, 50)
-    assert end.bounding_box().max.Z < LEG.thick / 2 - LEG.end_inset + 1e-6  # the inner face drafted
-    assert end.bounding_box().size.X < LEG.width - 2 * LEG.end_inset - 0.6  # the end's edges rounded (0.01 into a 0.5 round: 0.38 in)
-    assert LEG.end_inset > LEG.cap_inset
+    assert bb.min.Z == pytest.approx(-LEG.thick / 2 + LEG.cap_inset) and bb.max.Z == pytest.approx(LEG.foot_top - LEG.cap_inset)
 
 
 def test_leg_mold():
-    """The leg stands in the mold without touching it (its shoulder on the rim), the cap fills the cavity; the rim
-    has notches (the silicone the leg pushes out runs off) away from the guide wall; arms beside the leg's sides
-    centre it (user, Dec 17)."""
-    mold = LEG.mold(n=1)
-    assert _one_valid_solid(mold) and mold.bounding_box().min.Z == pytest.approx(0)
-    at = Pos(0, 0, mold.bounding_box().min.Z + 1.2) * LEG.in_mold()  # the floor 1.2
-    hit = mold & (at * LEG.body())
-    assert hit is None or hit.volume < 1e-6
-    hit = mold & (at * LEG.cap_part())
-    assert hit is None or hit.volume < 1e-6
-    shoulder = at * _box(-LEG.width / 2, LEG.width / 2, LEG.shoulder, LEG.shoulder + 0.05, -LEG.thick / 2, LEG.thick / 2)
-    rim = Pos(0, 0, -0.05) * shoulder & mold  # just under the shoulder: the rim
-    assert rim and rim.volume > 0
-    h = 1.2 + LEG.cap + LEG.tenon  # the rim's top
-    w = LEG.width / 2 - LEG.cap_inset
-    y0 = -(LEG.thick / 2 - LEG.cap_inset)
-    for x in (-w / 2, 0, w / 2):
-        assert not mold.is_inside(Vector(x, y0 - 0.5, h - 0.3))  # a notch in the rim, away from the guide wall
-    assert mold.is_inside(Vector(w / 4, y0 - 0.5, h - 0.3))  # the rim between them
-    for sx in (-1, 1):  # the arms: 0.15 from the leg's sides, over the rim
-        assert mold.is_inside(Vector(sx * (LEG.width / 2 + 0.3), 0, h + 3))
-        assert not mold.is_inside(Vector(sx * (LEG.width / 2 + 0.05), 0, h + 3))
+    """User, Dec 21 (the first mold left a lot to cut off): the leg stands in it foot up, its sole level with the mold's
+    top; only its crush ribs touch the leg; the cap fills the cavity, open only at the sole; the mold's step lies on
+    the leg's shoulder all round (the seal); the leg comes out downwards. Upside down it prints without overhangs."""
+    mold, at = LEG.mold(n=1), LEG.in_mold()
+    assert _one_valid_solid(mold) and mold.bounding_box().max.Z == pytest.approx(0)
+    leg, cap = at * LEG.body(), at * LEG.cap_part()
+    assert cap.bounding_box().max.Z == pytest.approx(0, abs=1e-6)
+    assert leg.bounding_box().min.Z > mold.bounding_box().min.Z + 1.0  # it hangs over the table
+    squeezed = mold & leg
+    assert 0 < squeezed.volume < 0.5  # the ribs
+    hit = mold & cap
+    assert hit is None or hit.volume < 1e-4
+    # just off the root towards the foot: the step, all round the cap
+    i, w, z0, z1 = LEG.cap_inset / 2, LEG.width / 2, -LEG.thick / 2, LEG.foot_top
+    y = LEG.shoulder - 0.05
+    for x, z in ((0, z0 + i), (w - i, 0), (-w + i, 0), (0, z1 - i), (4, z0 + i), (-4, z1 - i)):
+        assert mold.is_inside((at * Pos(x, y, z)).position), (x, z)
+    for down in (0.5, 2.0, 6.0):  # out downwards along the leg: the cap clears the bore
+        moved = at * Pos(0, down, 0) * LEG.cap_part()
+        hit = mold & moved
+        assert hit is None or hit.volume < 0.05, down
+    printed = LEG.mold_printed(2)
+    assert _one_valid_solid(printed) and printed.bounding_box().min.Z == pytest.approx(0, abs=1e-6)
 
 
 def test_strip_mold():
@@ -196,7 +219,7 @@ def test_coupon():
         (w + 0.5, 0, a + 2.1): False,  # its teardrop roof
         (w + 0.3, 0, 0.1): True,  # no lead-in under the hole (user, Dec 19: the leg goes in at an angle)
         (w + 0.3, 0, 0.7): True,  # the wall under the hole
-        (0, 2.9, 0.1): True,  # behind the stop
+        (0, 3.35, 0.1): True,  # behind the stop
         arc(60, rr): True,  # the arc's corner, over the ridge
         arc(60, rr, LEG.wall - 0.5): False,  # beside it the pocket as before
         arc(45, rr): True,  # the arc the ridge rides on
@@ -220,6 +243,7 @@ def test_coupon():
 def test_leg_with_tpu_cap():
     """User, Dec 17: until the silicone comes, the cap printed in TPU with the leg: two bodies, touching."""
     bodies = LEG.printed(cap=True)
+    assert set(LEG.printed()) == {"part", "supports"}  # the silicone's leg: an enforcer under its tenon
     assert set(bodies) == {"part", "cap"} and all(_one_valid_solid(b) for b in bodies.values())
     both = bodies["part"] & bodies["cap"]
     assert both is None or both.volume < 1e-6

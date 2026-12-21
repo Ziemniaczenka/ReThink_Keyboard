@@ -48,7 +48,7 @@ the mating part comes from. Its Z points that way: out of the connector, towards
 is the board's X, or the board's Y when Z points along X.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from build123d import Axis, Box, Compound, Face, GeomType, Location, Part, Plane, Pos, Shape, Vector, Wire, extrude
 
@@ -337,7 +337,11 @@ class Board:
             members = [f for f in self.footprints() if f.side == side]
             shared = [f for f in members if not f.own]
             if shared:
-                found.append(box(shared, side, extra=self.spec.headroom.get(side, 0.0)))
+                room = box(shared, side, extra=self.spec.headroom.get(side, 0.0))
+                # inside the slab's outline: past its round corners and behind its notches nothing is over or under the
+                # board (user, Dec 21: a step 0.1 high there, and a ledge hanging 1.0 over the floor)
+                inside = room.area & slab
+                found.append(replace(room, area=inside.faces()[0]) if len(inside.faces()) == 1 else room)
             found += [box(group, side, group[0].pocket) for group in _own_groups(members)]
         return found
 

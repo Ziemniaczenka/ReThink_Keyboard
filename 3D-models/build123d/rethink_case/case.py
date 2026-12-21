@@ -97,6 +97,8 @@ class Bay:
     part  a Board (parts/board.py) or a Battery (parts/battery.py): anything with keepout(up=...) and shape()
     hole  a bigger room than the part needs, in K (a Prism): it fits other parts of its kind (other batteries),
           and a tray (a BarSpec) fills what this part doesn't
+    rooms, swept  a way out that is tilted: only the first `swept` moves are swept, `rooms` (Prisms in K) give the room
+          for the rest (user, Dec 21: the adapter board; level boxes, one ceiling, not a tilted sweep's slopes)
     """
 
     name: str
@@ -104,6 +106,8 @@ class Bay:
     at: Location
     removal: tuple[Move, ...] = ()
     hole: Prism | None = None
+    rooms: tuple[Prism, ...] = ()
+    swept: int | None = None  # None: all of them
 
     def up(self, up) -> tuple[float, float, float]:
         """The printer's `up` (given in K) in the part's own frame."""
@@ -130,8 +134,9 @@ class Bay:
         """Its keepout swept along the way out: the room it needs in the case. With its hole."""
         from rethink_case.moves import swept
 
-        room = swept(self.keepout(up), list(self.removal))
-        return Part((room + _prism(self.hole)).clean().wrapped) if self.hole else room
+        room = swept(self.keepout(up), list(self.removal[: self.swept]))
+        more = [_prism(p) for p in ((self.hole,) if self.hole else ()) + self.rooms]
+        return Part((room + more).clean().wrapped) if more else room
 
     def placed(self, shape: Shape, moves: list[Move] | None = None) -> Shape:
         """`shape` (in K) where the moves take it (default: the whole way out)."""
@@ -448,11 +453,11 @@ class Case:
 
         found = {"keyboard": low(self.rooms["keyboard"]) - floor}
         for bay in self.spec.bays:
-            if not all(isinstance(m, Slide) for m in bay.removal):  # a turn: the room as a whole
+            if not all(isinstance(m, Slide) for m in bay.removal[: bay.swept]):  # a turn: the room as a whole
                 found[bay.name] = low(self.rooms[bay.name]) - floor
                 continue
-            ends = list(accumulate((Vector(*m.vector) for m in bay.removal), initial=Vector(0, 0, 0)))
-            found[bay.name] = min([low(Pos(e) * bay.keepout(up, pockets=False)) for e in ends] + ([low(_prism(bay.hole))] if bay.hole else [])) - floor
+            ends = list(accumulate((Vector(*m.vector) for m in bay.removal[: bay.swept]), initial=Vector(0, 0, 0)))
+            found[bay.name] = min([low(Pos(e) * bay.keepout(up, pockets=False)) for e in ends] + [low(_prism(p)) for p in (*((bay.hole,) if bay.hole else ()), *bay.rooms)]) - floor
             for name, block in bay.pockets(up).items():
                 found[f"{bay.name}: {name}"] = min(low(Pos(e) * block) for e in ends) - self.walls.pocket_floor
         for bar in self.spec.bars:  # its pocket's floor
@@ -833,10 +838,8 @@ class Case:
         points (seen along X: the front strips' line to the caps')."""
         strip = min(p.bounding_box().min.Z for name, p in self.strips().items() if "front" in name)
         front_y = self.extent[2] + self.spec.legs.inset
-        caps = [cap.bounding_box() for _, cap in self.folding_legs(open=True).values()]
-        low = min(c.min.Z for c in caps)
-        foot_y = sum(c.center().Y for c in caps) / len(caps)
-        return math.degrees(math.atan2(strip - low, foot_y - front_y))
+        points = [v for _, cap in self.folding_legs(open=True).values() for v in cap.vertices()]
+        return max(math.degrees(math.atan2(strip - v.Z, v.Y - front_y)) for v in points)
 
     def bars_stuck(self) -> dict[str, float]:
         """Bar -> how much case its way out takes (mm³): lifted straight up past the case's top (the keyboard

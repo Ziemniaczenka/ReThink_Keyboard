@@ -137,7 +137,13 @@ def test_control_board_is_a_box_per_side():
     cb = control_board()
     regions = {(r.side, r.pocket, "GWF-125186-403342B3_1" in r.labels): r for r in cb.regions()}
     assert set(regions) == {("top", None, False), ("top", None, True), ("bottom", None, False), ("bottom", "USB-C", False)}
-    assert all(len(r.area.edges()) == 4 for r in regions.values())
+    assert all(len(r.area.edges()) == 4 for (_, pocket, plug), r in regions.items() if pocket or plug)
+    # the shared boxes end at the board's outline (user, Dec 21: in the notches of its rear edge the case hung 1.0 over the
+    # floor behind it, at its round corners stood a step 0.1 high)
+    slab = cb._slab_face(BOARD.gaps((0, 0, 1)), PARTS.gaps((0, 0, 1)))
+    for side in ("top", "bottom"):
+        past = regions[side, None, False].area - slab
+        assert past is None or sum(f.area for f in past.faces()) < 1e-6, side
     assert regions["top", None, False].height == pytest.approx(2.5 + 0.25 + cb.spec.headroom["top"], abs=0.01)  # Dec 15: 0.2 more
     plug = regions["top", None, True]
     assert plug.height == pytest.approx(3.6 + 0.25, abs=0.01) and "battery plug" in plug.labels

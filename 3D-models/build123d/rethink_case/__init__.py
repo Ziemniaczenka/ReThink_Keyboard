@@ -9,7 +9,9 @@
     keyboard.py   a keyboard as blocks: its pocket, its fit gauge
     case.py       the case: bays, rooms, stack-up, outline, body, checks
     parts/        the parts that go in (boards, batteries, screws), keyboards/ one file per keyboard,
-    cases/        one file per case (layout, walls, angles)
+    features/     the case's features (bars, envelope, panels, channels, palm rest), their dimensions (dims.py)
+    cases/        one file per case (layout, walls, angles), with its cells
+    bench.py      what the cells run on any case: previews, checks, exports
 
 Where a variant's file writes its STEP and 3MF files (user, Dec 11), in 3D-models:
     RELEASE   the parts to print, a folder per keyboard (release/T420) and one for the parts every keyboard
