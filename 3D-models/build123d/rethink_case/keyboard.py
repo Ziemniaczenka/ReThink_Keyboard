@@ -15,6 +15,13 @@ fit_gauge()  a quick print to check the pocket on the real keyboard, put in as i
              wall by a rib. Printed flat, as it lies: its underside is where the screw heads sink in. The
              wall is as thick everywhere: its outline is grown along the slides of the way out too.
 screws()     the screws in place, from below into the posts; screw_negatives(): their holes.
+inserts()    heat-set inserts in the case's bosses, flush with their tops: a screw comes down into them through
+             the keyboard (the E480's TrackPoint buttons); insert_negatives(): their holes.
+flex         blocks that bend over what's in their way and spring back where they sit (the E480's TrackPoint
+             buttons' plate rides over the inserts' bosses): their room is where they sit only, not swept.
+notches      cut from the body (to show it, to check the way in), not from the pocket: solidsweep can't turn the
+             E480's plate with its side notches or its rounded corners (Dec 21). The case in them (fills: the side
+             hooks, the rounds at the plate's corners) is added back after the pocket is cut.
 datums       "mezzanine": where the adapter board plugs in (see Keyboard._datums).
 """
 
@@ -25,7 +32,7 @@ from build123d import Align, Axis, Box, Circle, Cylinder, Face, Kind, Location, 
 from rethink_case import cache
 from rethink_case.clearance import KEYBOARD, Clearance, grow
 from rethink_case.moves import Move, Slide, swept
-from rethink_case.parts.screws import Screw
+from rethink_case.parts.screws import HeatSetInsert, Screw
 
 BOTTOM = (Align.CENTER, Align.CENTER, Align.MIN)
 
@@ -94,6 +101,35 @@ def rounded(name: str, x0: float, y0: float, x1: float, y1: float, z0: float, z1
 
 
 @dataclass(frozen=True)
+class Holed(Prism):
+    """A Prism with round holes in it, seen from above: (x, y, d) each (the E480's recesses round its screws)."""
+
+    holes: tuple[tuple[float, float, float], ...] = ()
+
+    def face(self) -> Face:
+        face = super().face()
+        for x, y, d in self.holes:
+            face = face - Pos(x, y) * Circle(d / 2).faces()[0]
+        return face.faces()[0]
+
+
+@dataclass(frozen=True)
+class Corner(Prism):
+    """What rounding a corner leaves of its square, seen from above: points = (the corner, the round's centre)."""
+
+    def face(self) -> Face:
+        (x, y), (cx, cy) = self.points
+        square = Face(Wire.make_polygon([(x, y, 0), (cx, y, 0), (cx, cy, 0), (x, cy, 0)], close=True))
+        return (square - Pos(cx, cy) * Circle(abs(cx - x)).faces()[0]).faces()[0]
+
+
+def corner(name: str, x: float, y: float, sx: float, sy: float, r: float, z0: float, z1: float, grow: float = 0.0) -> Corner:
+    """The corner at (x, y) rounded r, the plate towards (sx, sy) (each +1 or -1) from it; `grow`: its room's (the
+    corner moved out by it, the round's radius as much bigger)."""
+    return Corner(name, ((x - sx * grow, y - sy * grow), (x + sx * r, y + sy * r)), z0, z1)
+
+
+@dataclass(frozen=True)
 class Filleted(Prism):
     """A Prism with its corners rounded seen from above (user, Dec 10: nothing to catch on during assembly):
     radii[i] at points[i], 0 sharp; the reflex corners too. A fillet OCCT can't make (a radius longer than an
@@ -131,7 +167,12 @@ class KeyboardSpec:
     room       room in the case that stays free and doesn't move: open over the keys, cable channels
                (grown, not swept)
     connector  the block the adapter board plugs into from below: the "mezzanine" datum is on its underside
+    flex       blocks that bend out of the way on the way in (see the module docstring): in the body, their
+               room grown but not swept
     screws     the posts a screw goes into from below, `engage` mm deep (the rest of it is the case's boss)
+    inserts    (x, y, z) of each heat-set insert's top face, flush with the top of the case's boss there
+    notches    cut from the body only (see the module docstring)
+    fills      blocks of case in them, added back after the pocket (gaps included: as they're to be printed)
     removal    its way out of the case, from where it sits: moves (moves.py), the first one first
     source     where the numbers come from
     """
@@ -147,6 +188,11 @@ class KeyboardSpec:
     engage: float = 2.0
     removal: tuple[Move, ...] = ()
     source: str = ""
+    flex: tuple[Block, ...] = ()
+    inserts: tuple[tuple[float, float, float], ...] = ()
+    insert: HeatSetInsert | None = None
+    notches: tuple[Block, ...] = ()
+    fills: tuple[Block, ...] = ()
 
 
 def _prism(face: Face, z0: float, z1: float) -> Part:
@@ -167,7 +213,7 @@ def _slid(face: Face, dx: float, dy: float) -> Face:
 class Keyboard:
     def __init__(self, spec: KeyboardSpec):
         self.spec = spec
-        names = [b.name for b in (*spec.blocks, *spec.extras, *spec.room)]
+        names = [b.name for b in (*spec.blocks, *spec.flex, *spec.extras, *spec.room)]
         if len(set(names)) != len(names):
             raise ValueError(f"{spec.name}: two blocks with one name")
         if spec.connector and spec.connector not in [b.name for b in spec.blocks]:
@@ -177,6 +223,8 @@ class Keyboard:
             raise ValueError(f"{spec.name}: screws {spec.screws}: each must be one of its posts {list(posts)}")
         if spec.screws and spec.screw is None:
             raise ValueError(f"{spec.name}: screws without a screw: which one?")
+        if spec.inserts and spec.insert is None:
+            raise ValueError(f"{spec.name}: inserts without an insert: which one?")
         self.posts = [posts[name] for name in spec.screws]  # the screwed posts
         self.datums = self._datums()
 
@@ -202,19 +250,37 @@ class Keyboard:
         """The holes for the screws: through the boss under each post, the head's pocket `depth` mm down."""
         return [loc * self.spec.screw.negative(depth) for loc in self.screw_places()]
 
+    def insert_places(self) -> list[Location]:
+        """Where each heat-set insert is: its top face, Z up."""
+        return [Location(xyz) for xyz in self.spec.inserts]
+
+    def inserts(self) -> list[Part]:
+        return [loc * self.spec.insert.body() for loc in self.insert_places()]
+
+    def insert_negatives(self, above: float = 0.0) -> list[Part]:
+        """The holes for the inserts, from each one's top face down (and `above` mm up)."""
+        return [loc * self.spec.insert.negative(above) for loc in self.insert_places()]
+
     def body(self) -> Part:
-        """The keyboard as its blocks: for the viewer and for checks."""
-        return _union([_prism(b.face(), b.z0, b.z1) for b in self.spec.blocks])
+        """The keyboard as its blocks, less its notches: for the viewer and for checks."""
+        body = _union([_prism(b.face(), b.z0, b.z1) for b in (*self.spec.blocks, *self.spec.flex)])
+        for b in self.spec.notches:
+            body = body - _prism(b.face(), b.z0, b.z1)
+        return Part(body.clean().wrapped)
+
+    def fills(self) -> list[Part]:
+        """The case in the notches, as it's to be printed."""
+        return [_prism(b.face(), b.z0, b.z1) for b in self.spec.fills]
 
     def footprint(self) -> Shape:
         """Everything seen from above: the blocks' outlines joined, at z = 0."""
-        faces = [b.face() for b in self.spec.blocks]
+        faces = [b.face() for b in (*self.spec.blocks, *self.spec.flex)]
         return (faces[0] + faces[1:]).clean()
 
     def keepout(self, clearance: Clearance = KEYBOARD, up=(0, 0, 1), removal: bool = True) -> Part:
         """The pocket: every block and extra grown by the gaps for the printer's `up` (in K; the default: the
         case prints lying flat) and swept along the way out (removal=False: where it sits only), and the
-        room, grown only."""
+        flex blocks and the room, grown only."""
         g = clearance.gaps(up)
 
         def grown(blocks):
@@ -223,7 +289,7 @@ class Keyboard:
         moving = grown((*self.spec.blocks, *self.spec.extras))
         if removal and self.spec.removal:  # block by block: the sweep of a union is the union of the sweeps,
             moving = [swept(m, list(self.spec.removal)) for m in moving]  # and solidsweep likes simple prisms
-        return _union(moving + grown(self.spec.room))
+        return _union(moving + grown((*self.spec.flex, *self.spec.room)))
 
     def room_of(self, name: str, clearance: Clearance = KEYBOARD, up=(0, 0, 1)) -> Part:
         """One block's or extra's part of the pocket, as keepout() makes it (grown, swept along the way out): what
@@ -255,6 +321,8 @@ class Keyboard:
         bottom = room.bounding_box().min.Z - floor  # the lowest thing under the keyboard
         if self.posts:  # the screw heads sink into the underside
             bottom = min([bottom] + [loc.position.Z - self.spec.screw.under for loc in self.screw_places()])
+        if self.spec.inserts:  # the inserts' holes, a floor under them
+            bottom = min([bottom] + [z - self.spec.insert.depth - floor for _, _, z in self.spec.inserts])
         top = self.spec.lip_top
         foot = self.footprint()
         dx = sum(m.vector[0] for m in self.spec.removal if isinstance(m, Slide))  # the way out, seen from above
@@ -264,12 +332,16 @@ class Keyboard:
         outer_prism = Pos(0, 0, bottom) * extrude(outer, amount=top - bottom, dir=(0, 0, 1))
         gauge = Pos(0, 0, bottom) * extrude(outer - inner, amount=top - bottom, dir=(0, 0, 1))
         ob = outer.bounding_box()
-        for p in self.posts:  # a boss up to the post's underside (less the gap), a rib to the nearer wall
-            pad = Pos(p.x, p.y, bottom) * Cylinder(boss / 2, p.z0 - g.z0 - bottom, align=BOTTOM)
-            to = ob.min.Y if p.y - ob.min.Y < ob.max.Y - p.y else ob.max.Y  # the nearer of front and rear
-            bar = Pos(p.x, (p.y + to) / 2, bottom) * Box(rib, abs(to - p.y), floor, align=BOTTOM)
+        bosses = [(p.x, p.y, p.z0 - g.z0) for p in self.posts]  # up to the post's underside, less the gap
+        bosses += list(self.spec.inserts)  # up to the insert's top: the room round it cuts the rest down
+        for x, y, z in bosses:  # a boss, a rib to the nearer wall
+            pad = Pos(x, y, bottom) * Cylinder(boss / 2, z - bottom, align=BOTTOM)
+            to = ob.min.Y if y - ob.min.Y < ob.max.Y - y else ob.max.Y  # the nearer of front and rear
+            bar = Pos(x, (y + to) / 2, bottom) * Box(rib, abs(to - y), floor, align=BOTTOM)
             gauge = gauge + pad + (bar & outer_prism)
         gauge = gauge - room
-        for negative in self.screw_negatives():
+        for fill in self.fills():
+            gauge = gauge + (fill & outer_prism)
+        for negative in self.screw_negatives() + self.insert_negatives(above=1.0):
             gauge = gauge - negative
         return Part(gauge.clean().wrapped)

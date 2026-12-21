@@ -1,0 +1,100 @@
+"""Hooks under the keyboard (the E480's, Dec 21, 2026): in the laptop, bent metal hooks go into holes in the keyboard's
+underside and hold it down once it's slid forward. Ours: printed flat (their profile on the bed, as thick as the hole is
+wide), held in the case by a snap fit (later, once their size is known).
+
+The holes, measured roughly (user, Dec 21): an opening 1.3 to 1.6 wide (x), 5.0 to 5.4 long (y), and past its rear end
+(+Y) a pocket 1.8 deep over the keyboard's bottom sheet; 1.2 to 3 deep from the underside in all; the sheet's thickness
+couldn't be measured. Where they are: not yet (the user finds them with a sample, measuring from its handle's ends and
+faces to the plate's edges).
+
+HookSample: one L-shaped hook on a handle, to try in a hole. Its profile, in the print's XY (u: K's Y, +u the way the
+arm points, the keyboard's rear; v: K's Z, v = 0 the keyboard's underside, where the handle's top rests):
+    stem    u -stem..0, from the handle up to the arm's top
+    arm     u 0..reach, v floor..floor + arm: over the keyboard's bottom sheet, `floor` thick at most
+    handle  u -stem - HANDLE_FRONT .. +HANDLE_REAR, v -HANDLE_DEPTH..0: a block to hold it by and to measure from, its
+            marking engraved on top ("12 5": 1.2 thick, floor 0.5)
+Printed `thick` high (the hook's x), its profile on the bed. The samples: SAMPLES (thickness x floor), the arm 0.8 thick
+(two lines), reaching 1.6 into the 1.8 pocket; stem and arm 4.0 long, the opening 5.0 at least.
+
+Cells: Setup → The samples → Preview → Export. The last two run only when you run THIS file.
+"""
+
+# %% Setup
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+LIB = Path(__file__).resolve().parents[2]  # ...\3D-models\build123d, the folder with rethink_case
+if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every rerun
+    sys.path.insert(0, str(LIB))
+
+from build123d import Align, Compound, Face, Part, Pos, Text, Wire, extrude  # noqa: E402
+
+# %% The samples
+HANDLE_FRONT = 8.0  # the handle in front of the stem's front face (-u)
+HANDLE_REAR = 8.0  # behind the arm's root (+u): 16 + stem long in all
+HANDLE_DEPTH = 10.0  # under the keyboard's underside
+MARK = (3.5, 0.4)  # the marking: font size, groove depth
+
+
+@dataclass(frozen=True)
+class HookSample:
+    thick: float  # x: the hole's width is 1.3 to 1.6
+    floor: float  # the arm's underside over the keyboard's underside: the bottom sheet's thickness at most
+    arm: float = 0.8  # the arm's thickness (two 0.4 lines)
+    reach: float = 1.6  # into the 1.8 pocket
+    stem: float = 2.4  # along y: stem and arm 4.0, the opening 5.0 at least
+
+    @property
+    def mark(self) -> str:
+        return f"{round(self.thick * 10)} {round(self.floor * 10)}"
+
+    def profile(self) -> Face:
+        """Its outline in the print's XY (see the module docstring)."""
+        s, f, a, r = self.stem, self.floor, self.arm, self.reach
+        pts = ((-s - HANDLE_FRONT, -HANDLE_DEPTH), (HANDLE_REAR, -HANDLE_DEPTH), (HANDLE_REAR, 0), (r, 0), (r, f), (r, f + a),
+               (-s, f + a), (-s, 0), (-s - HANDLE_FRONT, 0))  # fmt: skip
+        pts = tuple(p for k, p in enumerate(pts) if p != pts[k - 1])
+        return Face(Wire.make_polygon([(u, v, 0) for u, v in pts], close=True))
+
+    def printed(self) -> Part:
+        """As it prints: the profile on the bed, `thick` high, its marking grooved into the handle's top."""
+        body = extrude(self.profile(), amount=self.thick)
+        u = (HANDLE_REAR - self.stem - HANDLE_FRONT) / 2
+        text = Pos(u, -HANDLE_DEPTH / 2, self.thick) * Text(self.mark, MARK[0], align=(Align.CENTER, Align.CENTER))
+        return Part((body - extrude(text, amount=-MARK[1])).clean().wrapped)
+
+
+SAMPLES = tuple(HookSample(t, f) for t in (1.0, 1.2) for f in (0.3, 0.5, 0.7, 0.9))
+GAP = 4.0  # between the samples on the plate
+
+
+def sample_plate(samples=SAMPLES) -> Compound:
+    """The samples side by side as they print (a row along x, each one's handle on the bed)."""
+    out, x = [], 0.0
+    for s in samples:
+        part = s.printed()
+        b = part.bounding_box()
+        part = Pos(x - b.min.X, 0, 0) * part
+        part.label = f"hook sample {s.mark}"
+        out.append(part)
+        x += b.size.X + GAP
+    return Compound(children=out)
+
+
+# %% Preview: the samples as they print
+if __name__ == "__main__":
+    from ocp_vscode import show
+
+    plate = sample_plate()
+    show(plate)
+    for s in SAMPLES:
+        print(f"{s.mark}: thick {s.thick}, floor {s.floor}, arm {s.arm}, reach {s.reach}, stem {s.stem}; hook {s.stem + s.reach:.1f} long, {s.floor + s.arm:.1f} high")
+
+# %% Export into 3D-models/tests/E480 (STEP and 3MF): print flat as they lie
+if __name__ == "__main__":
+    from cad_tools import export
+
+    from rethink_case import TESTS
+
+    print(export(plate, TESTS / "E480" / "E480_hook_samples", formats=("step", "3mf")))

@@ -50,6 +50,43 @@ class Screw:
 M2X5 = Screw("M2 x 5, pan head (ISO 7045)", d=2.0, length=5.0, head_d=4.0, head_h=1.6, hole=2.5, head_room=5.0, sink=0.15)
 
 
+@dataclass(frozen=True)
+class HeatSetInsert:
+    """A heat-set insert, pressed in with a soldering iron, flush with the case's face. Its own frame: the top face
+    at z = 0, Z up, the insert below it.
+
+        negative()  the hole: `hole` wide (the guide goes in by hand, the knurls melt into the wall), `below` deeper
+                    than the insert (room for the plastic it pushes down), and `above` mm up out of the face
+    """
+
+    name: str
+    thread: float
+    outer: float  # D: over the knurls
+    guide: float  # d: the smooth end that goes in first
+    length: float  # L
+    hole: float  # the hole's diameter, as modeled (PETG prints holes a little smaller): the insert coupon picks it
+    below: float = 0.6
+
+    def body(self) -> Part:
+        """The insert, simplified (a tube as wide as its knurls)."""
+        return Part((Cylinder(self.outer / 2, self.length, align=DOWN_FROM_TOP) - Cylinder(self.thread / 2, self.length, align=DOWN_FROM_TOP)).wrapped)
+
+    def negative(self, above: float = 0.0) -> Part:
+        hole = Cylinder(self.hole / 2, self.depth, align=DOWN_FROM_TOP)
+        return Part((hole + Cylinder(self.hole / 2, above, align=UP_FROM_BASE)).clean().wrapped) if above > 0 else hole
+
+    @property
+    def depth(self) -> float:
+        """The hole's depth from the top face."""
+        return self.length + self.below
+
+
+# The user's inserts (Dec 21, 2026): M2, D 3.5, d 3.0, L 3 or 4. The hole: 3.2 till the insert coupon says otherwise
+# (features/inserts.py: 3.0 to 3.4 to try)
+M2_INSERT_3 = HeatSetInsert("M2 x 3 heat-set insert (D 3.5, d 3.0)", thread=2.0, outer=3.5, guide=3.0, length=3.0, hole=3.2)
+M2_INSERT_4 = HeatSetInsert("M2 x 4 heat-set insert (D 3.5, d 3.0)", thread=2.0, outer=3.5, guide=3.0, length=4.0, hole=3.2)
+
+
 # %% Preview: the screw and its negative (see-through)
 if __name__ == "__main__":
     from ocp_vscode import show
