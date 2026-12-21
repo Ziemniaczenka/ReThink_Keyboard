@@ -151,16 +151,23 @@ def test_control_board_is_a_box_per_side():
     rear = max(v.Y for v in cb.outline.vertices() if v.X < left)  # the board's rear edge away from USB-C's bump
     for z in (-0.5, -2.0):  # beside and under the board: the case 0.15 behind its edge
         assert room.is_inside(Vector(left, rear + 0.1, z)) and not room.is_inside(Vector(left, rear + 0.2, z)), z
-    lip = cb.spec.rear_lip  # over it the lip (Dec 18; before: room up to the box's top right to the edge, no ledge)
-    for z in (0.5, 1.0, 2.5):
-        assert not room.is_inside(Vector(left, rear - 1.0, z)) and not room.is_inside(Vector(left, rear - 2.0, z)), z
-    assert room.is_inside(Vector(left, rear - 1.0, 0.05))  # the slab's gap over the board under the lip
-    assert room.is_inside(Vector(left, rear - lip - 0.6, 1.0))  # in front of it the box (the parts' hull slopes there)
-    faces = cb.rear_lip(BOARD.gaps((0, 0, 1)), PARTS.gaps((0, 0, 1)))  # one piece, behind every part on the top
-    assert len(faces) == 1
+    # over it the lips (Dec 18: one band all along; Dec 20: only at its two rear corners, 1.0 over the board, the band
+    # made the board impossible to put in; before Dec 18: room up to the box's top right to the edge, no ledge)
+    lip, ends = cb.spec.rear_lip, cb.spec.rear_lip_ends
+    assert (lip, ends) == (1.15, 5.0)
+    edge, b = rear + 0.15, cb.board.bounding_box()  # the outline's gap
+    for x in (b.min.X + 1.0, b.max.X - 1.0):  # at the corners
+        for z in (0.5, 1.0, 2.5):
+            assert not room.is_inside(Vector(x, edge - 0.5, z)), (x, z)
+        assert room.is_inside(Vector(x, edge - 0.5, 0.05))  # the slab's gap over the board under the lip
+        assert room.is_inside(Vector(x, edge - lip - 0.1, 1.0))  # in front of it the box
+    for x in (b.min.X + ends + 1.0, left, b.max.X - ends - 1.0):  # between them the box to the edge
+        assert room.is_inside(Vector(x, edge - 0.5, 1.0)), x
+    faces = cb.rear_lip(BOARD.gaps((0, 0, 1)), PARTS.gaps((0, 0, 1)))  # one at each corner, behind every part on the top
+    assert len(faces) == 2
     for c in cb.components:
         if c.shape.bounding_box().max.Z > 0.01:
-            assert faces[0].distance_to(c.shape) > 0.1, c.label
+            assert all(f.distance_to(c.shape) > 0.1 for f in faces), c.label
     knob = cb.datums["slide_switch"].position  # in the switch's notch: room where the boxes over and under reach
     assert room.is_inside(Vector(knob.X - 4.0, knob.Y - 0.5, -0.5))
     usb = next(c for c in cb.components if c.label.startswith("UB227")).shape.bounding_box()
@@ -232,11 +239,20 @@ def test_framework_battery():
 
 
 def test_battery_keepout():
+    """The 503450 as measured (user, Dec 20): 51.2 x 34 x 5.1, 52.2 over the folded seal's spikes at the corners of the
+    end without the cable; snug at its sides (across 0.05), its cable out of the front at the +X corner itself."""
     bat = POUCH_503450
     bb = bat.keepout().bounding_box()
-    margin, side, over, under = 0.3, 0.15, 0.25, 0.15
-    assert tuple(bb.size) == pytest.approx((50 + 2 * (margin + side), 34 + 2 * (margin + side), under + 5 + margin + 0.6 + over))
+    margin, across, side, over, under = 0.3, 0.05, 0.15, 0.25, 0.15
+    assert tuple(bb.size) == pytest.approx((51.2 + 2 * (margin + side), 34 + 2 * (across + side), under + 5.1 + margin + 0.6 + over))
     assert bb.min.Z == pytest.approx(-under)
     assert (bat.body() - bat.keepout()).volume < 1e-6
     cable = bat.datums["cable"]
-    assert z_of(cable) == (0, -1, 0) and cable.position.X == pytest.approx(25.0 - 2.0)
+    assert z_of(cable) == (0, -1, 0) and cable.position.X == pytest.approx(51.2 / 2)
+    corners = bat.corners()  # the spikes' room: past the -X end, at both sides
+    assert len(corners) == 2
+    tip = -51.2 / 2 - 1.0  # the spikes' tips: 52.2 - 51.2 past the end
+    for y in (-16.5, 16.5):  # at the corners: in their room, with room to spare
+        assert any(c.is_inside(Vector(tip - 0.3, y, 2.5)) for c in corners), y
+    assert not any(c.is_inside(Vector(tip, 0.0, 2.5)) for c in corners)  # not in the middle of the end
+    assert not POUCH_503450.__class__("plain", 10, 10, 1).corners()

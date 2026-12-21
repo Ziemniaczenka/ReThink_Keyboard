@@ -242,7 +242,7 @@ def test_tilted_gaps_follow_the_print(tilted):
 def test_slides_dont_turn():
     bay = Bay("battery", POUCH_503450, Rot(Z=0), (Slide((0, -8, 0)), Slide((0, 0, 12))))
     moved = bay.placed(POUCH_503450.body())
-    assert tuple(moved.bounding_box().center()) == pytest.approx((0, -8, 12 + 2.5))
+    assert tuple(moved.bounding_box().center()) == pytest.approx((0, -8, 12 + POUCH_503450.thickness / 2))
 
 
 # --- printed on its rear (M4; slow: it prints on its bottom)
@@ -351,7 +351,7 @@ def test_t420_battery_bar_and_envelope(case):
     503450 against the rear; the bar ends at the hole's end, its right pin on a tab forward of it. Later (Dec 18):
     the envelope 7.0 high (the cell's room: 6.5 + 0.5); the bar's right end as deep as its left (its +X+Y corner cut
     away), finger cutouts in front of both ends."""
-    from rethink_case.cases.t420 import BEND, BIGGEST, CABLE_SLOT, FORWARD, WALL, cable_exit_y, cell_at, envelope_for
+    from rethink_case.cases.t420 import BEND, BIGGEST, CABLE_SLOT, END_WALL, FORWARD, WALL, cable_exit_y, cell_at, envelope_for
 
     battery = next(b for b in case.spec.bays if b.name == "battery")
     cb = next(b for b in case.spec.bays if b.name == "control board")
@@ -389,7 +389,9 @@ def test_t420_battery_bar_and_envelope(case):
     assert not other.is_inside(Vector(small.X, e.min.Y + 0.5, small.Z))  # the slot, through its front
     assert other.is_inside(Vector(small.X, e.min.Y + 0.5, small.Z - CABLE_SLOT[1] - 0.3))  # the wall under it
     assert other.is_inside(Vector(hx1 - 0.5, small.Y, small.Z))  # its right end closed
-    assert (cell_at(POUCH_503450) * POUCH_503450.keepout()).bounding_box().max.Y == pytest.approx(hy1 - WALL - BAR_GAP, abs=1e-6)  # against the rear
+    k = (cell_at(POUCH_503450) * POUCH_503450.keepout()).bounding_box()  # user, Dec 20: in the middle across,
+    assert k.min.Y - other.bounding_box().min.Y == pytest.approx(other.bounding_box().max.Y - k.max.Y, abs=1e-6)  # END_WALL
+    assert other.bounding_box().max.X - k.max.X == pytest.approx(WALL + END_WALL, abs=1e-6)  # further left (was against the rear)
     pins = [place.position for place, _ in case.snaps["battery: bar"]]
     assert len(pins) == 2 and min(p.X for p in pins) < hx0 and max(p.X for p in pins) > hx1
     spec = next(b for b in case.spec.bars if b.key == "battery: bar")
@@ -573,9 +575,11 @@ def test_t420_rear_panel_and_slider(case):
     assert notch < board.max.Y - 4.0
     assert slider.is_inside(Vector(knob.X - 2.0, notch + SLIDER[0] + 0.05, board.max.Z - 0.1))  # as high as the board
     assert not slider.is_inside(Vector(knob.X - 2.0, notch + SLIDER[0] - 0.05, z - 1.0))  # a gap to the board
-    y1 = board.max.Y + 1.0  # over the slider's body, in its channel: up to the CB's ceiling (user, Dec 16)
+    y1 = board.max.Y + 1.0  # over the slider's body, in its channel: up to the CB's ceiling (user, Dec 16), then the
+    # rear panel's pocket over its guide (user, Dec 20): up to the recess's one ceiling
+    top = case.bars["control board: rear panel"].bounding_box().max.Z
     for x in (knob.X - 4.0, body.min.X - 0.1):  # the channel's corner square
-        assert not case.body.is_inside(Vector(x, y1, ceiling - 0.05)) and case.body.is_inside(Vector(x, y1, ceiling + 0.1)), x
+        assert not case.body.is_inside(Vector(x, y1, top + 0.05)) and case.body.is_inside(Vector(x, y1, top + 0.2)), x
     xa, xb = _slider_x(cb)
     for x in (xa - 0.2, xb + SWITCH_TRAVEL + 0.2):  # no 0.1 wall between the channel and the rear panel's pockets
         assert not case.body.is_inside(Vector(x, y1, hs)), x
@@ -586,17 +590,80 @@ def test_t420_rear_panel_and_slider(case):
         assert case.body.is_inside(Vector(60.0, main + 0.3, zz)), zz
 
 
+def _meets(a, b, within) -> float:
+    """The volume of a and b both inside `within` (0 when nothing)."""
+    near = a & within
+    if not near.solids():
+        return 0.0
+    both = near & b
+    return both.volume if both.solids() else 0.0
+
+
+def test_t420_panels_dec20(case):
+    """User, Dec 20 (the CB crop printed). The rear panel's recess one ceiling (it had 2.95 over the filler and 4.1
+    over the plate): the filler as high as the plate (4.0). Over the slider's body the filler is its top guide,
+    GUIDE over it (the gap went all the way up: it could lift). The top panel TOP_WALL shorter at its rear: a wall
+    between its pocket and the recess. A peg on each panel near its tongue (PEG): the rear panel's forward into the
+    case wall behind the CB, the top panel's down through its pocket's floor; each panel goes in along its way
+    without its peg meeting the case."""
+    from build123d import Pos as P, Rot
+
+    from rethink_case.cases.t420 import COVER, GUIDE, PANEL, PEG, REAR_PANEL, SLOT, TILT_IN, TONGUE, TOP_TONGUE, TOP_WALL, TURN_IN, _cb_ceiling, _slider_reach
+
+    rp, tp, sl = (case.bars[f"control board: {n}"] for n in ("rear panel", "top panel", "switch slider"))
+    cb = case.spec.bays[0]
+    r, s = rp.bounding_box(), sl.bounding_box()
+    face = case.extent[3] - REAR_PANEL
+    wall = (cb.at * cb.part.board).bounding_box().max.Y + 0.15
+    z1 = r.max.Z  # the plate's top
+    assert ceiling_levels(case, r.min.X + 3.0, wall + 0.2, r.max.X - 3.0, face + 1.0, _cb_ceiling(cb) - 0.5, z1 + 1.0) == {round(z1 + BAR_GAP, 2)}  # one
+    for x in (80.0, 110.0, 125.0):  # the filler as high as the plate
+        assert rp.is_inside(Vector(x, wall + 0.5, z1 - 0.1)), x
+    hs = (r.min.Z + z1) / 2  # the handle's middle: the panel's
+    guide = hs + _slider_reach() + COVER + GUIDE
+    assert s.max.Z == pytest.approx(guide - GUIDE, abs=1e-3)
+    knob = (cb.at * cb.part.datums["slide_switch"]).position
+    assert rp.is_inside(Vector(knob.X, wall + 0.5, guide + 0.1)) and not rp.is_inside(Vector(knob.X, wall + 0.5, guide - 0.05))  # its guide
+    t = tp.bounding_box()
+    assert t.max.Y == pytest.approx(case.extent[3] - 2.0 - 0.5 - TOP_WALL, abs=1e-3)
+    for x in (80.0, 120.0):  # the wall between the top panel's pocket and the recess, from the CB's ceiling up
+        for z in (_cb_ceiling(cb) + 0.2, z1 + 0.5, case.top - 0.3):
+            assert case.body.is_inside(Vector(x, wall - 0.5, z)), (x, z)
+    side, long, gap, at = PEG
+    x0 = r.min.X + TONGUE[0]  # both panels' left end
+    assert rp.is_inside(Vector(x0 + at, wall - long + 0.05, hs)) and not rp.is_inside(Vector(x0 + at, wall - long - 0.05, hs))  # the peg
+    assert not case.body.is_inside(Vector(x0 + at, wall - long - 0.05, hs))  # its hole
+    assert case.body.is_inside(Vector(x0 + at + side / 2 + gap + 0.3, wall - 0.3, hs))  # the case beside it
+    z0 = case.top - PANEL
+    yc = (t.min.Y + t.max.Y) / 2
+    assert tp.is_inside(Vector(x0 + at, yc, z0 - long + 0.05)) and not tp.is_inside(Vector(x0 + at, yc, z0 - long - 0.05))
+    assert not case.body.is_inside(Vector(x0 + at, yc, z0 - 0.8))  # its hole through the pocket's floor
+    pin = 0.75  # a seated snap pin meets its socket by about 0.7: the panels' own
+    slide = TONGUE[0] + SLOT
+    for dx, a in ((slide, TURN_IN), (0.0, TURN_IN), (0.0, 2.0)):  # the rear panel's way: turned, slid left, turned in
+        moved = P(dx, 0, 0) * P(x0, face, 0) * Rot(0, 0, a) * P(-x0, -face, 0) * rp
+        assert _meets(moved, case.body, Box(3.0, 4.0, 3.0).moved(Location((x0 + at, wall, hs)))) < 1e-4, (dx, a)  # round the peg
+    zp = z0 + TOP_TONGUE[1]
+    for a in (TILT_IN, 3.0, 1.0):  # the top panel's: tilted about its tongue
+        moved = P(x0, 0, zp) * Rot(0, -a, 0) * P(-x0, 0, -zp) * tp
+        assert _meets(moved, case.body, Box(3.0, 3.0, 3.0).moved(Location((x0 + at, yc, z0)))) < 1e-4, a
+    assert (rp & case.body).volume < pin and (tp & case.body).volume < pin
+
+
 def test_t420_cb_rear_lip(case):
     """User, Dec 18: something holds the CB's rear edge down (as the AB is held): a lip of case over the board's rear
-    edge, behind its parts (BoardSpec.rear_lip 3.0: 2.85 over the board at the left, 0.85 at x 110..126), 0.1 over
-    the board (the slab's gap); the board slides back under it. The PicoBlade's room reaches back to it."""
+    edge, behind its parts, 0.1 over the board (the slab's gap); the board slides back under it. Dec 20 (the crop
+    printed: the board couldn't be put in under a band 3.0 deep all along): two lips at its rear corners only, 5.0
+    wide, 1.0 over the board (BoardSpec.rear_lip 1.15, rear_lip_ends 5.0): x 39.8..44.8 and 130.1..135.1 from y 15.0.
+    The PicoBlade's room and the battery cable's channel beside the board stop at the left one."""
     cb = case.spec.bays[0]
     board = (cb.at * cb.part.board).bounding_box()
     top = board.max.Z
-    for x, y in ((50.0, 15.5), (60.0, 15.5), (70.0, 14.3), (118.0, 15.6), (130.0, 15.0)):  # over the board, behind its parts
-        assert case.body.is_inside(Vector(x, y, top + 0.5)) and not case.body.is_inside(Vector(x, y, top + 0.05)), (x, y)
-    for x, y in ((60.0, 13.0), (118.0, 14.9), (50.0, 12.6)):  # in front of it: the parts' room, the PicoBlade's
-        assert not case.body.is_inside(Vector(x, y, top + 0.5)), (x, y)
+    for x in (40.5, 42.0, 44.5, 130.5, 133.0, 134.3):  # the lips, over the board's rear edge
+        assert case.body.is_inside(Vector(x, 15.5, top + 0.5)) and not case.body.is_inside(Vector(x, 15.5, top + 0.05)), x
+        assert not case.body.is_inside(Vector(x, 14.9, top + 0.5)), x  # in front of them: room
+    for x in (46.0, 60.0, 85.0, 118.0, 128.5):  # between them: room up to the board's rear edge
+        assert not case.body.is_inside(Vector(x, 15.9, top + 0.5)), x
 
 
 def test_t420_small_spots_gone(case):
@@ -1162,8 +1229,8 @@ def test_t420_logos(case):
     spec = next(b for b in case.spec.bars if b.key == "control board: top panel")
     assert all(f.bounding_box().min.X >= spec.blocks[0].points[0][0] + 1.9 for f in floors)  # on the panel
     xs = [x for f in floors for x in (f.bounding_box().min.X, f.bounding_box().max.X)]
-    width = max(xs) - min(xs)  # LOGO_PANEL, less where it doesn't fit (Dec 15: the panel 0.4 shorter, 21.3)
-    assert 21.0 < width <= LOGO_PANEL + 0.05 and LOGO_PANEL >= 22.0
+    width = max(xs) - min(xs)  # LOGO_PANEL, less where it doesn't fit (Dec 15: the panel 0.4 shorter, 21.3; Dec 20: TOP_WALL 1.5 shorter, 18.65: its depth)
+    assert 18.5 < width <= LOGO_PANEL + 0.05 and LOGO_PANEL >= 22.0
     assert sum(f.area for f in floors) == pytest.approx(sum(f.area for f in logo_faces(width).faces()), rel=2e-3)
     edges = logo_faces(LOGO_PANEL).edges()
     assert sum(e.geom_type == GeomType.BSPLINE for e in edges) >= 8 and min(e.length for e in edges) > 0.15

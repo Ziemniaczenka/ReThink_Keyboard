@@ -78,9 +78,11 @@ CONTROL_BOARD = BoardSpec(
     pockets={"USB-C": "UB227DH"},
     boxes=True,  # the button (2.5) sets the top box's height, the deepest part but USB-C the bottom's
     rear_wall=True,  # no ledge over its rear edge (user, Dec 11: the case a wall behind it, not a slot)
-    rear_lip=3.0,  # but a lip that holds the rear edge down (user, Dec 18: something holds it at its rear, a lip in
-    # the case): behind the small parts, 2.85 over the board at its left, 0.85 at x 110..126 (K), the PicoBlade's room
-    # and the panels' tunnels cut where they reach
+    rear_lip=1.15,  # but lips that hold the rear edge down (user, Dec 18: something holds it at its rear, a lip in
+    # the case; Dec 20, the crop printed: the band 3.0 deep all along made the board impossible to put in): 1.0 over
+    # the board (its side gap 0.15), behind the parts on it
+    rear_lip_ends=5.0,  # only at its two rear corners (user, Dec 20: "2 small ones at the corners", they barely hold
+    # it from going up): x 39.8..44.8 and 130.1..135.1 in K
     headroom={"top": 0.2},  # the ceiling over it (the button's) 0.2 higher: 2.95 (user, Dec 15: the printed crop's
     # sagged a little onto the button at 2.75)
 )

@@ -34,7 +34,9 @@ THE KEEPOUT (semi-automatic, the user's way):
     rear_lip   (BoardSpec.rear_lip) the case comes down to the slab's top over the board's rear edge, behind
            every part on its top (each grown and swept forward: the board slides back into place under it), at
            most this deep: it holds the rear edge down (user, Dec 18: as the adapter board is held; the CB's rear
-           had nothing). Pieces narrower than MIN_LIP across go. In keepout() only.
+           had nothing). Pieces narrower than MIN_LIP across go. With rear_lip_ends only that wide at both
+           ends of the band (user, Dec 20: the whole band made the board impossible to put in; two small lips at
+           the corners only barely hold it down). In keepout() only.
 Prisms only (level tops, upright walls): simple for printing, fast and safe for solidsweep.
 
 THE GAPS: see clearance.py. Two sets: BOARD for the slab (the case holds the board: 0.15 at its edges,
@@ -96,6 +98,7 @@ class BoardSpec:
     boxes        True: one box per side around all of it instead of the hull (see the module docstring)
     rear_wall    with boxes: the boxes over the board reach its rear edge (see the module docstring)
     rear_lip     the case's lip over the board's rear edge, at most this deep (0: none; see the module docstring)
+    rear_lip_ends  with rear_lip: only this wide at both ends of the band (0: all of it)
     headroom     with boxes: side -> the shared box (not the own blocks, not the pockets) this much taller: room
                  for the case's ceiling over it to sag
     """
@@ -112,6 +115,7 @@ class BoardSpec:
     boxes: bool = False
     rear_wall: bool = False
     rear_lip: float = 0.0
+    rear_lip_ends: float = 0.0
     headroom: dict[str, float] = field(default_factory=dict)
 
 
@@ -381,8 +385,8 @@ class Board:
 
     def rear_lip(self, gaps: Gaps, parts: Gaps) -> list[Face]:
         """BoardSpec.rear_lip seen from above (the board frame): the slab's outline behind every part on the top
-        (each grown by `parts`, swept forward), at most rear_lip deep, a face per piece; pieces narrower than MIN_LIP
-        across go."""
+        (each grown by `parts`, swept forward), at most rear_lip deep, a face per piece; with rear_lip_ends only that
+        wide at the band's two ends; pieces narrower than MIN_LIP across go."""
         depth = self.spec.rear_lip
         top = [f for f in self.footprints() if f.side == "top"]
         if not depth or not top:
@@ -396,6 +400,9 @@ class Board:
         along = [e for e in outline.edges() if e.geom_type == GeomType.LINE and abs(e.start_point().Y - e.end_point().Y) < EPS and e.start_point().Y > b.center().Y]
         edge = max(along, key=lambda e: e.length).start_point().Y
         lip = _rectangle(min(xs), edge - depth, max(xs), b.max.Y + 1.0)
+        ends = self.spec.rear_lip_ends
+        if ends:  # the corners only
+            lip = lip & (_rectangle(min(xs), edge - depth, min(xs) + ends, b.max.Y + 1.0) + _rectangle(max(xs) - ends, edge - depth, max(xs), b.max.Y + 1.0))
         for f in top:  # it and everything in front of it: its way in, under the lip's place
             points = _grown([f], parts)
             lip = lip - _polygon(points + [(x, y - 1000.0) for x, y in points])

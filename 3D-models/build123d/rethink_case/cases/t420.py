@@ -55,7 +55,11 @@ Features (M5 sixth try; user Dec 10: rounded corners, the bars simpler, the batt
                    it, the ceiling between 0.5 over it (HOLD); it slides back under them. One per cell; it slides in with the cell. The slot where the
                    cell's cable leaves: Framework's (short; user, Dec 18) out of its rear side into a room behind
                    the cell for the turn, then through the right end in line with the PicoBlade; the 503450's
-                   (5-6 cm) through the front, into the store under the battery bar
+                   (5-6 cm) through the front, into the store under the battery bar. The 503450 (user, Dec 20:
+                   measured, it didn't fit) END_WALL further left than Framework's (its right wall 2.0), in the
+                   middle across (the front and rear walls alike), snug at its sides, room at its far end's corners
+                   for the pouch's folded spikes; its slot flush with the pocket's right wall (the cable leaves the
+                   corner itself)
     flat bay       between the battery and the CB (user, Dec 10; Dec 18: one floor, it was a mess of floors and
                    walls): the battery bar's underside, from the CB's way's front back to the board's front and
                    on into the CB's way as far as the deeper floor under the board's bottom box; no wall in front
@@ -68,13 +72,16 @@ Features (M5 sixth try; user Dec 10: rounded corners, the bars simpler, the batt
                    (a tunnel each in one block; translucent caps), a button over the tact switch on 4 bridges at
                    45° from its round corners, hidden under its skin, 0.4 over the panel's underside (the case's
                    flat top under the panel stops it, a plunger presses the switch), an M snap at its right end, a
-                   tongue under the case at its left.
-                   It goes in tilted (the holes for its tunnels and plunger take the turn, with room round them)
+                   tongue under the case at its left, a peg near it down into the case (user, Dec 20: it stops
+                   the panel sliding out along X). TOP_WALL shorter at its rear: a wall between its pocket and the
+                   rear panel's recess. It goes in tilted (the holes for its tunnels, plunger and peg take the turn)
     CB rear panel  a rounded island in the rear face: the USB-C opening (a recess round it for the plug's
                    overmold), the RGB LED's window (a translucent cap over a tunnel from the LED), the slider's
                    slot (chamfered) in a frame. A tongue at its left end under the recess's end (the CB higher
-                   leaves no room for a snap there), an M snap at its right (beside the CB's room). It goes in
-                   turned: the left end first, slid left, the right end pressed in
+                   leaves no room for a snap there), an M snap at its right (beside the CB's room), a peg near the
+                   tongue forward into the case (user, Dec 20: it slid out along X as it bulged). Its filler inside
+                   as high as the plate (one ceiling over the recess), over the slider's body too (its top guide).
+                   It goes in turned: the left end first, slid left, the right end pressed in
     switch slider  in a channel behind the CB (the case above and below, CEILING over it, its corners square),
                    a fork in the board's notch round the switch's knob (0.15 from the board, as high as its top),
                    its body from just behind the board's edge (user, Dec 10: 0.15) to the rear panel, a round
@@ -186,6 +193,9 @@ HEADROOM = 0.35  # all the room over a cell (Battery.headroom; user, Dec 18: 0.5
 # 6.5 + 0.5 = 7.0 high, was 7.8: 0.15 under the cell (PARTS' floor gap), so 0.35 over it). The envelope as high
 BIGGEST = Battery("the biggest cell (README: 85 x 35 x 6.5)", 85.0, 35.0, 6.5, headroom=HEADROOM)  # the hole fits it
 WALL = 1.0  # the envelope round the biggest cell (user, Dec 10): the hole that much bigger all round
+END_WALL = 1.0  # a cell whose cable doesn't leave its rear (the 503450's) this much further left than Framework's:
+# the envelope's right wall 2.0 beside it (user, Dec 20: thicker); across it in the middle (the front and rear walls
+# alike, user Dec 20; till then against the rear)
 ENVELOPE = (2.0, 0.5)  # the envelope's corners seen from above, its outer top and bottom edges rounded
 CABLE_SLOT = (3.0, 1.5)  # the envelope's slot for the cell's cable (user, Dec 17, sketch "Battery": a U from the top
 # that stops short of the bottom, the envelope's wall joined under it; till Dec 17 a notch through all of it): its
@@ -285,6 +295,14 @@ PRY = (5.0, 1.5, 0.6)  # the notches to lift the panels by (user, Dec 15: back, 
 # Dec 16: bigger, 5 x 1.5; at the top panel's right end in the middle of its depth, at the rear panel's right end in
 # the middle of its height, only through the plate: the snap's socket block is behind it): along the panel's edge,
 # into the case from it, past the panel's inner face (the top panel's)
+PEG = (2.0, 0.6, 0.15, 11.5)  # a peg on each panel near its tongue (user, Dec 20: the rear panel slid out along X
+# as it bulged; a feature that stops it sliding holds it taut): its square's side, how long, the gap round it in its
+# hole, how far right of the panel's left end its middle is (far enough that it clears the case while the rear panel
+# slides left turned TURN_IN: 0.3; then it swings straight in). The rear panel's points forward into the case wall
+# behind the CB (y 16.15..18.05), the top panel's down through its pocket's floor into the CB's room
+TOP_WALL = 1.5  # the top panel this much shorter at its rear (user, Dec 20: 1 to 1.5): a wall 1.15 thick stands
+# between its pocket and the rear panel's recess, up from the CB's ceiling to the top
+GUIDE = 0.15  # over the slider's body, under the rear panel's filler (user, Dec 20: no top guide for the slider)
 TURN_IN = 4.0  # degrees: the rear panel's right end out while its left end goes in (its M pin out of the socket)
 HANDLE = (4.0, 1.0, 0.5, 0.8)  # the switch slider's round handle (user, Dec 10): its diameter, how far it stands
 # out of the rear face, the chamfer round its slot, its end rounded
@@ -394,7 +412,7 @@ SHARP = (box("rear ledge", -130.0, 1.55, 25.0, 1.75, 5.3, 5.5), box("beside the 
 # edges that stay sharp (not rounded): the ledge's front edge at y 1.65, z 5.4, in front of the rear lip (user, Dec
 # 16: its round removed); the CB's room's left edge at x 39.8, where the battery cable's channel (z 0.3) drops into
 # the room, beside all of the board (user, Dec 18: no round beside the board; there was one at y 3.75..16.15)
-KNOWN_SMALL = 38  # the case's small faces (Case.small_features) when last looked at (Dec 19: 53 on Dec 18; the top panel's
+KNOWN_SMALL = 37  # the case's small faces (Case.small_features) when last looked at (Dec 20: 38 on Dec 19, 53 on Dec 18; the top panel's
 # holes, the AB's ceiling cut, the wall beside the AB, the legs' lead-ins fixed. Left: the palm rest's front-face strips,
 # the drains' ends, the AB room's corners and its port's ledges, the battery's ledges, ...; the user goes through them in
 # the cell "Small features"): test_t420_small_features fails on more
@@ -652,11 +670,16 @@ def battery_home(kb, battery) -> tuple[float, ...]:
 def cell_at(cell: Battery) -> Pos:
     """Where a cell sits in the battery's hole: as Framework's, its right end and rear against the same walls of
     the envelope; its top as high (a thinner cell on the envelope's floor). A cell whose cable leaves its rear
-    side FORWARD in front of the hole's rear (Framework's: BATTERY_AT), any other against it (user, Dec 18)."""
+    side FORWARD in front of the hole's rear (Framework's: BATTERY_AT); any other END_WALL further left and in the
+    middle across the hole (user, Dec 20; Dec 18: against the rear)."""
     fw = framework_battery()
     k, c = (BATTERY_AT * fw.keepout()).bounding_box(), cell.keepout().bounding_box()
-    rear = k.max.Y + (0.0 if cell.cable_out == "rear" else FORWARD)
-    return Pos(k.max.X - c.max.X, rear - c.max.Y, BATTERY_AT.position.Z + fw.thickness - cell.thickness)
+    z = BATTERY_AT.position.Z + fw.thickness - cell.thickness
+    if cell.cable_out == "rear":
+        return Pos(k.max.X - c.max.X, k.max.Y - c.max.Y, z)
+    rear = k.max.Y + FORWARD  # the biggest cell's room's rear: its middle across
+    middle = rear - BIGGEST.keepout().bounding_box().size.Y / 2
+    return Pos(k.max.X - END_WALL - c.max.X, middle - c.center().Y, z)
 
 
 def cable_exit_y(cell: Battery) -> float:
@@ -691,7 +714,9 @@ def battery_envelope(kb, cell: Battery, home: tuple[float, ...]):
     k = (at * cell.keepout()).bounding_box()
     low = z0 - 1.0 if cell.thickness >= BIGGEST.thickness - 1e-6 else k.min.Z  # through, or on a floor
     pocket = box("cell", k.min.X, k.min.Y, k.max.X, k.max.Y, low, top + 1.0)
-    return Part(Compound([solid]).wrapped) - [_extruded(pocket), *cable_slot(cell, x1 - g, y0 + g, top)]
+    # the folded seal's spikes (Battery.ears; user, Dec 20: the 503450 didn't fit), as deep as the pocket
+    corners = [_extruded(box("ear", e.min.X, e.min.Y, e.max.X, e.max.Y, low, top + 1.0)) for e in ((at * c).bounding_box() for c in cell.corners())]
+    return Part(Compound([solid]).wrapped) - [_extruded(pocket), *corners, *cable_slot(cell, x1 - g, y0 + g, top)]
 
 
 def cable_slot(cell: Battery, x1: float, y0: float, top: float):
@@ -701,7 +726,9 @@ def cable_slot(cell: Battery, x1: float, y0: float, top: float):
     front (y0) for one that leaves the front side (the 503450's: into the store under the bar). A cable that
     leaves the rear side (Framework's, user Dec 18) first goes into a room behind the cell (BEND deep, from the
     cable's exit to the cell's end, its floor as low as the U's bottom), then out through the right end in that
-    room's middle (cable_exit_y). Under them the wall goes on: the envelope stays one ring. In K, at cell_at."""
+    room's middle (cable_exit_y). Under them the wall goes on: the envelope stays one ring. A slot through the
+    front never past the pocket's right wall (user, Dec 20: the 503450's cable leaves the corner itself; a bit of
+    wall beside it pinched it): flush with it. In K, at cell_at."""
     from build123d import Box, Cylinder
 
     at = cell_at(cell)
@@ -714,7 +741,7 @@ def cable_slot(cell: Battery, x1: float, y0: float, top: float):
         u = Pos(m.X, m.Y, (zc + up) / 2) * Box(b - a, w, up - zc) + Pos(m.X, m.Y, zc) * Cylinder(w / 2, b - a, rotation=(0, 90, 0))
     else:
         a, b = y0 - 1.0, k.min.Y + 0.1
-        m = Vector(c.X, (a + b) / 2, 0.0)
+        m = Vector(min(c.X, k.max.X - w / 2), (a + b) / 2, 0.0)
         u = Pos(m.X, m.Y, (zc + up) / 2) * Box(w, b - a, up - zc) + Pos(m.X, m.Y, zc) * Cylinder(w / 2, b - a, rotation=(90, 0, 0))
     if cell.cable_out != "rear":
         return [u]
@@ -846,7 +873,7 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
     strip = _block(kb, "rear strip")
     # LAND behind the rear strip's room (user, Dec 13: the lip in front of the panel stood on 0.1 of case), its pocket
     y0 = max(y for _, y in strip.points) + KEYBOARD.side + LAND + BAR_GAP  # its pocket BAR_GAP bigger
-    y1 = rear - EDGE - INSET
+    y1 = rear - EDGE - INSET - TOP_WALL
     yc = (y0 + y1) / 2
     leds = [(bay.at * part.datums[f"led_{i}"]).position for i in range(1, 5)]
     switch = (bay.at * part.datums["button"]).position  # the tact switch's top
@@ -893,6 +920,12 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
     plunger_hole = _extruded(box("plunger's hole", *_grown(plunger, HOLE)))
     holes = [_extruded(box("tunnels' hole", *_turned_bounds(_grown(tunnels, HOLE), (x0, z0 + tt), TILT_IN))),
              plunger_hole + [plunger_hole.rotate(pivot, -a) for a in (1.5, 3.0, 4.5, TILT_IN)]]
+    # the peg (PEG; user, Dec 20): down from the underside near the tongue; its hole round every angle it tilts in
+    # by, through the pocket's floor into the CB's room (the floor is 1.05: a blind hole would leave 0.35 of bridge)
+    ps, pl, pg, pa = PEG
+    peg = box("peg", x0 + pa - ps / 2, yc - ps / 2, x0 + pa + ps / 2, yc + ps / 2, z0 - pl, z0 + 0.1)
+    px0, py0, px1, py1, _, _ = _turned_bounds((*_grown(peg, pg)[:4], z0 - pl - pg, z0), (x0, z0 + tt), TILT_IN)
+    peg_hole = box("peg's hole", px0, py0, px1, py1, _cb_ceiling(bay) - 0.5, z0 + 0.01)
     free = (x0 + ISLAND, leds[0].X - w / 2 - wall - HOLE - ISLAND)  # the logo: between the panel's rounded left
     tall = logo_faces(1.0).bounding_box().size.Y  # end and the windows' hole in the case; its height per mm of width
     width = min(LOGO_PANEL, free[1] - free[0], (y1 - y0 - 2 * LOGO_EDGE) / tall)
@@ -906,6 +939,7 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
             # bigger: BAR_GAP)
             tunnels,
             plunger,
+            peg,
         ),
         cuts=(
             *(rounded(f"tunnel {i}", p.X - w / 2, p.Y - w / 2, p.X + w / 2, p.Y + w / 2, bottom - 1.0, top + 1.0, 0.8) for i, p in enumerate(leds, 1)),
@@ -916,6 +950,7 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
         windows=tuple(rounded(f"cap {i}", p.X - w / 2, p.Y - w / 2, p.X + w / 2, p.Y + w / 2, top - cap, top, 0.8) for i, p in enumerate(leds, 1)),
         room=(
             holes[0] + holes[1],
+            peg_hole,
             # SAG more over the tongue (its pocket's ceiling is an overhang: user, Dec 16)
             box("over the tongue", x0 - tl - BAR_GAP, yc - 2.5 - BAR_GAP, x0, yc + 2.5 + BAR_GAP, z0 + tt + BAR_GAP - 0.01, z0 + tt + BAR_GAP + SAG),
         ),
@@ -931,6 +966,23 @@ def control_board_top_panel(kb, bay, rear: float, x0: float, x1: float) -> BarSp
         print_up=(0.0, 0.0, -1.0),
         lifts=False,  # the tongue: it tilts out
     )
+
+
+def _swung_bounds(bounds: tuple[float, float, float, float], pivot: tuple[float, float], angle: float) -> tuple[float, ...]:
+    """A rectangle (x0, y0, x1, y1) and every copy of it turned about the Z axis through pivot (x, y) from 0 to
+    `angle` degrees (the +X end to +Y: the rear panel's right end out): the rectangle round them all (0.5° steps)."""
+    x0, y0, x1, y1 = bounds
+    px, py = pivot
+    steps = max(2, math.ceil(angle / 0.5))
+    xs, ys = [], []
+    for i in range(steps + 1):
+        a = math.radians(angle * i / steps)
+        c, s = math.cos(a), math.sin(a)
+        for x in (x0, x1):
+            for y in (y0, y1):
+                xs.append(px + (x - px) * c - (y - py) * s)
+                ys.append(py + (x - px) * s + (y - py) * c)
+    return (min(xs), min(ys), max(xs), max(ys))
 
 
 def _turned_bounds(bounds: tuple[float, ...], pivot: tuple[float, float], angle: float) -> tuple[float, ...]:
@@ -1055,10 +1107,9 @@ def control_board_rear_panel(kb, bay, rear: float, z0: float, z1: float, x0: flo
     hz, hs = _rear_row(bay), (z0 + z1) / 2  # the row; the handle's middle
     xr = x1 - 3.5  # the M pin: its socket beside the CB's room
     plate = _xz_plate(x0, x1, z0, z1, face, rear, ISLAND)
-    # the filler: from the plate in to the board's room, under the room's ceiling, over the room's length; not where
+    # the filler: from the plate in to the board's room, as high as the plate, over the room's length; not where
     # the room goes on behind the board (the USB-C) nor the slider's channel
     r = room.bounding_box()
-    ceiling = _cb_ceiling(bay)
     whole = bay.at * part.keepout()  # with the USB-C's pocket under the board; behind the wall: the USB-C's piece only
     pieces = (whole & Box(r.size.X + 2.0, 10.0, 20.0).moved(Location((r.center().X, wall + 5.05, 0.0)))).solids()
     behind = next(p.bounding_box() for p in pieces if p.bounding_box().min.X <= u.X <= p.bounding_box().max.X)
@@ -1071,17 +1122,25 @@ def control_board_rear_panel(kb, bay, rear: float, z0: float, z1: float, x0: flo
         spans.append((at, g0 - BAR_GAP))
         at = g1 + BAR_GAP
     spans.append((at, end))
-    # one piece, its outer corners round as the plate's (it prints on the plate: nothing past the plate's round
-    # corner); the slider's gap all its height, the USB-C's only up to BAR_GAP over its room (user, Dec 16: thicker
-    # over the USB-C too, the case has room for it)
-    filler = _xz_plate(x0, end, z0, ceiling - BAR_GAP, wall, face + 0.05, ISLAND)
+    # one piece as high as the plate (user, Dec 20: one ceiling over the recess), its outer corners round as the
+    # plate's (it prints on the plate: nothing past the plate's round corner); the slider's gap up to GUIDE over its
+    # body (user, Dec 20: its top guide), the USB-C's up to BAR_GAP over its room (user, Dec 16)
+    filler = _xz_plate(x0, end, z0, z1, wall, face + 0.05, ISLAND)
     usb = behind.max.Z + BAR_GAP
-    filler -= _extruded(box("slider's gap", xa - 0.25 - BAR_GAP, wall - 1.0, xb + SWITCH_TRAVEL + 0.25 + BAR_GAP, face + 1.0, z0 - 1.0, ceiling))
-    filler -= _extruded(box("USB-C's gap", behind.min.X - BAR_GAP, wall - 1.0, behind.max.X + BAR_GAP, face + 1.0, z0 - 1.0, usb if ceiling - BAR_GAP - usb > 0.4 else ceiling))
+    reach = _slider_reach()
+    guide = (z0 + z1) / 2 + reach + COVER + GUIDE  # the slider's body's top (switch_slider: high) and GUIDE
+    sa, sb = xa - 0.25 - BAR_GAP, xb + SWITCH_TRAVEL + 0.25 + BAR_GAP  # the slider's gap
+    filler -= _extruded(box("slider's gap", sa, wall - 1.0, sb, face + 1.0, z0 - 1.0, guide))
+    filler -= _extruded(box("USB-C's gap", behind.min.X - BAR_GAP, wall - 1.0, behind.max.X + BAR_GAP, face + 1.0, z0 - 1.0, usb if z1 - usb > 0.4 else z1 + 1.0))
+    # the peg (PEG; user, Dec 20): forward from the filler near the tongue, in the middle of the panel's height; its
+    # hole round every angle the panel turns in by about its left end (TURN_IN)
+    ps, pl, pg, pa = PEG
+    peg = box("peg", x0 + pa - ps / 2, wall - pl, x0 + pa + ps / 2, wall + 0.1, hs - ps / 2, hs + ps / 2)
+    hx0, hy0, hx1, hy1 = _swung_bounds((x0 + pa - ps / 2 - pg, wall - pl - pg, x0 + pa + ps / 2 + pg, wall), (x0, face), TURN_IN)
+    peg_hole = box("peg's hole", hx0, hy0, hx1, hy1 + BAR_GAP, hs - ps / 2 - pg, hs + ps / 2 + pg)
     outline = _xz_plate(x0 - BAR_GAP, x1 + BAR_GAP, z0 - BAR_GAP, z1 + BAR_GAP, wall - 1.0, face + 0.1, ISLAND + BAR_GAP)
     w = RGB_WINDOW
     window = (rgb.X, hz, w, w, 0.6)
-    reach = _slider_reach()
     tl, tt, th = TONGUE
     zt = hs  # the middle of the panel's height (the snap's at its other end)
     slide = tl + SLOT  # it slides this far left: the tongue under the recess's left end
@@ -1104,12 +1163,13 @@ def control_board_rear_panel(kb, bay, rear: float, z0: float, z1: float, x0: flo
     return BarSpec(
         bay.name,
         name="control board: rear panel",
-        blocks=(plate, filler, tongue),
+        blocks=(plate, filler, tongue, peg),
         cuts=tuple(cuts),
         windows=(_through_y(*window, rear - CAP, rear),),
         room=(
             box("RGB light", rgb.X - w / 2, rgb.Y, rgb.X + w / 2, face + 0.1, hz - w / 2, hz + w / 2),  # as big as the window
             slot,
+            peg_hole,
         ),
         pry=(pry,),
         # it prints on its rear face: the tongue, past the plate's end, hangs over the bed (user, Dec 15: enforcers)
@@ -1117,10 +1177,12 @@ def control_board_rear_panel(kb, bay, rear: float, z0: float, z1: float, x0: flo
         pocket=(
             _xz_plate(x0 - BAR_GAP, x1 + BAR_GAP, z0 - BAR_GAP, z1 + BAR_GAP, face, rear + 1.0, ISLAND + BAR_GAP),
             # the fillers' pockets inside the plate's outline (its round corners: no sliver where they meet)
-            *(_extruded(box(f"filler {k}", a - BAR_GAP, wall - BAR_GAP, c + BAR_GAP, face + 0.1, z0 - BAR_GAP, ceiling)) & outline for k, (a, c) in enumerate(spans) if c - a > 0.5),
-            # behind the USB-C's room up to the plate: no sliver of case between them; up to the CB's ceiling (one
-            # ceiling, no ledge over the USB-C): the filler's pocket over it too
-            box("behind the USB-C", behind.min.X, wall - BAR_GAP, behind.max.X, face + 0.1, behind.min.Z, ceiling),
+            *(_extruded(box(f"filler {k}", a - BAR_GAP, wall - BAR_GAP, c + BAR_GAP, face + 0.1, z0 - BAR_GAP, z1 + BAR_GAP)) & outline for k, (a, c) in enumerate(spans) if c - a > 0.5),
+            # behind the USB-C's room up to the plate: no sliver of case between them; up to the plate's pocket's top
+            # (one ceiling, user Dec 20): the filler's pocket over it too
+            box("behind the USB-C", behind.min.X, wall - BAR_GAP, behind.max.X, face + 0.1, behind.min.Z, z1 + BAR_GAP),
+            # over the slider's channel: the filler's guide over it (the channel itself goes up to the CB's ceiling)
+            box("over the slider", sa - BAR_GAP, wall - BAR_GAP, sb + BAR_GAP, face + 0.1, guide - BAR_GAP, z1 + BAR_GAP),
         ),
         snaps=((xr, face, hs),),
         snap=PANEL_SNAP,
@@ -1286,7 +1348,7 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up, floor: float, 
     as far right as the deeper floor under the board's bottom box (`deep`, x); no wall in front of the board. Beside
     the board the battery cable's channel's floor (user, Dec 18: from the board's front, it was from y -0.5): the
     CB's room's wall as high, beside all of the board."""
-    from build123d import Box, Location
+    from build123d import Box, Location, extrude
 
     (c0, c1), (d0, d1) = _ffc_way(ab, "FH34SRJ"), _ffc_way(cb, "FP243A")
     a, c = _placed(ab, ab.part.board), cb.keepout(up, pockets=False).bounding_box()
@@ -1325,9 +1387,18 @@ def channels(kb, cb, ab, battery, base: float, bottom: float, up, floor: float, 
     py1 = tall.bounding_box().max.Y if tall is not None and tall.volume > 1e-6 else p.max.Y + at.Y
     py0 = p.min.Y + at.Y
     py0 = lip_back if 0 < py0 - lip_back < 0.5 else py0  # from the level cut's end (user, Dec 18: a 0.1 ledge, y 1.65..1.75)
-    picoblade = box("PicoBlade, as high as the lip", px0, py0, px1, py1, board_top, level)
+    picoblade = box("PicoBlade, as high as the lip", px0, py0, px1, p.max.Y + at.Y + 0.05, board_top, level)
+    if tall is not None and tall.volume > 1e-6:  # behind the plug: the board's room's own outline there, so the CB's
+        # rear lip stays where it is (user, Dec 20: lips at the corners only; the room went back to the board's edge
+        # beside the lip and took it)
+        full = cb.keepout(up, pockets=False) & Box(px1 - px0, 40.0, 0.2).moved(Location(((px0 + px1) / 2, p.max.Y + at.Y + 20.0, board_top + plug.height - 0.2)))
+        foot = [f for f in full.faces() if f.normal_at().Z < -0.9]  # all its width (tall is 0.1 in from each side)
+        picoblade = _extruded(picoblade) + [Pos(0, 0, board_top - f.center().Z) * extrude(f, amount=level - board_top, dir=(0, 0, 1)) for f in foot]
     # as high as the plug's box: one ceiling over both (user, Dec 11: two levels 0.3 apart printed as two bridges)
-    rear = py1  # as far back as the PicoBlade's room (user, Dec 18: one wall)
+    # as far back as the PicoBlade's room beside it (user, Dec 18: one wall): where the channel overlaps the board's
+    # room (x up to c.min.X + 1.5), to the CB's rear lip (user, Dec 20: at the corners only, the left one here)
+    beside = cb.keepout(up, pockets=False) & Box(1.4, 40.0, 0.2).moved(Location((c.min.X + 0.75, p.max.Y + at.Y + 20.0, board_top + plug.height - 0.2)))
+    rear = beside.bounding_box().max.Y if beside is not None and beside.volume > 1e-6 else py1
     if battery.part.cable_out in ("end", "rear"):  # out of the envelope's right end: as far back as its slot, and 0.5
         rear = max(rear, cable_exit_y(battery.part) + CABLE_SLOT[0] / 2 + 0.5)
     cable = box("battery cable", hx1 - 0.3, c.min.Y, c.min.X + 1.5, rear, base + 0.2, level)  # beside all of the board

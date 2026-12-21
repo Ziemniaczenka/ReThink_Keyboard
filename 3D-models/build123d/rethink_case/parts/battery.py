@@ -14,9 +14,11 @@ Datum "cable": `cable_z` up, `cable_from_corner` in from the corner; its Z point
     cable_out "rear"   on the +Y side, near the +X end (Framework's: user, Dec 18): it leaves towards the case's
                        rear, then turns towards the board; its cable short
 
-The keepout: the cell, `margin` all round (cells aren't made exact), `swell` on top (pouch cells grow
-over their life; about 10 % of the thickness is a common allowance), then the PARTS gaps (clearance.py). A case
-can set all the room over the cell at once instead (`headroom`: margin, swell and gap together).
+The keepout: the cell, `margin` all round (cells aren't made exact; `across` instead along Y: a snug fit at the
+sides), `swell` on top (pouch cells grow over their life; about 10 % of the thickness is a common allowance), then
+the PARTS gaps (clearance.py). A case can set all the room over the cell at once instead (`headroom`: margin, swell
+and gap together). A pouch cell's folded seal can stick out at the corners of the end without the cable (`ears`:
+the 503450's, user Dec 20): `corners()` gives their room, outside the keepout's box.
 
 Cells: Setup → Batteries → Preview. The last one runs only when you run THIS file.
 """
@@ -52,6 +54,9 @@ class Battery:
     margin: float = 0.3  # room all round for a cell a little bigger than its nominal size
     swell: float = 0.6  # room above the cell for it to grow (user: fine for now)
     headroom: float | None = None  # all the room over the cell (margin, swell, gap): None, their sum
+    across: float | None = None  # the margin along Y (the sides): None, margin
+    ears: tuple[float, float] | None = None  # the folded seal's spikes at the -X end's corners: how far past the end,
+    # how far along it from each corner (None: none)
 
     def body(self) -> Part:
         return Box(self.length, self.width, self.thickness, align=BOTTOM)
@@ -64,10 +69,22 @@ class Battery:
         """The room the cell needs: margin all round, swell on top, the gaps for the printer's `up`
         (in the battery frame; the default: lying flat in the printer). Its bottom is the floor."""
         g, m = clearance.gaps(up), self.margin
+        a = m if self.across is None else self.across
         x0, x1 = -self.length / 2 - m - g.x0, self.length / 2 + m + g.x1
-        y0, y1 = -self.width / 2 - m - g.y0, self.width / 2 + m + g.y1
+        y0, y1 = -self.width / 2 - a - g.y0, self.width / 2 + a + g.y1
         z0, z1 = -g.z0, self.thickness + (m + self.swell + g.z1 if self.headroom is None else self.headroom)
         return Pos((x0 + x1) / 2, (y0 + y1) / 2, z0) * Box(x1 - x0, y1 - y0, z1 - z0, align=BOTTOM)
+
+    def corners(self, clearance: Clearance = PARTS, up=(0, 0, 1)) -> list[Part]:
+        """The room for the ears (the folded seal's spikes at the -X end's corners), as the keepout's: past its -X end
+        by the ears' reach, along it from each side by their length and the margin, as high (in the battery frame)."""
+        if not self.ears:
+            return []
+        k = self.keepout(clearance, up).bounding_box()
+        reach, length = self.ears
+        w = length + self.margin
+        x0, x1 = k.min.X - reach, k.min.X + 0.1  # 0.1 into the keepout: one room
+        return [Pos((x0 + x1) / 2, y, k.min.Z) * Box(x1 - x0, w, k.size.Z, align=BOTTOM) for y in (k.min.Y + w / 2, k.max.Y - w / 2)]
 
     @property
     def datums(self) -> dict[str, Location]:
@@ -79,7 +96,13 @@ class Battery:
         return {"cable": Plane((self.length / 2 - a, -self.width / 2, z), x_dir=(1, 0, 0), z_dir=(0, -1, 0)).location}
 
 
-POUCH_503450 = Battery("503450 pouch cell (1000 mAh, the README's known good cell)", 50.0, 34.0, 5.0)
+POUCH_503450 = Battery(  # measured (user, Dec 20): 51.2 x 34 x 5.1, 52.2 long over the spikes at the end opposite
+    # the BMS (the pouch's folded corners); the cable leaves at the BMS end's front corner itself
+    "503450 pouch cell (1000 mAh, the README's known good cell)", 51.2, 34.0, 5.1,
+    cable_from_corner=0.0,
+    across=0.05,  # snug at the sides: 0.2 each side with the gap (user, Dec 20)
+    ears=(1.0, 3.0),  # 1.0 past the end (52.2 - 51.2); 3.0 along it: a guess, the fold's width
+)
 
 
 @lru_cache
