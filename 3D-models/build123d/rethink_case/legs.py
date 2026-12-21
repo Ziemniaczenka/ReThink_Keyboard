@@ -53,8 +53,8 @@ The foot is `foot_out` thicker than the rest (into the pocket) for it, and longe
 One slot, not two windows (Dec 21, the second look; user: the old cap tore where the silicone went through, the windows
 2.2 x 1.7 each may too; the PETG beside them 1.4 and 1.6 wide, 2.5 is better for wave overhangs). What holds is the
 silicone's section in the hole: 7.5 mm² in the two windows; 16.5 with both 3.75 long (back to the tuck's bottom, as the
-user asked), the walls as thin as before; 13.4 in one slot with 2.5 of PETG on each side. One slot has no thin wall in its
-middle, half as many edges for a tear to start at, fills easier, and its corners are rounded.
+user asked), the walls as thin as before; 14.3 in one slot with 2.5 of PETG on each side. One slot has no thin wall in its
+middle, half as many edges for a tear to start at, and fills easier.
 
 The mold (user, Dec 21, after the chimney mold, never printed): it opens towards the leg's outer face (the underside's,
 folded): the leg lies in it upside down from how it prints, that face level with the mold's flat top. The silicone is poured
@@ -234,13 +234,15 @@ class FoldingLeg:
     # outer face: the mold is open there
     tenon: float = 4.2  # the tenon's length at its middle (its end parallel to the sole)
     neck: tuple[float, float] = (1.8, 1.1)  # behind its head: long, narrower than the head on each side
-    slot_hole: tuple[float, float, float] = (2.5, 2.95, 1.0)  # the hole through it, from the tuck's bottom on: the PETG left on each side
-    # (wide enough for wave overhangs), its far end this far past the shoulder, its corners' rounds
-    tuck: tuple[float, float] = (0.8, 0.6)  # the groove round its root: deep (into the leg), the leg's skin over it
+    slot_hole: tuple[float, float, float] = (2.5, 2.95, 0.0)  # the hole through it, from the tuck's bottom on: the PETG left on each side
+    # (wide enough for wave overhangs), its far end this far past the shoulder, its corners' rounds (user, Dec 21: none; 1.0 before)
+    tuck: tuple[float, float] = (0.8, 0.8)  # the groove round its root: deep (into the leg), the leg's skin over it (user, Dec 21:
+    # 0.75 to 0.8, was 0.6; 0.8: 4 layers, 2 lines). Between skin and neck 0.35 of silicone at the inner face, 0.4 at the outer
     arm: float = 1.9  # a hinge arm's thickness along x. User, Dec 17: 1.5 too bendy; 2.0 till Dec 21 (longer pegs bend it more)
     slot: float = 1.1  # the slot inside each arm: half a peg and 0.1 (user, Dec 17: it goes in at an angle, one peg first, the
     # arms share the other's length; pulled along x, no peg comes out on one arm's bend)
-    arm_len: float = 11.5  # the slots from the axis towards the foot: bent `slot`, 2.4 % of strain
+    arm_len: float = 11.1  # the slots from the axis towards the foot: bent `slot`, 2.5 % of strain (user, Dec 21: 0.4 to 0.8 shorter,
+    # 1.5 of leg left between them and the tuck, was 1.1; 0.8 would be 2.7 %)
     peg: float = 3.0  # the pegs' diameter (user, Dec 17: 2.5 to 3)
     peg_in: float = 2.0  # a peg's end this far into the wall (user, Dec 21: slightly longer; 1.6 before)
     chamfer: float = 0.0  # a peg's end chamfered this much (user, Dec 21: none; 0.2 before)

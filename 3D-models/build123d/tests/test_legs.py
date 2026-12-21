@@ -108,14 +108,14 @@ def test_pegs_hold_straight():
     assert LEG.peg_in >= 2.0 and LEG.chamfer == 0  # user, Dec 21: longer, no chamfers
     assert LEG.peg_in / 2 < LEG.slot < LEG.peg_in - 0.3
     strain = 1.5 * LEG.slot * LEG.arm / LEG.arm_len**2  # a cantilever bent at its end, as far as its slot lets it
-    assert strain < 0.025
+    assert strain < 0.026
 
 
 def test_cap_is_cast_on_a_tenon():
     """The slots end before the tenon's root; the cap wraps the tenon on every side but its root, goes through its
     slot and behind its head, and into the groove round its root (user, Dec 21: the cap's short edges could be lifted
     and torn off: now its edge there is under the leg's skin)."""
-    assert -(LEG.arm_len + LEG.slot / 2) - LEG.shoulder >= 1.0
+    assert -(LEG.arm_len + LEG.slot / 2) - (LEG.shoulder + LEG.tuck[0]) >= 1.5  # to the tuck's bottom (user, Dec 21)
     cap, tenon = LEG.cap_part(), LEG._tenon()
     assert _one_valid_solid(cap)
     outside = [f for f in LEG._cap_outline().faces() if abs(f.center().Y - LEG.shoulder) > 1e-6]  # all but the root's
@@ -125,7 +125,7 @@ def test_cap_is_cast_on_a_tenon():
     x0, x1, y0, y1, _ = LEG.hole  # one slot (user, Dec 21: tearing off in the small windows): back to the tuck's bottom
     assert y1 == pytest.approx(LEG.shoulder + LEG.tuck[0]) and y1 == pytest.approx(-13.173, abs=1e-3) and y0 == pytest.approx(-16.923, abs=1e-3)
     section = LEG.cap_part() & _box(x0, x1, y0, y1, -0.01, 0.01)
-    assert section.volume / 0.02 > 13.0  # the silicone in it: the two windows had 7.5 mm2
+    assert section.volume / 0.02 > 14.0  # the silicone in it: the two windows had 7.5 mm2
     assert (LEG.head - LEG.neck[1]) - x1 == pytest.approx(2.5)  # the PETG beside it: wide enough for wave overhangs
     for x in (x0 + 0.1, 0, x1 - 0.1):
         assert cap.is_inside(Vector(x, y, 0))  # through it
