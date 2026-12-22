@@ -10,11 +10,12 @@ faces to the plate's edges).
 HookSample: one L-shaped hook on a handle, to try in a hole. Its profile, in the print's XY (u: K's Y, +u the way the
 arm points, the keyboard's rear; v: K's Z, v = 0 the keyboard's underside, where the handle's top rests):
     stem    u -stem..0, from the handle up to the arm's top
-    arm     u 0..reach, v floor..floor + arm: over the keyboard's bottom sheet, `floor` thick at most
+    arm     u 0..reach, v floor..floor + arm: over the keyboard's bottom sheet, `floor` thick at most: a slot `floor` high
+            under it, open to the rear (Dec 22: the first samples had no slot, plain blocks)
     handle  u -stem - HANDLE_FRONT .. +HANDLE_REAR, v -HANDLE_DEPTH..0: a block to hold it by and to measure from, its
             marking engraved on top ("12 5": 1.2 thick, floor 0.5)
 Printed `thick` high (the hook's x), its profile on the bed. The samples: SAMPLES (thickness x floor), the arm 0.8 thick
-(two lines), reaching 1.6 into the 1.8 pocket; stem and arm 4.0 long, the opening 5.0 at least.
+(two lines), reaching 1.8 (user, Dec 22: as deep as the pocket, about); stem and arm 4.2 long, the opening 5.0 at least.
 
 Cells: Setup → The samples → Preview → Export. The last two run only when you run THIS file.
 """
@@ -42,8 +43,8 @@ class HookSample:
     thick: float  # x: the hole's width is 1.3 to 1.6
     floor: float  # the arm's underside over the keyboard's underside: the bottom sheet's thickness at most
     arm: float = 0.8  # the arm's thickness (two 0.4 lines)
-    reach: float = 1.6  # into the 1.8 pocket
-    stem: float = 2.4  # along y: stem and arm 4.0, the opening 5.0 at least
+    reach: float = 1.8  # the pocket's depth, about (user, Dec 22)
+    stem: float = 2.4  # along y: stem and arm 4.2, the opening 5.0 at least
 
     @property
     def mark(self) -> str:
@@ -52,9 +53,8 @@ class HookSample:
     def profile(self) -> Face:
         """Its outline in the print's XY (see the module docstring)."""
         s, f, a, r = self.stem, self.floor, self.arm, self.reach
-        pts = ((-s - HANDLE_FRONT, -HANDLE_DEPTH), (HANDLE_REAR, -HANDLE_DEPTH), (HANDLE_REAR, 0), (r, 0), (r, f), (r, f + a),
+        pts = ((-s - HANDLE_FRONT, -HANDLE_DEPTH), (HANDLE_REAR, -HANDLE_DEPTH), (HANDLE_REAR, 0), (0, 0), (0, f), (r, f), (r, f + a),
                (-s, f + a), (-s, 0), (-s - HANDLE_FRONT, 0))  # fmt: skip
-        pts = tuple(p for k, p in enumerate(pts) if p != pts[k - 1])
         return Face(Wire.make_polygon([(u, v, 0) for u, v in pts], close=True))
 
     def printed(self) -> Part:

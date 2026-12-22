@@ -5,8 +5,8 @@ import math
 from build123d import Pos
 
 from rethink_case.case import BAR_GAP, BarSpec
-from rethink_case.clearance import BOARD, KEYBOARD
-from rethink_case.features.common import _along, _block, _board_edge, _extruded, _grown, _knob, _placed, _through_y, _turned_bounds, _xz_plate
+from rethink_case.clearance import BOARD
+from rethink_case.features.common import _along, _board_edge, _extruded, _grown, _knob, _placed, _rear_strip, _through_y, _turned_bounds, _xz_plate
 from rethink_case.features.dims import Dims
 from rethink_case.keyboard import Prism, box, rounded
 from rethink_case.logo import Logo, logo_faces
@@ -33,9 +33,8 @@ def control_board_top_panel(dims: Dims, kb, bay, rear: float, x0: float, x1: flo
 
     top, part = kb.spec.lip_top, bay.part
     z0 = top - dims.top_panel
-    strip = _block(kb, "rear strip")
     # dims.top_land behind the rear strip's room (user, Dec 13: the lip in front of the panel stood on 0.1 of case), its pocket
-    y0 = max(y for _, y in strip.points) + KEYBOARD.side + dims.top_land + BAR_GAP  # its pocket BAR_GAP bigger
+    y0 = _rear_strip(kb)[1] + dims.top_land + BAR_GAP  # its pocket BAR_GAP bigger
     y1 = rear - dims.panel_edge - dims.panel_inset - dims.top_wall
     yc = (y0 + y1) / 2
     leds = [(bay.at * part.datums[f"led_{i}"]).position for i in range(1, 5)]

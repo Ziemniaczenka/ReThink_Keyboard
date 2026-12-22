@@ -6,7 +6,7 @@ from rethink_case.features.common import _block
 from rethink_case.moves import Slide
 
 
-def front_profile(kb, corner: float, palm: float, front: float, steep: float, ease: float, chamfer: float, round: float, edge: float) -> Profile:
+def front_profile(kb, corner: float, palm: float, front: float, steep: float, ease: float, chamfer: float, round: float, edge: float, steps: tuple = ()) -> Profile:
     """The palm rest from the keyboard opening's front edge (its room's: KEYBOARD.side out), stretch by stretch
     (the left keys, the TrackPoint buttons, the right keys, the arrows); the sides and their chamfer from the
     stretches to halfway to the rear lip; from there the rim: the opening's outline at the case's top, where the
@@ -14,7 +14,7 @@ def front_profile(kb, corner: float, palm: float, front: float, steep: float, ea
     their rear 1.5 back), the lip, the top bar's notch (its overhang's room, 1.5 back). Its corners round as the
     keyboard's (`corner`), but the notch's rear ones: the top bar's corners aren't known to be round. The notch's
     rear wall is only as tall as from the case's top to its tongue's (under the top bar's overhang): its chamfer
-    no deeper."""
+    no deeper. Without a top bar (the E480) the rim runs straight along the lip. `steps`: Profile.steps."""
     opening = next(r for r in kb.spec.room if r.name == "open over the keys")
     pts = list(opening.points)
     s = KEYBOARD.side
@@ -27,13 +27,15 @@ def front_profile(kb, corner: float, palm: float, front: float, steep: float, ea
     sides = max(x for x, _ in pts) + s
     back = sum(m.vector[1] for m in kb.spec.removal if isinstance(m, Slide))  # the way out's slide back
     lip = max(y for _, y in _block(kb, "keys").points) + s + back
-    bar = _block(kb, "top bar: overhang").points
-    nx0, nx1, ny = min(x for x, _ in bar) - s, max(x for x, _ in bar) + s, max(y for _, y in bar) + s + back
     rear = (max(starts[0][2], starts[-1][2]) + lip) / 2.0
-    tongue = next(e for e in kb.spec.extras if e.name == "play over the tongue").z0 - KEYBOARD.floor  # its top
-    notch = min(chamfer, kb.spec.lip_top - tongue)  # the notch's rear wall stands on the tongue: no deeper
-    rim = ((-sides, rear, 0.0), (-sides, lip, corner), (nx0, lip, corner), (nx0, ny, 0.0, notch), (nx1, ny, 0.0), (nx1, lip, corner),
-           (sides, lip, corner), (sides, rear, 0.0))  # fmt: skip
+    notched: tuple[tuple[float, ...], ...] = ()
+    if any(b.name == "top bar: overhang" for b in kb.spec.blocks):
+        bar = _block(kb, "top bar: overhang").points
+        nx0, nx1, ny = min(x for x, _ in bar) - s, max(x for x, _ in bar) + s, max(y for _, y in bar) + s + back
+        tongue = next(e for e in kb.spec.extras if e.name == "play over the tongue").z0 - KEYBOARD.floor  # its top
+        notch = min(chamfer, kb.spec.lip_top - tongue)  # the notch's rear wall stands on the tongue: no deeper
+        notched = ((nx0, lip, corner), (nx0, ny, 0.0, notch), (nx1, ny, 0.0), (nx1, lip, corner))
+    rim = ((-sides, rear, 0.0), (-sides, lip, corner), *notched, (sides, lip, corner), (sides, rear, 0.0))
     plate = _block(kb, "plate")
     return Profile(tuple(starts), sides, rear, rim, palm=palm, front=front, steep=steep, ease=ease, chamfer=chamfer, corner=corner,
-                   round=round, ledge=plate.z1, edge=edge)
+                   round=round, ledge=plate.z1, edge=edge, steps=steps)

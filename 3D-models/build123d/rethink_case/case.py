@@ -231,6 +231,9 @@ class Profile:
     chamfer: float = 1.0  # 45°: its top edge this far out of the opening's sides, its foot as far into the palm rest
     # past them as the palm rest is lower than the chamfer's depth beside the keyboard
     corner: float = 1.0  # the radius of the front edge's corners seen from above (the room's: the keyboard's own)
+    steps: tuple = ()  # the same for each step between two stretches, left to right: a radius, or one for each of its two
+    # corners (0: sharp, the case's own corner only: a sharp corner of the opening needs a small one, or OCCT's cut of the
+    # whole case silently does nothing: the E480's, Dec 22); default: `corner` at all of them
     round: float = 0.5  # the level edge where the palm rest meets the opening rounded (user, Dec 18: all along; 0: not)
     ledge: float = 2.3  # the opening's walls stand on this (the plate's top)
     edge: float = 1.0  # the fillet along the outer top edges, the rear one too (0: none). The top panel's
@@ -352,8 +355,10 @@ class Profile:
         if self.round:
             q, z, h = self.round, top - self.palm, 1.0 - math.sqrt(0.5)
             pts = [(-(self.sides - self.corner), self.starts[0][2], 0.0)]
-            for (_, x1, y), (_, _, y1) in zip(self.starts, self.starts[1:]):
-                pts += [(x1, y, self.corner), (x1, y1, self.corner)]
+            steps = self.steps or (self.corner,) * (len(self.starts) - 1)
+            for (_, x1, y), (_, _, y1), r in zip(self.starts, self.starts[1:], steps):
+                r0, r1 = r if isinstance(r, tuple) else (r, r)
+                pts += [(x1, y, r0), (x1, y1, r1)]
             pts.append((self.sides - self.corner, self.starts[-1][2], 0.0))
             arc = (q * h, z - q * h)  # the round's middle: the quarter circle round (q, z - q)
             found += _along(tuple(pts), False, lambda e, i: [(-e, z - q, None), (0.0, z - q, arc), (q, z, None), (q, z + 1.0, None), (-e, z + 1.0, None)])
@@ -376,6 +381,7 @@ class CaseSpec:
     # default: this one): the flat case's, so a bar is the same at every angle, only its sockets turn (user, Dec 13)
     sharp: tuple[Prism, ...] = ()  # places (in K) where the edges stay sharp: no corner or rim round in them (user,
     # Dec 16: a ledge's round not wanted)
+    fills: tuple[Prism, ...] = ()  # case put back after everything is cut (in K): lips over a board's edge (the E480's AB)
 
 
 @dataclass
@@ -463,6 +469,8 @@ class Case:
         for bar in self.spec.bars:  # its pocket's floor
             if bar.floor:
                 found[bar.key] = min(low(_prism(b)) for b in bar.blocks) - floor
+        for k, hole in enumerate(self.keyboard.insert_negatives(), 1):
+            found[f"insert {k}"] = low(hole) - floor
         screw = self.keyboard.spec.screw
         for k, place in enumerate(self.keyboard.screw_places(), 1):
             head = place * Pos(0, 0, -screw.sink) * screw.body()  # the head with the sink under it
@@ -581,7 +589,13 @@ class Case:
         cuts += [*self.bar_pockets.values(), *(_solid(p) for bar in self.spec.bars for p in (*bar.pry, *bar.room))]
         cuts += [_solid(c) for _, c in self.spec.cuts]
         cuts += self.spec.profile.opening(self.top) if self.spec.profile else []
-        return Part((self.block - cuts).clean().wrapped)
+        cuts += self.keyboard.insert_negatives(above=1.0)
+        body = Part((self.block - cuts).clean().wrapped)
+        biggest = max(self.rooms.values(), key=lambda r: r.volume)
+        if (left := body & biggest) is not None and left.volume > 1.0:  # OCCT can give the block back uncut, "valid" (the E480, Dec 22)
+            raise ValueError(f"{self.spec.name}: the cut failed: {left.volume:.0f} mm3 of case left in the biggest room")
+        fills = [*self.keyboard.fills(), *(_prism(f) for f in self.spec.fills)]  # the case in the keyboard's notches, the boards' lips
+        return Part((body + fills).clean().wrapped) if fills else body
 
     @cached_property
     def body(self) -> Part:
@@ -799,9 +813,10 @@ class Case:
         return found
 
     # --- Legs (legs.py)
-    def _under(self, x: float, y: float) -> Plane:
-        """The underside's frame at (x, y) in K: z up from the desk, x along K's X."""
-        return Plane((x, y, self.bottom_z(x, y)), x_dir=(1, 0, 0), z_dir=self.frames.desk_up)
+    def _under(self, x: float, y: float, turn: float = 0.0) -> Plane:
+        """The underside's frame at (x, y) in K: z up from the desk, x along K's X (or turned `turn` degrees from it)."""
+        flat = Plane((x, y, self.bottom_z(x, y)), x_dir=(1, 0, 0), z_dir=self.frames.desk_up)
+        return flat.rotated((0, 0, turn)) if turn else flat
 
     @cached_property
     def leg_frames(self) -> dict[str, Plane]:
@@ -809,7 +824,7 @@ class Case:
         "strip, rear 1", ..., "leg 1", ...): the front strips `inset` behind the front face."""
         legs, y0 = self.spec.legs, self.extent[2]
         found = {f"strip, front {k}": self._under(x, y0 + legs.inset) for k, x in enumerate(legs.front, 1)}
-        found |= {f"strip, rear {k}": self._under(x, y) for k, (x, y) in enumerate(legs.rear, 1)}
+        found |= {f"strip, rear {k}": self._under(*at) for k, at in enumerate(legs.rear, 1)}
         return found | {f"leg {k}": self._under(x, y) for k, (x, y) in enumerate(legs.folding, 1)}
 
     @cached_property
@@ -832,6 +847,17 @@ class Case:
         pose = leg.pose(leg.open_angle if open else 0.0)
         body, cap = leg.plain() if plain else leg.body(), leg.cap_part()
         return {name: (Part((u.location * pose * body).wrapped), Part((u.location * pose * cap).wrapped)) for name, u in self.leg_frames.items() if name.startswith("leg")}
+
+    def legs_in_the_way(self) -> dict[tuple[str, str], float]:
+        """(a strip's or a leg's negative, a room, a bar's pocket or a snap fit's socket) -> the volume they share (mm³):
+        the slot opens into it, a hole through the floor (the E480's USB-C, Dec 22). Empty: none does."""
+        others = {**{f"room: {k}": r for k, r in self.rooms.items()}, **{f"pocket: {k}": p for k, p in self.bar_pockets.items()}}
+        others |= {f"socket: {k} {i}": s for k in self.snaps for i, s in enumerate(self._sockets(k), 1)}
+        found = {}
+        for (name, leg), (other, shape) in product(self.legs_negatives.items(), others.items()):
+            if _boxes_meet(leg.bounding_box(), shape.bounding_box(), 0.0) and (common := leg & shape) is not None and common.volume > 1e-3:
+                found[(name, other)] = common.volume
+        return found
 
     def leg_tilt(self) -> float:
         """Degrees the case leans back on the desk with its legs open: on the front strips' and the caps' lowest
@@ -937,6 +963,7 @@ class Case:
         found = {f"room: {k}": v for k, v in self.rooms.items()}
         found |= {f"layer: {layer.under} / {layer.over}": layer.solid for layer in self.layers}
         found |= {f"screw hole {k}": h for k, h in enumerate(self.screw_holes, 1)}
+        found |= {f"insert hole {k}": h for k, h in enumerate(self.keyboard.insert_negatives(above=1.0), 1)}
         found |= {f"pocket: {k}": v for k, v in self.bar_pockets.items()}
         found |= {f"{bar.key}: {getattr(p, 'name', None) or f'room {k}'}": _solid(p) for bar in self.spec.bars for k, p in enumerate((*bar.pry, *bar.room), 1)}
         found |= {f"cut: {name}": _solid(c) for name, c in self.spec.cuts}

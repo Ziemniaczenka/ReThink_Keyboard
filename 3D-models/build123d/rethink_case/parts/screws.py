@@ -55,8 +55,9 @@ class HeatSetInsert:
     """A heat-set insert, pressed in with a soldering iron, flush with the case's face. Its own frame: the top face
     at z = 0, Z up, the insert below it.
 
-        negative()  the hole: `hole` wide (the guide goes in by hand, the knurls melt into the wall), `below` deeper
-                    than the insert (room for the plastic it pushes down), and `above` mm up out of the face
+        negative()  the hole: `hole` wide (the guide goes in by hand, the knurls melt into the wall), as deep as the
+                    insert (user, Dec 22: it stops on the hole's floor flush with the face: the screw reaches only 1 mm
+                    in; `below` deeper till then, 0.6), and `above` mm up out of the face
     """
 
     name: str
@@ -65,7 +66,7 @@ class HeatSetInsert:
     guide: float  # d: the smooth end that goes in first
     length: float  # L
     hole: float  # the hole's diameter, as modeled (PETG prints holes a little smaller): the insert coupon picks it
-    below: float = 0.6
+    below: float = 0.0  # the hole this much deeper than the insert
 
     def body(self) -> Part:
         """The insert, simplified (a tube as wide as its knurls)."""

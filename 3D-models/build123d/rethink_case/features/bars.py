@@ -6,7 +6,7 @@ from build123d import Axis, Pos
 
 from rethink_case.case import BAR_GAP, BarSpec
 from rethink_case.clearance import BOARD, KEYBOARD
-from rethink_case.features.common import _block, _ffc_way, _finger, _open_over, _placed, _with_hooks
+from rethink_case.features.common import _block, _ffc_way, _finger, _open_over, _placed, _rear_strip, _with_hooks
 from rethink_case.features.dims import Dims
 from rethink_case.keyboard import Prism, box, filleted, rounded
 from rethink_case.moves import Move, Slide, Turn
@@ -71,7 +71,7 @@ def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: fl
     top = base + dims.bar
     back = b.min.Y - BOARD.side  # the rib's back: the board's room's front
     front = back - dims.cb_bar_depth
-    strip = _block(kb, "rear strip").z0 - KEYBOARD.floor  # the case's top there
+    strip, _ = _rear_strip(kb)  # the case's top there
     (lx, left_y), rx = left, room.max.X + dims.socket_clear + dims.socket_half
     x0, x1 = lx - dims.pin_tab, rx + dims.pin_tab
     tip = b.min.Y + dims.hook_lip

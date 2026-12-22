@@ -41,6 +41,7 @@ def preview(case: Case, bars: bool = True, legs_open: bool = True, rooms: bool =
     print(f"built in {time.time() - start:.0f} s: {len(body.faces())} faces, {body.volume / 1000:.0f} cm3")
     rows = [(body, "case", "khaki", 1)]
     rows += [(shape, name, PART_COLORS.get(name, "black"), 1) for name, shape in case.parts().items()]
+    rows += [(i, f"insert {k}", "gold", 1) for k, i in enumerate(case.keyboard.inserts(), 1)]
     if bars:
         rows += [(bar, name, "sandybrown", 1) for name, bar in case.bars.items()]  # "control board: bar", ...
         rows += [(w, f"{name}: windows", "lightcyan", 0.8) for name, w in case.windows.items()]
@@ -128,6 +129,7 @@ def check(case: Case, leg_tilt: float | None = None) -> None:
     print("bars touching the case or a part at rest, or each other (without the snaps' pins):", case.bars_touching() or "none")
     print("bars that can't be lifted out (the ones that should):", case.bars_stuck() or "none")
     if case.spec.legs:
+        print("strips and legs opening into a room or a socket:", case.legs_in_the_way() or "none")
         print(f"legs open: the case leans back {case.leg_tilt():.2f}°" + (f" (asked {leg_tilt:g}°)" if leg_tilt is not None else ""))
     print("notes:", case.notes or "none")
     ok, size = fits(body, case.frames.kb_to_print, H2D)
@@ -296,7 +298,7 @@ def assembly_movie(dims: Dims, case: Case, label: str):
         bar("control board: switch slider"),
         bar("control board: rear panel", pivot=(x0, case.extent[3] - dims.rear_panel, hs), axis="z"),
         bar("control board: top panel", pivot=(x0, top_panel.center().Y, case.top - dims.top_panel + dims.top_tongue[1]), axis="y"),
-        *(bar(name) for name in ("control board: bar", "battery: envelope", "battery: bar", "adapter board: bar")),
+        *(bar(name) for name in ("control board: bar", "battery: envelope", "battery: bar", "adapter board: bar") if name in case.bars),
     )
     kb = case.keyboard
     back, turn = kb.spec.removal  # its way out: back, then the front up about an axis along X
@@ -322,14 +324,19 @@ def assembly_movie(dims: Dims, case: Case, label: str):
     movie.step("the control board's bar: pressed onto its pins", {"control board: bar": down})
     cell = way_in(bays["battery"].removal)
     movie.step("the battery in its envelope: down, back into its hole (its cable into the CB)", {"battery": cell, "battery: envelope": cell})
-    movie.step("the battery's bar", {"battery: bar": down})
-    movie.step("the adapter board: its rear edge up, its front under the palm rest, down, forward into its place", {"adapter board": way_in(bays["adapter board"].removal)})
-    movie.step("the adapter board's bar", {"adapter board: bar": down})
+    if "adapter board: bar" in case.bars:
+        movie.step("the battery's bar", {"battery: bar": down})
+        movie.step("the adapter board: its rear edge up, its front under the palm rest, down, forward into its place", {"adapter board": way_in(bays["adapter board"].removal)})
+        movie.step("the adapter board's bar", {"adapter board: bar": down})
+    else:  # one bar for both (features/under_plate.py)
+        movie.step("the adapter board: down, forward under its lips", {"adapter board": way_in(bays["adapter board"].removal)})
+        movie.step("the battery's and the adapter board's bar", {"battery: bar": down})
     a, b = math.radians(abs(tilt)), Vector(*back.vector)
     out = Vector(0, -30 * math.cos(a), 30 * math.sin(a))  # in its own tilted plane: forward and up
     keyboard_way = [Pose(tuple(b + out + Vector(0, 0, 25)), tilt), Pose(tuple(b + out), tilt), Pose(tuple(b), tilt), Pose(tuple(b)), Pose()]
     movie.step("the keyboard: tilted, its rear under the rear lip, dropped flat, slid forward", {"keyboard": keyboard_way})
-    movie.step("its screws, from below", {name: [Pose((0, 0, -15)), Pose()] for name in screws})
+    if screws:
+        movie.step("its screws, from below", {name: [Pose((0, 0, -15)), Pose()] for name in screws})
     if strips:
         movie.step("the strips: bowed, both tabs in, pressed flat", {name: [Pose((0, 0, -10)), Pose()] for name in strips})
     if legs:

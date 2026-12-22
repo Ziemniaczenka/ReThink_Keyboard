@@ -9,14 +9,16 @@ keyboard frame K (keyboard.py): x from the plate's left edge here, moved to the 
     keys        1.5 over the plate (to 4.5: the case's top round it is as high), 3.3 from the rear edge (the case's
                 rear lip over it), KEYS_IN from the other edges
     front       a ledge (0.6 out, 0.6 thick, its top 1.3 under the plate's top) along the left part, the middle and the
-                arrows, not on the island, 2 short of both ends; 5 tabs (8 wide, 1.8 out, 1.0 thick, its top 1.3
+                arrows, not on the island, 2 short of both ends; at the arrows' left end it runs out into the plate's
+                round (user, Dec 22: "gradually fillets with the main fillet, maybe 2.6": R2.6, ending where the
+                plate's R2 ends); 5 tabs (8 wide, 1.8 out, 1.0 thick, its top 1.3
                 under the plate's top, the front corners chamfered 1): both slide under the case's front lip
     sides       an L-shaped notch in each side at 66 from the rear (y -66, both sides: 49 over the left front corner,
                 56 over the arrows'): 0.9 in, open at the bottom, 3.5 wide (+Y) up to 1.3, 5.6 wide from 1.3 to 2.2.
                 The case has a hook in each: what of the notch stays free where the keyboard sits and SLIDE back,
-                less the gaps (_hooks(); added after the pocket: solidsweep can't turn the notched plate). An arm
-                over the plate's step, so the way in ends with a slide forward of at least 5.6 - 3.5 = 2.1 (SLIDE).
-                Small (stem 0.8 x 0.75, arm 0.55 thick, 2.9 long): it only keeps the sides from lifting
+                less the gaps (_hooks(); added after the pocket). It drops in through the 3.5 opening, then SLIDE takes
+                its arm over the plate's step: 1.65 of it with the 1.8 slide (stem 1.4 x 0.75, arm 0.55 thick, 3.2
+                long). Small: it only keeps the sides from lifting
     island      the TrackPoint buttons' plate, 17 deep under the plate's front edge, x 79.5..179.5: 1.0 thinner (its
                 underside at 1.0); round each of its 2 screws (82 apart, 9 in from its sides, 7.5 from its front) a
                 recess Ø5.6 0.6 deep (its underside at 1.6). The screws (M2, captive) come down from the top through
@@ -24,7 +26,7 @@ keyboard frame K (keyboard.py): x from the plate's left edge here, moved to the 
                 thin and springy: it rides up 0.55 over the bosses on the way in and drops over them (the user,
                 Dec 21): its underside is a flex block (room where it sits only, not swept)
     underneath  the TrackPoint (two steps, 1.0 deep, the cables over it in that): 32 wide from 60 to 86 from the
-                rear, 45 wide from 86 to the island, both with their right edge 142 from the plate's right edge;
+                rear, 45 wide from 86 to the island (user, Dec 22: 86 is right), both with their right edge 142 from the plate's right edge;
                 the cables (0.5, MARGIN round them): a strip 102..116 from the right edge (4..110 from the rear),
                 across from 82 from the right edge to the TrackPoint (89..104), and to the left of the TrackPoint from
                 13 from the left edge (77 from the rear to the front edge: a bounding box). Their tails go to the
@@ -33,11 +35,11 @@ keyboard frame K (keyboard.py): x from the plate's left edge here, moved to the 
                 SLIDE forward: the tabs and the ledge under the front lip, the side notches over the case's hooks,
                 the island's recesses over the bosses; screwed from above. The way out: back SLIDE, then the front up
                 (TILT) about PIVOT, just behind the plate's rear edge and over the keys. Then out in its own plane.
-    corners     the plate's are swept sharp (solidsweep can't turn its rounds): the case's rounds at its front corners
-                are added back after the pocket (fills), as the side hooks are; the body has its rounds (notches)
+    corners     the front ones and the one beside the arrows are true rounds, swept (user, Dec 22: a fillet, not a
+                chamfer). The rear ones are swept sharp: the case is square there, and with them rounded solidsweep
+                0.2.0 finds no solid for the turn; the body has its rounds (notches)
     not here    the rear edge's 3 holes (12.5 wide, 1.2 high, 2.3 deep, centred 20 and 65 from the left, 20 from the
-                right): they'd take tongues from the case only with a slide shorter than 2.3, and the side hooks
-                need 2.1 + gaps; the hook holes in the underside (features/hooks.py: samples to find their size)
+                right): a tongue would stay only 0.35 in them (2.3 less the slide and the gap); the hook holes in the underside (features/hooks.py: samples to find their size)
 
 Cells: Setup → The keyboard → Preview → Check → Fit gauge → Way in. All but the first two run only when you run THIS
 file.
@@ -76,8 +78,8 @@ CORNER = 2.0  # the plate's corners seen from above, but at the island
 NOTCH = (-66.0, 0.9, ((1.3, 3.5), (2.2, 5.6)))  # the side notches: y of their front, depth (x), (top, width +Y) per step
 LEDGE = (0.6, 0.6, 1.3, 2.0)  # the front ledge: out, thick, its top under the plate's top; short of both ends by
 TAB = (8.0, 1.8, 1.0, 1.3, 1.0)  # the front tabs: wide, out, thick, its top under the plate's top, the corners' chamfer
-TABS = (14.0, 59.0, WIDTH - 92.0, WIDTH - 59.0, WIDTH - 14.0)  # their middles, x from the left edge (user: 14, 59 from the
-# left; 14, 59, 92 from the right)
+TABS = (14.0, 59.0, WIDTH - 92.0, WIDTH - 60.0, WIDTH - 14.0)  # their middles, x from the left edge (user: 14, 59 from the
+# left; 14, 60, 92 from the right; Dec 22: 60, it was 59)
 ISLAND_UNDER = 1.0  # the island's underside
 SCREWS = ((ISLAND_X[0] + 9.0, ISLAND_FRONT + 7.5), (ISLAND_X[1] - 9.0, ISLAND_FRONT + 7.5))  # 82 apart
 RECESS = (5.6, 1.6)  # round each screw under the island: Ø, its underside (0.6 over the island's)
@@ -91,12 +93,13 @@ CABLES = (  # x0, x1, y0, y1 as measured
     ("across to the TrackPoint", TRACKPOINT_RIGHT, WIDTH - 82.0, -104.0, -89.0),
     ("to the left edge", 13.0, TRACKPOINT_RIGHT - TRACKPOINT[1][0], FRONT, -77.0),  # a bounding box (user)
 )
-SLIDE = 2.4  # the last move in: forward, 2.1 for the side hooks (5.6 - 3.5) and both gaps. TO CHECK with the fit gauge
+SLIDE = 1.8  # the last move in: forward (user, Dec 22: about 1.8, the hooks under the keyboard will decide; 2.4 till then: the
+# side hooks don't need all of their notch's 2.1 step)
 TILT = 5.0  # degrees, the front up on the way out (as the T420's)
 PIVOT = (SLIDE + KEYBOARD.side + 0.05, KEYS + 0.5)  # y, z of the turn's axis (along X), the keyboard pushed back: just
 # behind the plate's rear edge (its room's), over the keys: the rear goes forward, not back into the case's wall; the
-# plate under the rear lip rises at most 0.29 (the lip's underside sloped that much). solidsweep found no solid for the
-# axis over the keys' rear edge (the plate under the lip would go down) nor at the keys' height (Dec 21)
+# plate under the rear lip rises at most 0.29 (the lip's underside sloped that much). solidsweep 0.2.0 finds no solid for
+# an axis over the plate itself (the plate under the lip would go down)
 
 
 def _x(points):  # x from the left edge -> x from the middle
@@ -107,35 +110,22 @@ def _box(name, x0, y0, x1, y1, z0, z1):  # x from the left edge
     return box(name, x0 - WIDTH / 2, y0, x1 - WIDTH / 2, y1, z0, z1)
 
 
-def _inner_corner():
-    """The plate's inside corner beside the arrows (ARROWS_X, FRONT), rounded CORNER: cut straight across from where
-    the round starts to where it ends. More plate than the round (its room no tighter), and solidsweep can't turn
-    the round (Dec 21: it found two faces touching there)."""
-    return [((ARROWS_X, FRONT - CORNER), 0), ((ARROWS_X - CORNER, FRONT), 0)]
+def _round(reflex: bool = False) -> float:
+    """A front corner's radius in the model: its room's (KEYBOARD.side out) is then CORNER, the outer corners' and the
+    inside one's alike (as the T420's: more plate than the real one either way)."""
+    return CORNER + KEYBOARD.side if reflex else CORNER - KEYBOARD.side
 
 
-def _outline():
-    """The plate without the island: its points and their radii (as the room over the keys: the plate's own
-    corners are sharp, _corners() rounds them)."""
-    r = CORNER
-    pts = [((0, 0), r), ((WIDTH, 0), r), ((WIDTH, ARROWS_FRONT), r), ((ARROWS_X, ARROWS_FRONT), r), *_inner_corner(), ((0, FRONT), r)]
-    return _x([p for p, _ in pts]), tuple(r for _, r in pts)
+def _plate() -> Prism:
+    """The plate without the island: its front corners round, the rear ones sharp (_rear_corners(); see `corners` above)."""
+    pts = [((0, 0), 0), ((WIDTH, 0), 0), ((WIDTH, ARROWS_FRONT), _round()), ((ARROWS_X, ARROWS_FRONT), _round()),
+           ((ARROWS_X, FRONT), _round(reflex=True)), ((0, FRONT), _round())]  # fmt: skip
+    return filleted("plate", _x([p for p, _ in pts]), 0.0, PLATE, tuple(r for _, r in pts))
 
 
-CORNERS = (  # the plate's outer corners (x, y from the left and rear edges), which way the plate is from them, shown
-    (0.0, 0.0, 1, -1, False), (WIDTH, 0.0, -1, -1, False),  # the rear ones: under the case, its walls square there
-    (0.0, FRONT, 1, 1, True), (ARROWS_X, ARROWS_FRONT, 1, 1, True), (WIDTH, ARROWS_FRONT, -1, 1, True),  # the front ones
-)
-
-
-def _corners(room: bool) -> tuple[Prism, ...]:
-    """What the rounds take off the plate's corners (room=False: from the body), or the case to add back round them
-    (room=True: the front ones, their room's gap round the round, from under the plate to its gap over it)."""
-    g = KEYBOARD
-    if not room:
-        return tuple(corner(f"corner {k}", x - WIDTH / 2, y, sx, sy, CORNER, -1.0, PLATE + 1.0) for k, (x, y, sx, sy, _) in enumerate(CORNERS, 1))
-    return tuple(corner(f"round at corner {k}", x - WIDTH / 2, y, sx, sy, CORNER, -g.floor, PLATE + g.ceiling, grow=g.side)
-                 for k, (x, y, sx, sy, front) in enumerate(CORNERS, 1) if front)  # fmt: skip
+def _rear_corners() -> tuple[Prism, ...]:
+    """What the rounds take off the plate's rear corners: from the body only."""
+    return tuple(corner(f"corner {k}", x - WIDTH / 2, 0.0, sx, -1, CORNER, -1.0, PLATE + 1.0) for k, (x, sx) in enumerate(((0.0, 1), (WIDTH, -1)), 1))
 
 
 def _notches() -> tuple[Prism, ...]:
@@ -151,14 +141,16 @@ def _notches() -> tuple[Prism, ...]:
 def _hooks() -> tuple[Prism, ...]:
     """The case's hooks in the side notches: what of each notch stays free where the keyboard sits and SLIDE back,
     less the gaps (KEYBOARD: side 0.15 to the plate, its ceiling's over the plate's step, its floor's under the notch's
-    top), into the wall by 0.5: a stem from the ledge under the plate and an arm over the plate's step."""
+    top), into the wall by 0.5: a stem from the ledge under the plate and an arm over the plate's step, no longer than
+    what goes down through the notch's opening with the keyboard pushed back."""
     y, d, ((low, w_low), (top, w_top)) = NOTCH
     g = KEYBOARD
     y0 = y + SLIDE + g.side  # the free part's front, the keyboard pushed back
+    y1 = y + min(w_top, SLIDE + w_low) - g.side  # the arm's end: the notch's, or the opening's pushed back
     out = []
     for side, (x0, x1) in (("left", (-0.5, d - g.side)), ("right", (WIDTH - d + g.side, WIDTH + 0.5))):
         out.append(_box(f"{side} hook: stem", x0, y0, x1, y + w_low - g.side, -g.floor - 0.5, top - g.floor))
-        out.append(_box(f"{side} hook: arm", x0, y0, x1, y + w_top - g.side, low + g.ceiling, top - g.floor))
+        out.append(_box(f"{side} hook: arm", x0, y0, x1, y1, low + g.ceiling, top - g.floor))
     return tuple(out)
 
 
@@ -166,9 +158,13 @@ def _front() -> tuple[Prism, ...]:
     """The ledge and the tabs on the front edge (each from 0.5 inside the plate: one solid with it)."""
     out, thick, under, short = LEDGE
     top = PLATE - under
-    ledges = ((short, ISLAND_X[0], FRONT), (ISLAND_X[1], ARROWS_X - CORNER, FRONT), (ARROWS_X + CORNER, WIDTH - short, ARROWS_FRONT))  # not
-    # on the corners' rounds (TO CHECK at the arrows' left end)
+    ledges = ((short, ISLAND_X[0], FRONT), (ISLAND_X[1], ARROWS_X - CORNER, FRONT))  # not on the inside corner's round
     ledge = [_box(f"front ledge {k}", x0, y - out, x1, y + 0.5, top - thick, top) for k, (x0, x1, y) in enumerate(ledges, 1)]
+    # the arrows': its left end runs out into the plate's round (user, Dec 22: about R2.6): both end at the same height.
+    # 0.05 off the plate's side: leaving it at one point in one direction, the two rounds' gap starts at nothing, and the
+    # 3MF's mesh isn't closed there
+    x0, x1, y0, y1 = ARROWS_X + 0.05, WIDTH - short, ARROWS_FRONT - out, ARROWS_FRONT + CORNER + 1.0
+    ledge.append(filleted("front ledge 3", _x(((x0, y0), (x1, y0), (x1, y1), (x0, y1))), top - thick, top, (_round() + out, 0.0, 0.0, 0.0)))
     w, length, thick, under, c = TAB
     tabs = []
     for k, x in enumerate(TABS, 1):
@@ -194,8 +190,8 @@ def _cables() -> tuple[Prism, ...]:
 
 def _open_over_keys() -> Prism:
     """The plate's outline with the island, from the keys' rear forward: nothing of the case over it."""
-    (x0, x1), r = ISLAND_X, CORNER
-    pts = (((0, -KEYS_REAR), 0), ((WIDTH, -KEYS_REAR), 0), ((WIDTH, ARROWS_FRONT), r), ((ARROWS_X, ARROWS_FRONT), r), *_inner_corner(),
+    (x0, x1), r = ISLAND_X, _round()
+    pts = (((0, -KEYS_REAR), 0), ((WIDTH, -KEYS_REAR), 0), ((WIDTH, ARROWS_FRONT), r), ((ARROWS_X, ARROWS_FRONT), r), ((ARROWS_X, FRONT), _round(reflex=True)),
            ((x1, FRONT), 0), ((x1, ISLAND_FRONT), 0), ((x0, ISLAND_FRONT), 0), ((x0, FRONT), 0), ((0, FRONT), r))  # fmt: skip
     return filleted("open over the keys", _x([p for p, _ in pts]), PLATE, OPEN, tuple(r for _, r in pts))
 
@@ -210,7 +206,7 @@ TP = TRACKPOINT_RIGHT
 E480 = KeyboardSpec(
     name="ThinkPad E480",
     blocks=(
-        Prism("plate", _outline()[0], 0.0, PLATE),
+        _plate(),
         *_front(),
         _box("island", ISLAND_X[0], ISLAND_FRONT, ISLAND_X[1], FRONT + 0.5, RECESS[1], PLATE),
         Prism("keys", _x(KEY_OUTLINE), PLATE, KEYS),
@@ -222,10 +218,10 @@ E480 = KeyboardSpec(
     room=(_open_over_keys(),),
     inserts=tuple((x - WIDTH / 2, y, RECESS[1] - KEYBOARD.floor) for x, y in SCREWS),  # the bosses' tops: under the recesses
     insert=M2_INSERT_4,
-    notches=(*_notches(), *_corners(room=False)),
-    fills=(*_hooks(), *_corners(room=True)),
+    notches=(*_notches(), *_rear_corners()),
+    fills=_hooks(),
     removal=(Slide((0, SLIDE, 0)), Turn(Axis((0, *PIVOT), (-1, 0, 0)), TILT)),
-    source="measured by the user, Dec 21, 2026 (reference/ReThink_E480.txt): TO CHECK with the fit gauge",
+    source="measured by the user, Dec 21 and 22, 2026 (reference/ReThink_E480.txt): TO CHECK with the fit gauge",
 )
 
 

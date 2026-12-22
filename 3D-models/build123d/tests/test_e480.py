@@ -1,12 +1,12 @@
-"""The E480: its keyboard (body, pocket, fit gauge, side hooks, inserts), the hook samples, the insert coupon, the layout."""
+"""The E480: its keyboard (body, pocket, fit gauge, side hooks, inserts), the hook samples, the insert coupons, the case."""
 
 from dataclasses import replace
 
 import pytest
-from build123d import Box, Compound, Pos, Vector
+from build123d import Box, Compound, Mesher, Pos, Vector
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Check
 
-from rethink_case.checks import fits, problems
+from rethink_case.checks import fits, overlaps, problems
 from rethink_case.keyboard import Keyboard
 from rethink_case.keyboards.e480_keyboard import E480, NOTCH, SCREWS, SLIDE, TABS, TILT, WIDTH, e480
 from rethink_case.moves import Turn
@@ -52,6 +52,11 @@ def lowest(shape, x, y, z0, z1):
 def no_self_intersection(shape) -> bool:
     """BRepAlgoAPI_Check's self-intersection part only: its small-edge part aborts on engraved text (any font, Dec 21)."""
     return BRepAlgoAPI_Check(shape.wrapped, True, False).IsValid()
+
+
+def test_e480_gauge_mesh(gauge):
+    """The 3MF can be written: two rounds leaving a wall at one point in one direction left its mesh open (Dec 22)."""
+    Mesher().add_shape(gauge, 0.001, 0.1)  # raises when the mesh isn't closed
 
 
 def test_e480_body(kb):
@@ -100,12 +105,28 @@ def test_e480_side_hooks(gauge):
 def test_e480_lips(gauge):
     """The rear lip over the plate's rear edge (its underside sloped: the front comes up on the way out), the front
     lip over the tabs and the ledge."""
-    assert inside(gauge, (0, -0.5, 4.2)) and outside(gauge, (0, -1.2, 4.2), (0, -0.5, 3.1))
-    back, front = lowest(gauge, 0, 2.3, 3.0, 4.5), lowest(gauge, 0, -0.6, 3.0, 4.5)
+    assert inside(gauge, (0, -1.2, 4.2)) and outside(gauge, (0, -1.5, 4.2), (0, -0.5, 3.1))  # 1.35 of it
+    back, front = lowest(gauge, 0, 1.7, 3.0, 4.5), lowest(gauge, 0, -0.6, 3.0, 4.5)
     assert 3.3 - 1e-3 < back < front < 3.3 + 0.35
     x = LEFT + TABS[0]  # a tab's slot under the front lip
     assert inside(gauge, (x, -116.3, 2.5)) and outside(gauge, (x, -116.3, 1.2))
     assert inside(gauge, (LEFT + 30, -115.4, 2.5)) and outside(gauge, (LEFT + 30, -115.4, 1.4))  # the ledge's slot
+
+
+def test_e480_front_right(gauge):
+    """User, Dec 22: the second tab from the right 60 from the right edge; the corner beside the arrows a fillet (R2), not
+    a chamfer; the ledge at the arrows' left end runs out into the plate's round."""
+    right = -LEFT
+    assert TABS[3] == pytest.approx(WIDTH - 60.0)
+    for sx in (-1, 1):  # both ends of its slot
+        assert outside(gauge, (right - 60.0 + sx * 3.9, -115.9, 1.2)) and inside(gauge, (right - 60.0 + sx * 4.4, -115.9, 1.2))
+    x, y = LEFT + 233.5 - 0.15, -115.15  # the case's corner there, sharp; its round's middle 2.0 out from both walls
+    d = 2.0 - 2.0 / 2**0.5  # the arc's middle from the corner, along x and y
+    for z in (0.5, 2.5):
+        assert outside(gauge, (x - d - 0.05, y + 0.05, z))
+        assert inside(gauge, (x - d - 0.05, y - d - 0.05, z)) and outside(gauge, (x - d + 0.05, y - d + 0.05, z))
+    ax, ay = LEFT + 233.5, -122.0
+    assert outside(gauge, (ax + 3.0, ay - 0.5, 1.4)) and inside(gauge, (ax + 0.1, ay - 0.5, 1.4))
 
 
 def test_e480_inserts(kb, gauge):
@@ -122,9 +143,9 @@ def test_e480_inserts(kb, gauge):
 
 def test_heat_set_inserts():
     for insert, length in ((M2_INSERT_3, 3.0), (M2_INSERT_4, 4.0)):
-        assert insert.depth == pytest.approx(length + 0.6)
+        assert insert.depth == pytest.approx(length)  # it stops on the hole's floor, flush (user, Dec 22)
         bb = insert.negative(above=1.0).bounding_box()
-        assert (bb.size.X, bb.min.Z, bb.max.Z) == pytest.approx((3.2, -length - 0.6, 1.0))
+        assert (bb.size.X, bb.min.Z, bb.max.Z) == pytest.approx((3.2, -length, 1.0))
         assert insert.body().bounding_box().size.Z == pytest.approx(length)
 
 
@@ -141,6 +162,9 @@ def test_hook_samples():
         hook = s.profile() & Pos(0, 5, 0) * Box(100, 10, 1)  # what's over v = 0
         hb = hook.bounding_box()
         assert (hb.min.X, hb.max.X) == pytest.approx((-s.stem, s.reach))
+        under, arm, handle = ((s.reach / 2, v, s.thick / 2) for v in (s.floor / 2, s.floor + s.arm / 2, -0.2))
+        body = s.printed()
+        assert outside(body, under) and inside(body, arm, handle)  # a hook: the sheet's slot under its arm (Dec 22: it was solid)
 
 
 def test_insert_coupon():
@@ -155,18 +179,75 @@ def test_insert_coupon():
         assert inside(part, (x, y, top - insert.depth - 0.1), (x + 1.6, y, top - 1.0))
 
 
-def test_e480_layout():
-    """The proposal (cases/e480_case.py): the CB behind where the plate goes back, its cables long enough, folded
-    under the keyboard in front of the battery's hole, the AB's parts under the plate."""
-    from rethink_case.cases.e480_case import FFC_LENGTH, FFC_SPARE, ffc_paths, layout
+def test_insert_spacing_bar():
+    """Two bosses as far apart as the keyboard's screws, inside its island, the holes as deep as the inserts."""
+    from rethink_case.features.inserts import BAR, SPACING, SPACING_INSERT, spacing_bar
 
-    lay = layout()
-    assert lay["cb_room"].min.Y >= lay["behind"] + 0.15 - 1e-6
-    ab_room = (lay["ab_at"] * lay["ab"].keepout()).bounding_box()
-    assert ab_room.max.Z <= -0.05 + 1e-6
-    hole = lay["hole"]
-    for pieces, length in ffc_paths(lay).values():
+    bar = spacing_bar()
+    assert SPACING == pytest.approx(SCREWS[1][0] - SCREWS[0][0]) and BAR[0] < 100.0 and BAR[1] / 2 < 7.5
+    assert bar.is_valid and len(bar.solids()) == 1 and no_self_intersection(bar)
+    top = bar.bounding_box().max.Z
+    for x in (-41.0, 41.0):
+        assert outside(bar, (x, 0, top - SPACING_INSERT.length + 0.1)) and inside(bar, (x, 0, top - SPACING_INSERT.length - 0.1), (x + 2.2, 0, top - 0.1))
+
+
+@pytest.fixture(scope="module")
+def case():
+    from rethink_case.cases.e480_case import e480_case
+
+    return e480_case()
+
+
+def test_e480_case_body(case):
+    """Valid, one solid, nothing left out; really cut (OCCT gave the block back uncut, "valid", Dec 22)."""
+    body = case.body
+    assert body.is_valid and not problems(body) and len(body.solids()) == 1 and not case.notes
+    assert body.volume < 0.65 * case.block.volume
+    assert fits(body, case.frames.kb_to_print)[0]
+    assert case.set_by.startswith("battery") and case.top - case.bottom_z(0, 0) == pytest.approx(13.2)  # the T420's: 13.55
+
+
+def test_e480_case_mesh(case):
+    Mesher().add_shape(case.body, 0.001, 0.1)  # as test_e480_gauge_mesh()
+
+
+def test_e480_case_parts(case):
+    """Nothing touches the case or a bar at rest; the bars lift out; no strip or leg opens into a room."""
+    assert not overlaps(case.parts(), {"case": case.body})
+    assert not case.bars_touching() and not case.bars_stuck() and not case.cuts_top()
+    assert not case.legs_in_the_way()
+
+
+def test_e480_case_keyboard_way(case, rigid):
+    """The keyboard (its island bends over the bosses) goes in past the case."""
+    for moves in ([], E480.removal[:1], E480.removal):
+        common = rigid.placed(list(moves)) & case.cut
+        assert (common.volume if common else 0) < 1e-3
+
+
+def test_e480_adapter_board_lips(case):
+    """The lips hold the adapter board's front edge where it lies, and let it up AB_SLIDE further back."""
+    from rethink_case.features.under_plate import AB_SLIDE
+
+    ab = next(b for b in case.spec.bays if b.name == "adapter board")
+    b = (ab.at * ab.part.board).bounding_box()
+    for lip in case.spec.fills:
+        xs, ys = [x for x, _ in lip.points], [y for _, y in lip.points]
+        x = (max(min(xs), b.min.X) + min(max(xs), b.max.X)) / 2
+        assert inside(case.body, (x, b.min.Y + 0.8, lip.z0 + 0.5)) and max(ys) < b.min.Y + AB_SLIDE
+        for up in (0.0, 2.0):  # slid back, then lifted past it
+            common = Pos(0, AB_SLIDE, up) * ab.shape() & case.body
+            assert (common.volume if common else 0) < 1e-3
+
+
+def test_e480_cables(case):
+    """The control board's cables, folded twice: long enough, free of the case, the bars and the boards' bar."""
+    from rethink_case.cases.e480_case import FFC_LENGTH, FFC_SPARE, ffc_paths
+
+    solids = [case.cut, case.bars["battery: bar"], case.bars["control board: bar"], case.bars["battery: envelope"]]
+    for pieces, length in ffc_paths().values():
         assert length <= FFC_LENGTH - FFC_SPARE + 0.2
         for piece in pieces:
-            common = piece & hole
-            assert (common.volume if common else 0) < 1e-6
+            for solid in solids:
+                common = piece & solid
+                assert (common.volume if common else 0) < 1e-3

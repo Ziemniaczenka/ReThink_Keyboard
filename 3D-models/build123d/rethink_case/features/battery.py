@@ -6,7 +6,7 @@ from build123d import Pos, Vector
 
 from rethink_case.case import BAR_GAP, BarSpec
 from rethink_case.clearance import KEYBOARD
-from rethink_case.features.common import _block, _extruded, _finger, _lip_front, _open_over
+from rethink_case.features.common import _block, _extruded, _finger, _lip_front, _open_over, _rear_strip
 from rethink_case.features.dims import Dims
 from rethink_case.keyboard import Prism, box, filleted, rounded
 from rethink_case.parts.battery import Battery, framework_battery
@@ -20,7 +20,7 @@ def battery_home(dims: Dims, kb, battery) -> tuple[float, ...]:
     big = dims.biggest.keepout().bounding_box().size
     side = dims.envelope_wall + BAR_GAP
     x1, y1 = k.max.X + side, k.max.Y + dims.cell_forward + side  # Framework's cell dims.cell_forward in front of the rear
-    return (x1 - big.X - 2 * side, y1 - big.Y - 2 * side, x1, y1, k.min.Z, _block(kb, "rear strip").z0 - KEYBOARD.floor + 0.1)
+    return (x1 - big.X - 2 * side, y1 - big.Y - 2 * side, x1, y1, k.min.Z, _rear_strip(kb)[0] + 0.1)
 
 
 def cell_at(dims: Dims, cell: Battery) -> Pos:
@@ -122,6 +122,8 @@ def envelope_hold(dims: Dims, kb, home: tuple[float, ...], up) -> tuple[tuple[st
     x0, y0, x1, y1, _, z1 = home
     ahead = battery_ahead(kb, home)
     ledge, ceiling = envelope_top(dims, home) + dims.hold[1], envelope_top(dims, home) + dims.hold[2]
+    if z1 <= ledge:  # all of the envelope under a flat plate (the E480's): the hole itself opens into the keyboard's room
+        return (("battery: over the envelope", box("battery: over the envelope", x0 + dims.hold[0], _rear_strip(kb)[1] - 0.1, x1, y1 - dims.hold[0], ledge - 0.01, ceiling)),)
     over = kb.keepout(up=up) & Box(x1 - x0, 60.0, z1 - ledge).moved(Location(((x0 + x1) / 2, (y0 + y1) / 2, (ledge + z1) / 2)))
     open_y = over.bounding_box().max.Y  # the keyboard's room over the hole: its rear
     return (
@@ -180,7 +182,7 @@ def battery_parts(dims: Dims, kb, bay, home: tuple[float, ...]) -> tuple[BarSpec
     left, right = lx - dims.pin_tab, rx + dims.pin_tab
     top = battery_bar_top(kb, left, right, front, back)
     base = top - dims.bar
-    strip = _block(kb, "rear strip").z0 - KEYBOARD.floor
+    strip, _ = _rear_strip(kb)
     plate = _block(kb, "plate").z0 - KEYBOARD.floor  # the case's top in front of the bar: under the keyboard's plate
     outline = ((left, front), (right, front), (right, cy), (cx, cy), (cx, back), (left, back))
     fy = front + dims.finger_under - dims.finger / 2  # the fingers: dims.finger_under under its front edge

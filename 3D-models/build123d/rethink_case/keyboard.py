@@ -19,9 +19,9 @@ inserts()    heat-set inserts in the case's bosses, flush with their tops: a scr
              the keyboard (the E480's TrackPoint buttons); insert_negatives(): their holes.
 flex         blocks that bend over what's in their way and spring back where they sit (the E480's TrackPoint
              buttons' plate rides over the inserts' bosses): their room is where they sit only, not swept.
-notches      cut from the body (to show it, to check the way in), not from the pocket: solidsweep can't turn the
-             E480's plate with its side notches or its rounded corners (Dec 21). The case in them (fills: the side
-             hooks, the rounds at the plate's corners) is added back after the pocket is cut.
+notches      cut from the body (to show it, to check the way in), not from the pocket (the E480's side notches, its
+             plate's rear corners' rounds). The case in them (fills: the side hooks) is added back after the pocket
+             is cut.
 datums       "mezzanine": where the adapter board plugs in (see Keyboard._datums).
 """
 

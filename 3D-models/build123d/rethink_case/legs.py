@@ -572,14 +572,14 @@ COUPON_HOLE_WALLS = (0.8, 0.9)  # the coupon's case past the holes: 0.9 to the s
 @dataclass(frozen=True)
 class Legs:
     """Where a case's strips and folding legs go (H2, user Dec 18), each by its frame on the underside (U), given in
-    K: a strip by its slot's middle (along X), a leg by its axis (x the pocket's middle; it folds forward). The front
+    K: a strip by its slot's middle (along X; a rear one can be turned: the E480's run along Y), a leg by its axis (x the pocket's middle; it folds forward). The front
     strips' y is the case's: `inset` behind its front face. The leg's length follows its `span` (its axis behind the front
     strips' line: the case's, checked by its test) and `tilt`."""
 
     strip: Strip
     leg: FoldingLeg
     front: tuple[float, ...]  # the front strips' middles along X
-    rear: tuple[tuple[float, float], ...] = ()  # the rear strips' middles (x, y)
+    rear: tuple[tuple[float, ...], ...] = ()  # the rear strips' middles (x, y) or (x, y, degrees turned from along X)
     folding: tuple[tuple[float, float], ...] = ()  # the folding legs' axes (x, y)
     inset: float = 5.0  # the front strips' middle line behind the front face: half a strip (3.0), the underside's
     # chamfer (1.0), 1.0 clear of it

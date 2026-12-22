@@ -19,6 +19,16 @@ def _block(kb, name: str):
     return next(b for b in kb.spec.blocks if b.name == name)
 
 
+def _rear_strip(kb) -> tuple[float, float]:
+    """What lies under the case's rear lip: (the z the case's top has under it, the y its room reaches back to). The
+    "rear strip" block (the T420's), or, for a keyboard flat underneath (the E480's), the plate itself, pushed back on
+    its way in."""
+    strip = next((b for b in kb.spec.blocks if b.name == "rear strip"), None)
+    back = 0.0 if strip else sum(m.vector[1] for m in kb.spec.removal if isinstance(m, Slide))
+    block = strip or _block(kb, "plate")
+    return block.z0 - KEYBOARD.floor, max(y for _, y in block.points) + KEYBOARD.side + back
+
+
 def _with_hooks(dims: Dims, name: str, x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, hooks, edge: str,
                 within: tuple[float, float] | None = None) -> Prism:
     """A bar's plate seen from above: the rectangle x0..x1, y0..y1 with trapezoid hooks on its `edge` ("front":
