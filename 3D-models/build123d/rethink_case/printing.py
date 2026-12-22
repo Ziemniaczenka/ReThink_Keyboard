@@ -51,6 +51,9 @@ FUZZ = 1.5  # mm: the fuzzy skin's band into the case from its outline (an outer
 # chamfer goes 1.0 in)
 BRIDGE = 25.0  # mm: the longest bridge without support (PETG on a Bambu Lab printer manages 25-30)
 LEDGE = 2.0  # mm: a flat ledge this wide or less prints without support (its first lines droop a little)
+LIP, LIP_LEDGE = 4.0, 0.5  # mm: the case's rear lip over the keyboard (a ceiling over its room with no more than LIP of case
+# over it) supported all along, but LIP_LEDGE at the wall behind it (user, Dec 22: beside the battery's hole and in its
+# right corner nothing held it: 1.4 to 2.7 deep, but 150 long; in the corner its wall hangs over the hole too)
 LINE = 0.5  # mm: the fuzzy skin this far from a cut's walls: their outer wall (a line 0.42-0.45 wide) plain, the rest
 # of the outside fuzzy right up to it
 BAND = 2.5  # mm: a wide ceiling's support only this far in from its free edges (user, Dec 15: the slicer's supports
@@ -58,7 +61,7 @@ BAND = 2.5  # mm: a wide ceiling's support only this far in from its free edges 
 STEP_GAP = 4.6  # mm: between two enforcers over different floors, under one ceiling: OrcaSlicer (support style "snug") joins
 # what is closer than about 4 in a layer and grows each 0.3 a side (sliced Dec 21: 1.0, 1.6, 2.4 and 3.2 came out joined at
 # the top); a short bridge between two supports. Style "default" (grid) joins these too
-SIDE_GAP = 1.6  # mm: between two under ceilings of different heights (never in one layer's contact: about 1.0 as sliced)
+SIDE_GAP = 1.7  # mm: between two under ceilings of different heights (never in one layer's contact: about 1.0 as sliced; 1.6 till Dec 22)
 SAME_LEVEL = 0.3  # mm: levels closer than this count as one (a layer or so: nothing for a support to hold on to)
 CRUMB = 3.0  # mm²: what the split leaves smaller than this goes: it hangs from its neighbours
 INTO = 0.5  # mm: the enforcers this far into the case. A slicer cuts each layer at its middle and supports what hangs in
@@ -125,6 +128,7 @@ def _ceilings(case, body: Part, cuts: tuple) -> list[Ceiling]:
     lowest = _lowest(case, body)
     skip = _snap_boxes(case)
     level = -math.cos(math.radians(10.0))
+    lip = case.rooms["keyboard"].bounding_box().max.Y + LINE  # the keyboard's room's rear
     found = []
     for f in body.faces():
         if f.geom_type != GeomType.PLANE:
@@ -159,7 +163,8 @@ def _ceilings(case, body: Part, cuts: tuple) -> list[Ceiling]:
         elif (held["-x"] >= 0.5 and held["+x"] >= 0.5 and sx <= BRIDGE) or (held["-y"] >= 0.5 and held["+y"] >= 0.5 and sy <= BRIDGE):
             kind = "bridge"  # held at two opposite ends
         else:
-            loose = _loose(f, holding, LEDGE)
+            over_keyboard = b.max.Y <= lip and b.min.Y > -LIP and case.top - c.dot(up) <= LIP
+            loose = _loose(f, holding, LIP_LEDGE if over_keyboard else LEDGE)
             kind = "support" if loose else "ledge"
         found.append(Ceiling(f, c.dot(up), (sx, sy), held, kind, loose, free))
     return sorted(found, key=lambda c: -c.face.area)
@@ -248,7 +253,10 @@ def _banded(c: Ceiling) -> list[Face]:
 def _by_level(pieces: list[Face], body: Part, up: Vector) -> list[Face]:
     """The pieces to support split by level (user, Dec 21): where the floor under one changes by more than SAME_LEVEL, or
     a piece at another height is beside it, half of STEP_GAP (SIDE_GAP) off each side. Only when the case prints lying
-    flat (its floors level) and for level pieces; the others stay as they are."""
+    flat (its floors level) and for level pieces, or nearly (the rear lip's, 5° over 5 mm: made level at its middle
+    height, INTO takes up the rest; user, Dec 22: its support went over every step in one block); the others stay."""
+    if up.Z > 1 - 1e-6:
+        pieces = [_leveled(p) for p in pieces]
     level = [p for p in pieces if up.Z > 1 - 1e-6 and p.normal_at().Z < -1 + 1e-6]
     if not level:
         return pieces
@@ -276,6 +284,17 @@ def _by_level(pieces: list[Face], body: Part, up: Vector) -> list[Face]:
             left = [s for part in left for s in ((part - tool).solids() if _meet(part.bounding_box(), b) else [part])]
         found += [Pos(0, 0, z) * f for part in left for f in part.faces() if f.normal_at().Z < -0.99 and f.area >= CRUMB]
     return found + [p for p in pieces if not any(p is q for q in level)]
+
+
+def _leveled(piece: Face) -> Face:
+    """A plane piece that isn't quite level (no more than INTO from its middle height up or down), as seen from above, at
+    its middle height; any other as it is."""
+    b = piece.bounding_box()
+    if piece.normal_at().Z > -0.98 or not 1e-4 < b.size.Z < INTO + 0.3:
+        return piece
+    column = extrude(piece, amount=4.0, dir=(0, 0, -1)) + extrude(piece, amount=4.0, dir=(0, 0, 1))
+    cut = column & (Pos(0, 0, b.center().Z) * Box(1000.0, 1000.0, 4.0, align=(Align.CENTER, Align.CENTER, Align.MIN)))
+    return max((f for f in cut.faces() if f.normal_at().Z < -1 + 1e-9), key=lambda f: f.area)
 
 
 def _meet(a, b, by: float = 0.0) -> bool:
@@ -359,6 +378,11 @@ def fuzzy_skin(case, depth: float = FUZZ, crop: tuple[float, float, float, float
     band = Part((band + skin).clean().wrapped) if skin is not None else band
     whole = band  # what comes near the outside is found on the whole band: a room just outside the crop's box keeps
     # its LINE clear in it too (Dec 16: the rear tongue's slot just under the CB ceiling crop's bottom)
+    # and `behind` it, LINE deeper: a room that stops short of the band still has its own wall's line in it (user,
+    # Dec 22: the battery's hole, 1.65 from the rear face, came out fuzzy inside). Apart from `whole`: where _grown
+    # falls back to a box there, it doesn't reach the outside
+    behind = offset(o, -depth, kind=Kind.ARC) - offset(o, -depth - LINE, kind=Kind.ARC)
+    behind = Pos(0, 0, low) * extrude(behind, amount=case.top + 1.0 - low, dir=(0, 0, 1))
     if crop:
         band = band & case.crop_box(*crop)
         if band is None or band.volume < 1e-3:
@@ -375,6 +399,9 @@ def fuzzy_skin(case, depth: float = FUZZ, crop: tuple[float, float, float, float
         hit = cut & whole
         if hit is not None and hit.volume > 1e-3:
             near.append(_grown(hit, LINE))
+        hit = cut & behind
+        if hit is not None and hit.volume > 1e-3:
+            near += [_grown(Part(s.wrapped), LINE) for s in hit.solids()]  # each on its own: _grown's box stays small
     return Part((band - near).clean().wrapped) if near else Part(band.wrapped)
 
 

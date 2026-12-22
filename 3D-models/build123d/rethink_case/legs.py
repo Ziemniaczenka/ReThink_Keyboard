@@ -260,6 +260,8 @@ class FoldingLeg:
     gap: float = 0.05  # the leg to the pocket's walls, each side
     gap_end: float = 0.3  # in front of the leg's farthest point (the foot's corner as it swings)
     gap_top: float = 0.4  # over the folded foot
+    hole_top: float | None = None  # the holes' teardrop roof cut flat this far over the axis (None: its full point, 1.41 radii):
+    # where a room lies over a hole (the T420's right leg under the CB's room; user, Dec 22)
     hole_gap: float = 0.05  # a hole's radius over the peg's (user, Dec 17: Ø3.2 too large), and its bottom past the peg's end
     finger: tuple[float, float] = (10.0, 3.0)  # a scoop in front of the folded leg to open it (user, Dec 17): width, depth (45°)
     finger_round: float = 1.0  # the case's two edges where the scoop's sides meet the pocket's front, rounded (user, Dec 19)
@@ -497,6 +499,8 @@ class FoldingLeg:
             hole = _rod("x", r, x0, x1, (0, 0, self.axis_z))
             # a teardrop's roof (the case prints on its bottom: the hole's top hangs otherwise)
             hole += Pos(0, 0, self.axis_z) * Rot(45, 0, 0) * _box(x0, x1, 0, r, 0, r)
+            if self.hole_top is not None:
+                hole -= _box(x0 - 1, x1 + 1, -5, 5, self.axis_z + self.hole_top, self.axis_z + 5)
             found.append(hole if side > 0 else hole.mirror(Plane.YZ))
         return found[0] + found[1]
 

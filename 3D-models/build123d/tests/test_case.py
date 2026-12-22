@@ -1330,6 +1330,14 @@ def test_t420_print_helpers(case):
     for name, cut in {**case.rooms, **case.bar_pockets}.items():  # nowhere near a room or a bar's pocket: no fit
         common = cut & band  # spoilt (the rear panel's recess, the USB-C plug's way, the slider's slot)
         assert common is None or common.volume < 1e-3, name
+    # user, Dec 22: a room's own wall line plain too, where the room stops short of the band (the battery's hole, 1.65 from
+    # the rear face, was fuzzy inside); the outside there still fuzzy
+    for name in ("battery", "control board"):
+        r = case.rooms[name].bounding_box()
+        x, z = (r.min.X + r.max.X) / 2, r.min.Z + 1.0
+        assert not any(band.is_inside(Vector(x, r.max.Y + d, z)) for d in (0.05, 0.2, 0.4)), name
+    r = case.rooms["battery"].bounding_box()
+    assert band.is_inside(Vector((r.min.X + r.max.X) / 2, y1 - 0.2, r.min.Z + 1.0))
     # user, Dec 13: right up to the rear panel's recess, round its corners too (not a box round it): LINE from its
     # walls, at its bounding box's corner (its corner round DIMS.panel_round: 0.8 from it)
     b = case.bar_pockets["control board: rear panel"].bounding_box()
@@ -1351,6 +1359,8 @@ def test_t420_print_helpers(case):
     if any(c.kind == "support" for c in found):
         assert enforcers is not None and enforcers.is_valid
         assert min(Vector(v.X, v.Y, v.Z).dot(up) for v in enforcers.vertices()) >= bed - 1e-6
+        # user, Dec 22: the lip over the keyboard's rear all along: left of the battery's hole, behind it, its right corner
+        assert all(enforcers.is_inside(Vector(x, y, 4.0)) for x, y in ((-135.0, 0.0), (-90.0, 2.0), (0.0, 2.0), (30.0, 0.0)))
     else:
         assert enforcers is None
 
@@ -1562,9 +1572,9 @@ def test_t420_legs(case):
             if not _near_xy(bb, c.bounding_box()):
                 continue
             hit = grown & c
-            # the right leg's inner hole under the CB's room (user, Dec 21: they may overlap)
+            # the right leg's inner hole under the CB's room (user, Dec 21: they may overlap; Dec 22: two layers between)
             if (name, other) == ("leg 2", "room: control board"):
-                continue
+                hit = Pos(0, 0, 0.4) * n & c
             if name == "strip, rear 2" and "control board" in other:  # under the USB-C: one layer is enough (user, Dec 21)
                 hit = Pos(0, 0, 0.2) * n & c
             limit = 1e-3

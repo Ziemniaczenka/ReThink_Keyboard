@@ -123,13 +123,14 @@ LEG_AXIS = 12.0  # y of the folding legs' hinges: the pocket and scoop y -12..15
 # 172 behind the front strips' middle line (y -160: Legs.inset behind the front face), the leg's `span` (test_t420_legs)
 LEGS = Legs(  # into the case (H2, user Dec 18; the places: Dec 21)
     STRIP,
-    FOLDING_LEG,
+    replace(FOLDING_LEG, hole_top=1.55),  # the holes' roofs flat at z -3.5: 0.45 (two layers) under the CB's room; the right
+    # one's point opened into it, a slit 0.65 x 0.4 (user, Dec 22). A bridge 1.3 wide. The leg itself is the same
     front=(-119.0, 0.0, 119.0),  # 5.0 behind the front face; closer to the sides (user, Dec 21; ±115 before): 3.6 to the chamfer
     rear=((-103.0, 14.0), (103.0, 14.0)),  # closer to the sides (user, Dec 21; -90 and 80 before): 2.6 to the legs' holes. The right one
     # under the USB-C's pocket: 0.245 of floor between them, one layer (user, Dec 21: closed, even with a single layer)
     folding=((-137.2, LEG_AXIS), (137.2, LEG_AXIS)),  # the pocket and its holes x 128.45..145.95: 0.9 to the side face; the left hole under
     # the CB's room (user, Dec 21: they may overlap: the board's parts start 6.5 from its end; the hole stays 0.5 under its
-    # floor, its roof's tip apart); the left leg its mirror image. 0.35 further in than till Dec 21: longer pegs
+    # floor: `hole_top`); the left leg its mirror image. 0.35 further in than till Dec 21: longer pegs
 )
 WALLS = Walls(front=18.55, rear=1.65, floor=1.6, edge=1.0, round=0.0, rim=0.0)  # the front: the palm rest 10 longer
 # than the default's 8.55 (user, Dec 18: 0.5 to 1 cm; 1 cm: every slope 10 longer, the TrackPoint buttons' 19.85, the
