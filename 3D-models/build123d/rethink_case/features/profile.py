@@ -6,7 +6,7 @@ from rethink_case.features.common import _block
 from rethink_case.moves import Slide
 
 
-def front_profile(kb, corner: float, palm: float, front: float, steep: float, ease: float, chamfer: float, round: float, edge: float, steps: tuple = ()) -> Profile:
+def front_profile(kb, corner: float, palm: float, front: float, steep: float, ease: float, chamfer: float, round: float, edge: float, steps: tuple = (), front_corner: float | None = None) -> Profile:
     """The palm rest from the keyboard opening's front edge (its room's: KEYBOARD.side out), stretch by stretch
     (the left keys, the TrackPoint buttons, the right keys, the arrows); the sides and their chamfer from the
     stretches to halfway to the rear lip; from there the rim: the opening's outline at the case's top, where the
@@ -14,7 +14,8 @@ def front_profile(kb, corner: float, palm: float, front: float, steep: float, ea
     their rear 1.5 back), the lip, the top bar's notch (its overhang's room, 1.5 back). Its corners round as the
     keyboard's (`corner`), but the notch's rear ones: the top bar's corners aren't known to be round. The notch's
     rear wall is only as tall as from the case's top to its tongue's (under the top bar's overhang): its chamfer
-    no deeper. Without a top bar (the E480) the rim runs straight along the lip. `steps`: Profile.steps."""
+    no deeper. Without a top bar (the E480) the rim runs straight along the lip. `steps`: Profile.steps.
+    `front_corner`: the front corners' radius when it isn't `corner` (Profile.corner)."""
     opening = next(r for r in kb.spec.room if r.name == "open over the keys")
     pts = list(opening.points)
     s = KEYBOARD.side
@@ -37,5 +38,5 @@ def front_profile(kb, corner: float, palm: float, front: float, steep: float, ea
         notched = ((nx0, lip, corner), (nx0, ny, 0.0, notch), (nx1, ny, 0.0), (nx1, lip, corner))
     rim = ((-sides, rear, 0.0), (-sides, lip, corner), *notched, (sides, lip, corner), (sides, rear, 0.0))
     plate = _block(kb, "plate")
-    return Profile(tuple(starts), sides, rear, rim, palm=palm, front=front, steep=steep, ease=ease, chamfer=chamfer, corner=corner,
+    return Profile(tuple(starts), sides, rear, rim, palm=palm, front=front, steep=steep, ease=ease, chamfer=chamfer, corner=corner if front_corner is None else front_corner,
                    round=round, ledge=plate.z1, edge=edge, steps=steps)

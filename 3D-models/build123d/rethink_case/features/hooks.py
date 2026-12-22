@@ -16,6 +16,9 @@ arm points, the keyboard's rear; v: K's Z, v = 0 the keyboard's underside, where
             marking engraved on top ("12 5": 1.2 thick, floor 0.5)
 Printed `thick` high (the hook's x), its profile on the bed. The samples: SAMPLES (thickness x floor), the arm 0.8 thick
 (two lines), reaching 1.8 (user, Dec 22: as deep as the pocket, about); stem and arm 4.2 long, the opening 5.0 at least.
+TALL (user, Dec 22: more room there than 1.7, maybe): the same arm 2.0 to 2.8 over the keyboard's underside at its top, on a
+plate of their own. The lowest one that goes in and slides back gives the sheet's thickness (its floor), the highest one
+the room over the sheet (its floor and arm).
 
 Cells: Setup → The samples → Preview → Export. The last two run only when you run THIS file.
 """
@@ -66,6 +69,7 @@ class HookSample:
 
 
 SAMPLES = tuple(HookSample(t, f) for t in (1.0, 1.2) for f in (0.3, 0.5, 0.7, 0.9))
+TALL = tuple(HookSample(t, f) for t in (1.0, 1.2) for f in (1.2, 1.4, 1.6, 1.8, 2.0))  # 2.0, 2.2, 2.4, 2.6, 2.8 high
 GAP = 4.0  # between the samples on the plate
 
 
@@ -86,9 +90,9 @@ def sample_plate(samples=SAMPLES) -> Compound:
 if __name__ == "__main__":
     from ocp_vscode import show
 
-    plate = sample_plate()
-    show(plate)
-    for s in SAMPLES:
+    plate, tall = sample_plate(), sample_plate(TALL)
+    show(plate, Pos(0, 25, 0) * tall, names=["hook samples", "tall hook samples"])
+    for s in SAMPLES + TALL:
         print(f"{s.mark}: thick {s.thick}, floor {s.floor}, arm {s.arm}, reach {s.reach}, stem {s.stem}; hook {s.stem + s.reach:.1f} long, {s.floor + s.arm:.1f} high")
 
 # %% Export into 3D-models/tests/E480 (STEP and 3MF): print flat as they lie
@@ -98,3 +102,4 @@ if __name__ == "__main__":
     from rethink_case import TESTS
 
     print(export(plate, TESTS / "E480" / "E480_hook_samples", formats=("step", "3mf")))
+    print(export(tall, TESTS / "E480" / "E480_hook_samples_tall", formats=("step", "3mf")))

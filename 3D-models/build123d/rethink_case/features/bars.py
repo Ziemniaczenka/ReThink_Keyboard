@@ -68,7 +68,7 @@ def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: fl
     it (the finger room), and past the board's right end from a pit in front of it (user, Dec 11)."""
     b, room = _placed(bay, bay.part.board), _placed(bay, bay.part.keepout(pockets=False))
     base = b.max.Z + BAR_GAP
-    top = base + dims.bar
+    top = base + (dims.cb_bar or dims.bar)
     back = b.min.Y - BOARD.side  # the rib's back: the board's room's front
     front = back - dims.cb_bar_depth
     strip, _ = _rear_strip(kb)  # the case's top there

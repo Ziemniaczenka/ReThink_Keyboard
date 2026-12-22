@@ -68,6 +68,7 @@ class Dims:
     bar: float = 1.8  # the bars' thickness (user, Dec 10: flat, printed on the top face, the pins up; 0.2 more: a stiffer
     # bridge over the FFC cables. It fits: the AB bar's top 0.1 under the keyboard's cables, the CB bar's 0.2 under the
     # rear strip)
+    cb_bar: float | None = None  # the CB's bar's own thickness (the E480's: thinner, the CB higher; user, Dec 22). None: `bar`
     stop_rib: float = 3.0  # the CB and AB bars' rib: wider, and down to the board's room's floor (user, Dec 15: the CB's 1.2 rib,
     # as deep as the board, was too small a stop; Dec 16: the AB's too. Its room's floor is the board's underside's level
     # all along: the rib there already went down to it)

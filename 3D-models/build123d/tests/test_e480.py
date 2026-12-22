@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from build123d import Box, Compound, Mesher, Pos, Vector
+from build123d import Box, Compound, GeomType, Mesher, Pos, Vector
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Check
 
 from rethink_case.checks import fits, overlaps, problems
@@ -150,11 +150,12 @@ def test_heat_set_inserts():
 
 
 def test_hook_samples():
-    from rethink_case.features.hooks import SAMPLES, sample_plate
+    from rethink_case.features.hooks import SAMPLES, TALL, sample_plate
 
-    plate = sample_plate()
-    assert len(plate.children) == len(SAMPLES) == 8
-    for part, s in zip(plate.children, SAMPLES):
+    parts = [*sample_plate().children, *sample_plate(TALL).children]
+    assert len(parts) == len(SAMPLES + TALL) == 8 + 10
+    assert (min(s.floor + s.arm for s in TALL), max(s.floor + s.arm for s in TALL)) == pytest.approx((2.0, 2.8))  # user, Dec 22
+    for part, s in zip(parts, SAMPLES + TALL):
         assert part.is_valid and len(part.solids()) == 1 and no_self_intersection(part)
         assert part.bounding_box().size.Z == pytest.approx(s.thick)
         bb = s.profile().bounding_box()
@@ -231,23 +232,81 @@ def test_e480_adapter_board_lips(case):
 
     ab = next(b for b in case.spec.bays if b.name == "adapter board")
     b = (ab.at * ab.part.board).bounding_box()
+    front = Pos(b.center().X, b.min.Y, 0) * Box(b.size.X + 10.0, 20.0, 40.0)  # the board's front part only: fast
+    body = case.body & front
+    board = Compound([p for p in ab.shape().solids() if p.bounding_box().min.Y < b.min.Y + 8.0])
     for lip in case.spec.fills:
         xs, ys = [x for x, _ in lip.points], [y for _, y in lip.points]
         x = (max(min(xs), b.min.X) + min(max(xs), b.max.X)) / 2
         assert inside(case.body, (x, b.min.Y + 0.8, lip.z0 + 0.5)) and max(ys) < b.min.Y + AB_SLIDE
         for up in (0.0, 2.0):  # slid back, then lifted past it
-            common = Pos(0, AB_SLIDE, up) * ab.shape() & case.body
+            common = Pos(0, AB_SLIDE, up) * board & body
             assert (common.volume if common else 0) < 1e-3
 
 
 def test_e480_cables(case):
-    """The control board's cables, folded twice: long enough, free of the case, the bars and the boards' bar."""
+    """The control board's cables (features/ffc.py): long enough, no sharp bend, free of the case, the bars, the boards, the
+    keyboard and each other; under the battery's bar (user, Dec 22: they bent up sharply onto it)."""
     from rethink_case.cases.e480_case import FFC_LENGTH, FFC_SPARE, ffc_paths
 
-    solids = [case.cut, case.bars["battery: bar"], case.bars["control board: bar"], case.bars["battery: envelope"]]
-    for pieces, length in ffc_paths().values():
-        assert length <= FFC_LENGTH - FFC_SPARE + 0.2
-        for piece in pieces:
-            for solid in solids:
-                common = piece & solid
-                assert (common.volume if common else 0) < 1e-3
+    solids = {"case": case.cut, **case.parts(), **{f"bar: {k}": b for k, b in case.bars.items()}}
+    bar, paths = case.bars["battery: bar"], ffc_paths()
+    for cable in paths.values():
+        assert cable.length <= FFC_LENGTH - FFC_SPARE + 0.2 and cable.steepest < 10.0
+        pieces = {str(k): p for k, p in enumerate(cable.pieces())}
+        assert all(p.is_valid for p in pieces.values()) and not overlaps(pieces, solids, 1e-3)
+        for x in (-45.0, -20.0, 0.0):  # the bar over its run
+            assert lowest(bar, x, cable.front + 1.0, cable.run_z - 1.0, 0.0) > cable.run_z + 0.15
+    six, wide = ({f"{k}: {i}": p for i, p in enumerate(paths[k].pieces())} for k in ("6", "34"))
+    assert not overlaps(six, wide)
+
+
+def test_folded_cable_length():
+    """The length against its solids' volume: both along the cable's middle."""
+    from rethink_case.features.ffc import THICK, FoldedCable
+
+    cable = FoldedCable((0, 0, 0), (60, 40, 1), 10.0, 5.0, ((30, 0.8),))
+    volume = sum(p.volume for p in cable.pieces())
+    assert volume / (10.0 * THICK) + 2 * cable.inserted == pytest.approx(cable.length, abs=0.1)
+
+
+def test_e480_keyboard_cables_room(case):
+    """In front of the adapter board's sockets the room goes on to the keyboard's plate's front edge (user, Dec 22)."""
+    ab = next(b for b in case.spec.bays if b.name == "adapter board")
+    front = (ab.at * ab.part.board).bounding_box().min.Y
+    for k in ("ffc2_matrix_40", "ffc2_pointer"):
+        x = (ab.at * ab.part.datums[k]).position.X
+        room = Pos(x, (front - 115.1) / 2, -1.8) * Box(8.0, front + 115.1, 3.0)
+        common = room & case.body
+        assert (common.volume if common else 0) < 1e-6
+    assert inside(case.body, (x, -115.3, -1.8))
+
+
+def test_e480_under_the_usb_c(case):
+    """The rear panel under the USB-C's opening (user, Dec 22: it was 0.2): two lines at least, outside too."""
+    panel = case.bars["control board: rear panel"]
+    cb = next(b for b in case.spec.bays if b.name == "control board")
+    x, bottom = (cb.at * cb.part.datums["usb_c"]).position.X, panel.bounding_box().min.Z
+    rear = case.extent[3]
+    for y, least in ((rear - 1.0, 1.1), (rear - 0.05, 0.9)):
+        web = (panel & Pos(x, y, bottom + 1.0) * Box(0.1, 0.02, 2.0)).bounding_box()
+        assert web.max.Z - web.min.Z >= least
+    assert inside(case.body, (x, rear - 1.05, bottom - 0.6))  # the case under the panel
+
+
+def test_e480_rear_strips(case):
+    """Along X, between the USB-C and the sides, behind the folding legs (user, Dec 22)."""
+    strips = {n: s.bounding_box() for n, s in case.strips().items() if "rear" in n}
+    assert len(strips) == 2
+    for b in strips.values():
+        assert b.size.X > 40.0 > 10.0 > b.size.Y and b.min.Y > max(x.bounding_box().max.Y for leg in case.folding_legs().values() for x in leg)
+    assert case.leg_tilt() == pytest.approx(5.65, abs=0.1)
+
+
+def test_e480_front_corners(case):
+    """The palm rest's edge's round fades out round the opening's front corners: no step where it ended (user, Dec 22: x
+    142.9, y -122.2)."""
+    for sx, y in ((1, -122.15), (-1, -115.15)):
+        near = [f for f in case.body.faces().filter_by(GeomType.PLANE) if f.area < 1.0 and abs(f.normal_at().Z) < 0.1
+                and (f.center() - Vector(sx * 142.9, y, 3.0)).length < 1.0]  # fmt: skip
+        assert not near

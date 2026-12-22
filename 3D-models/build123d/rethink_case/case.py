@@ -362,6 +362,31 @@ class Profile:
             pts.append((self.sides - self.corner, self.starts[-1][2], 0.0))
             arc = (q * h, z - q * h)  # the round's middle: the quarter circle round (q, z - q)
             found += _along(tuple(pts), False, lambda e, i: [(-e, z - q, None), (0.0, z - q, arc), (q, z, None), (q, z + 1.0, None), (-e, z + 1.0, None)])
+            found += self._fading(z)
+        return found
+
+    def _fading(self, level: float) -> list[Part]:
+        """The palm rest's edge's round (`round`, at z `level`) carried on round the opening's front corners, down to nothing where
+        the sides' chamfer's foot meets the edge: with a palm rest less than `chamfer` + `corner` under the top that is
+        past the corner's start (the E480's; user, Dec 22: it ended there square, a step at x 142.9). None else."""
+        r, inner = self.corner, self.sides - self.corner  # the corner's round's middle's |x|
+        foot = self.sides + self.chamfer - self.palm
+        if foot <= inner + 1e-6:
+            return []
+        until, found = 0.95 * math.asin(min((foot - inner) / r, 1.0)), []
+        for sx, y in ((-1.0, self.starts[0][2]), (1.0, self.starts[-1][2])):
+            wires = []
+            for k in range(5):
+                a, gone = until * k / 4, _smooth(k / 4)
+                q, z = max(self.round * (1.0 - gone), 0.05), level + 0.1 * gone  # it leaves the case at the top: no end face
+                h, off = q * (1.0 - math.sqrt(0.5)), 0.03 * _smooth(min(k * 0.75, 1.0))  # `off` into the room: where the
+                # round ran out into the corner's wall in one direction, OCCT left faces of nothing
+                at = lambda s, up: Vector(sx * (inner + (r + s) * math.sin(a)), y + r - (r + s) * math.cos(a), up)  # noqa: E731
+                pts = [at(-0.05 - off, z - q), at(-off, z - q), at(q - off, z), at(q - off, z + 1.0), at(-0.05 - off, z + 1.0)]
+                edges = [Edge.make_line(p, w) for p, w in zip(pts, pts[1:] + pts[:1])]
+                edges[1] = Edge.make_three_point_arc(pts[1], at(h - off, z - h), pts[2])
+                wires.append(Wire(edges))
+            found.append(Part(Solid.make_loft(wires).wrapped))
         return found
 
 
