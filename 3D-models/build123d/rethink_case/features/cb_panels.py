@@ -64,6 +64,9 @@ def control_board_top_panel(dims: Dims, kb, bay, rear: float, x0: float, x1: flo
         ends.append(end)
         pockets.append(_along((mx, my), end, width + 2 * slot, z0 - 1.0, top - dims.button_skin))
         bridges.append(_along((mx - d[0] * 0.5, my - d[1] * 0.5), (end[0] + d[0] * 0.3, end[1] + d[1] * 0.3), width, zb, zb + thick))
+    # each bridge's first layer as printed (the panel prints on its top), 0.8 past both its ends: BarSpec.bridges
+    first = [_along((mx - d * sx, my - d * sy), (ex + d * sx, ey + d * sy), width + slot, zb + thick - 0.2, zb + thick)
+             for d in (0.8 / math.sqrt(2),) for (sx, sy), (ex, ey) in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ends) for mx, my in ((bx + sx * mid, by + sy * mid),)]
     # the button's travel: a recess in the panel's underside under it and its bridges, dims.button_stop deep (user, Dec 15: was a
     # lower level in the case; the case's flat top under the panel stops it)
     under = prism(around, z0 - 1.0, zb)
@@ -121,6 +124,7 @@ def control_board_top_panel(dims: Dims, kb, bay, rear: float, x0: float, x1: flo
         ),
         # it prints on its top face: the tongue, past the plate's end, hangs over the bed (user, Dec 15: enforcers)
         supports=(box("under the tongue", x0 - tl, yc - 2.5, x0, yc + 2.5, z0 + tt - INTO, top),),
+        bridges=tuple(first),
         # the notch to lift it by: beside its right end (the snap's), in the middle of its depth (user, Dec 16; was in
         # front of the socket), below its underside
         pry=(box("notch", x1 - 0.05, yc - dims.pry[0] / 2, x1 + dims.pry[1], yc + dims.pry[0] / 2, z0 - dims.pry[2], top + 0.1),),
@@ -305,7 +309,7 @@ def _mouth_z(bay, usb) -> float:
 def switch_slider(dims: Dims, kb, bay, rear: float, hs: float) -> BarSpec:
     """The slide switch's slider (user, Dec 10: the sketch): in a channel in the case behind the CB's rear edge
     (the case above and below it, the board in front, the rear panel behind keep it there), a fork in the
-    board's notch round the switch's knob, a body from dims.slider[0] behind the board's edge (user, Dec 10) to the rear
+    board's notch round the switch's knob, a body dims.slider_body thick (user, Dec 23, 2026) in front of the rear
     panel that covers the panel's slot at both ends of its travel (no look inside), its corners rounded, a round handle
     at `hs` out through the slot, dims.handle[1] proud of the rear face, its end rounded. The fork dims.slider[0] behind the
     notch's edge, as high as the board's top (user, Dec 11: a gap to the board, and taller). dims.slider_ceiling over the
@@ -320,9 +324,12 @@ def switch_slider(dims: Dims, kb, bay, rear: float, hs: float) -> BarSpec:
     floor = _placed(bay, bay.part.keepout(pockets=False)).min.Z + BAR_GAP  # on the CB room's floor
     fa, fb = knob.X - 3.4, knob.X + 3.4  # the fork
     notch = _board_edge(bay, fa - 0.15, fb + 0.15 + dims.switch_travel)  # the board's edge all along the fork's travel
-    front, edge = notch + gap, b.max.Y + gap  # the fork behind the notch's edge; the body behind the board's
     low, high = min(floor, hs - reach - dims.slider_cover), hs + reach + dims.slider_cover
     xa, xb = _slider_x(dims, bay)
+    # the fork behind the notch's edge; the body dims.slider_body thick, behind the board's edge all along its own travel
+    front, edge = notch + gap, min(b.max.Y + gap, face - BAR_GAP - dims.slider_body)
+    if edge < _board_edge(bay, xa - 0.3, xb + 0.3 + dims.switch_travel) + gap - 1e-6:
+        raise ValueError(f"the slider's body, {dims.slider_body:g} thick, meets the board's edge")
     handle = _knob(knob.X, hs, dims.handle[0], face - BAR_GAP - 0.5, rear + dims.handle[1], dims.handle[3])
     travel = box("its travel", fa - 0.15, front - BAR_GAP, fb + 0.15 + dims.switch_travel, edge, floor - BAR_GAP, b.max.Z + dims.slider_ceiling)
     # its channel: into the rear panel's filler pockets at its ends, up to the CB's ceiling (user, Dec 16: the 0.1

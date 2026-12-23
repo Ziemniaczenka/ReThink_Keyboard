@@ -83,6 +83,11 @@ def _turn(a: Vector, b: Vector) -> float:
     return a.get_angle(b) if a.length > 1e-12 and b.length > 1e-12 else 0.0  # get_angle: degrees
 
 
+BRIDGES = 167.0  # degrees from the logo's reading direction: the lines that bridge its grooves best (user, Dec 23, 2026: the slicer's
+# own angle made some very long). Measured on the T420's sliced layer (121 wide, strokes that touch bridged as one): the longest 20,
+# 19 to 22 from 162 to 183; 30 to 69 at most other angles
+
+
 @dataclass(frozen=True)
 class Logo:
     """The logo `width` wide, its middle at (x, y) in K seen along the face's normal, its top towards `up` (in
@@ -93,6 +98,15 @@ class Logo:
     width: float
     up: tuple[float, float, float] = (0.0, 1.0, 0.0)
     depth: float = DEPTH
+
+    def bridge_angle(self, outward=(0.0, 0.0, 1.0)) -> float:
+        """The slicer's bridge angle (degrees from K's X, 0 to 180, seen from above) for its grooves in a face pointing `outward`."""
+        n = Vector(*outward).normalized()
+        u = Vector(*self.up)
+        u = (u - n * u.dot(n)).normalized()
+        a = math.radians(BRIDGES)
+        line = u.cross(n) * math.cos(a) + u * math.sin(a)
+        return math.degrees(math.atan2(line.Y, line.X)) % 180.0
 
     def cut(self, z: float, outward=(0.0, 0.0, 1.0)) -> Part:
         """The groove's negative, on the face through (x, y, z) whose normal points `outward` (out of the part):

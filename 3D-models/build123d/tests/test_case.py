@@ -6,7 +6,7 @@ import math
 import re
 
 import pytest
-from build123d import Box, Location, Pos, Rot, Vector
+from build123d import Box, Cylinder, Location, Pos, Rot, Vector
 
 from rethink_case.case import BAR_GAP, Bay
 from rethink_case.cases.t420_case import CROPS, DIMS, KNOWN_SMALL, LEG_TILT, t420_case
@@ -117,8 +117,14 @@ def test_t420_adapter_board_on_the_keyboards_connector(case):
 
 def at_rest(case) -> dict:
     """The keyboard, its screws, every bay's keepout (it holds every component: test_parts.py). The parts
-    themselves (case.parts(): the Check cell) take 20 s: the boards are hundreds of solids."""
-    found = {"keyboard": case.keyboard.body()} | {f"screw {k}": s for k, s in enumerate(case.keyboard.screws(), 1)}
+    themselves (case.parts(): the Check cell) take 20 s: the boards are hundreds of solids. The screws without the layer
+    they break through over their head's pocket (user, Dec 23, 2026: Screw.skin)."""
+
+    def less_skin(screw):
+        b = screw.bounding_box()
+        return screw - Pos(b.center().X, b.center().Y, b.min.Z + 1.6 + 0.1) * Cylinder(1.01, 0.22)  # over its head, 1.6 high
+
+    found = {"keyboard": case.keyboard.body()} | {f"screw {k}": less_skin(s) for k, s in enumerate(case.keyboard.screws(), 1)}
     return found | {bay.name: bay.keepout(case.up) for bay in case.spec.bays}
 
 
@@ -194,9 +200,10 @@ def test_t420_adapter_boards_way(case):
         hit = [near & (place * s) for s in parts]
         assert sum(h.volume for h in hit if h) < 1e-3, share
     top = (ab.at * ab.part.board).bounding_box().max.Z
-    for x in (b.min.X + 0.25, b.max.X - 0.25):  # the guides: over the board in its place only
-        assert not case.body.is_inside(Vector(x, -120.5, top + 1.0)), x
-        assert case.body.is_inside(Vector(x, -137.0, top + 1.0)), x
+    board = (ab.at * ab.part.board).bounding_box()
+    for x in (b.min.X + 0.5, b.max.X - 0.5):  # held in z at the very end of its slide only: two lips over its front edge (user, Dec 23, 2026)
+        assert not any(case.body.is_inside(Vector(x, y, top + 0.8)) for y in (-139.5, -137.0, -120.5)), x
+        assert case.body.is_inside(Vector(x, board.min.Y + 0.6, top + 0.8)), x
 
 
 def test_t420_screw_holes_go_through(case):
@@ -410,7 +417,11 @@ def test_t420_battery_bar_and_envelope(case):
     pins = [place.position for place, _ in case.snaps["battery: bar"]]
     assert len(pins) == 2 and min(p.X for p in pins) < hx0 and max(p.X for p in pins) > hx1
     spec = next(b for b in case.spec.bars if b.key == "battery: bar")
-    assert [b.name for b in spec.blocks] == ["plate", "rib: the store's front"]  # no hooks
+    assert [b.name for b in spec.blocks] == ["plate", "rib: the store's front", "rib: along the envelope"]  # no hooks
+    front_wall, wall = spec.blocks[1:]  # user, Dec 23, 2026: the front one 2.0; one beside the battery over 3/4, not at the cable's hole (+X)
+    span = [f(x for x, _ in wall.points) for f in (min, max)]
+    assert max(y for _, y in front_wall.points) - min(y for _, y in front_wall.points) == pytest.approx(2.0)
+    assert 0.7 * (hx1 - hx0) < span[1] - span[0] < 0.8 * (hx1 - hx0) and span[1] < hx1 - 0.2 * (hx1 - hx0)
 
     pts = spec.blocks[0].points
 
@@ -424,7 +435,7 @@ def test_t420_battery_bar_and_envelope(case):
         fy = [y for _, y in f.points]
         assert min(fy) < min(y for _, y in pts) < max(fy) and f.z0 < min(p.Z for p in pins)
     bar, mid = case.bars["battery: bar"], (hx0 + hx1) / 2
-    store = Vector(mid, e.min.Y - 2.0, floor + 1.0)  # under the bar, in front of the envelope
+    store = Vector(mid, e.min.Y - 4.0, floor + 1.0)  # under the bar, between its two walls
     assert not any(s.is_inside(store) for s in (bar, envelope, case.body))
     front = min(y for _, y in spec.blocks[0].points)  # the plate's front (the tab reaches further)
     assert bar.is_inside(Vector(mid, front + 0.6, floor + 0.5))  # the skirt in front of it
@@ -600,8 +611,11 @@ def test_t420_rear_panel_and_slider(case):
     assert body.min.X <= knob.X - DIMS.switch_travel - reach - DIMS.slider_cover + 1e-3 and body.max.X >= knob.X + DIMS.switch_travel + reach + DIMS.slider_cover - 1e-3
     board = (cb.at * cb.part.board).bounding_box()
     z = board.center().Z
-    assert slider.is_inside(Vector(knob.X - 4.0, board.max.Y + DIMS.slider[0] + 0.05, z))
-    assert not slider.is_inside(Vector(knob.X - 4.0, board.max.Y + DIMS.slider[0] - 0.05, z))
+    across = slider & Pos(knob.X - 4.0, board.max.Y, z) * Box(0.1, 20.0, 0.1)  # its body's thickness (user, Dec 23, 2026: 1.05 too thin)
+    assert DIMS.slider_body == 1.6 and across.bounding_box().size.Y == pytest.approx(DIMS.slider_body, abs=0.01)
+    for dx in (0.0, DIMS.switch_travel, -DIMS.switch_travel):  # clear of the board all along its travel
+        common = (Pos(dx, 0, 0) * slider) & (cb.at * cb.part.board)
+        assert (common.volume if common else 0) < 1e-6, dx
     notch = _board_edge(cb, knob.X - 3.55, knob.X + 6.55)  # the board's edge in front of the fork
     assert notch < board.max.Y - 4.0
     assert slider.is_inside(Vector(knob.X - 2.0, notch + DIMS.slider[0] + 0.05, board.max.Z - 0.1))  # as high as the board
@@ -821,7 +835,9 @@ def test_t420_battery_bar_under_the_keyboards_cables(case):
     floor = envelope.bounding_box().min.Z
     tops = sorted({round(f.center().Z, 2) for f in envelope.faces() if f.normal_at().Z > 0.99})[-2:]
     assert tops == [round(floor + 7.0, 2), 2.05]  # and DIMS.envelope_rest's (user, Dec 23)
-    assert envelope.is_inside(Vector(-20.0, -15.5, floor + 6.9))  # under the bracket's and the stairs' rooms: not cut
+    # under the bracket and the cables' stairs its front wall lower (user, Dec 23, 2026: the keyboard didn't slide in all the way;
+    # the bracket goes over it with 0.05 to spare): 0.7 of room
+    assert envelope.is_inside(Vector(-20.0, -15.5, 0.25)) and not envelope.is_inside(Vector(-20.0, -15.5, 0.35))
     for r in over:
         room = Part(_prism(r.face(), r.z0 - 0.1, r.z1).wrapped)
         assert (bar & room).volume < 1e-6, r.name
@@ -1453,9 +1469,9 @@ def test_enforcers_in_the_ceilings_first_layer(case, crop):
 def test_printed_in_one_piece(case, crop):
     """User, Dec 14: the case (a crop) and its helpers in one file, the helpers where they belong: all made the same
     move, the body on the bed. The case's own body keeps its place and label."""
-    from rethink_case.printing import SLICER_PARTS, fuzzy_skin, printed, supports
+    from rethink_case.printing import SLICER_PARTS, fuzzy_skin, logo_bridges, printed, supports
 
-    here = {"case": case.crop(*crop, printed=False) if crop else case.body, "fuzzy skin": fuzzy_skin(case, crop=crop), "supports": supports(case, crop=crop)}
+    here = {"case": case.crop(*crop, printed=False) if crop else case.body, "fuzzy skin": fuzzy_skin(case, crop=crop), "supports": supports(case, crop=crop), "logo bridges": logo_bridges(case, crop=crop)}
     here = {name: shape for name, shape in here.items() if shape is not None}
     whole = printed(case, "T420", crop=crop)
     assert whole.label == "T420" and whole.is_valid
@@ -1503,9 +1519,15 @@ def test_panels_print_in_one_piece(case):
 
     for key in ("control board: top panel", "control board: rear panel"):
         whole = printed_bar(case, key, key)
-        assert whole.is_valid and [c.label for c in whole.children] == ["part", "windows", "supports"], key
+        extra = ["bridges"] if key.endswith("top panel") else []  # its button's (user, Dec 23, 2026)
+        assert whole.is_valid and [c.label for c in whole.children] == ["part", "windows", "supports", *extra], key
         assert SLICER_PARTS["windows"][1]["extruder"] != SLICER_PARTS["part"][1]["extruder"]
-        part, windows, enforcers = whole.children
+        part, windows, enforcers = whole.children[:3]
+        for strip in (whole.children[3].solids() if extra else []):  # on whole layers: the bridges' first
+            s = strip.bounding_box()
+            assert (s.min.Z, s.max.Z) == pytest.approx((1.0, 1.2), abs=1e-6)
+            air = Pos(0, 0, -0.2) * strip & part  # nothing under it but at its ends
+            assert 0.1 * strip.volume < air.volume < 0.7 * strip.volume and (strip & part).volume > 0.5 * strip.volume
         printed, _ = case.bars_printed()[key]
         assert (part.center() - printed.center()).length < 1e-5 and part.bounding_box().min.Z == pytest.approx(0, abs=1e-6), key
         assert enforcers.bounding_box().min.Z == pytest.approx(0, abs=1e-6), key  # from the bed
@@ -1536,7 +1558,7 @@ def test_t420_adapter_board_bar(case):
     bar, spec = case.bars["adapter board: bar"], next(b for b in case.spec.bars if b.key == "adapter board: bar")
     pins = [place.position.Y for place, _ in case.snaps["adapter board: bar"]]
     fingers = [(f.points[0][1] + f.points[2][1]) / 2 for f in spec.pry]
-    assert pins == pytest.approx(fingers, abs=1.5)
+    assert pins == pytest.approx(fingers, abs=1.7)  # (1.5 till Dec 23, 2026: the sockets' blocks 0.4 bigger)
     front, (x0, x1, back) = min(y for _, y in spec.blocks[1].points), (bar.bounding_box().min.X, bar.bounding_box().max.X, bar.bounding_box().max.Y)
     base = case.snaps["adapter board: bar"][0][0].position.Z  # the bar's underside
     for f, end, inward in zip(spec.pry, (x0, x1), (1, -1)):
@@ -1580,7 +1602,10 @@ def test_t420_legs(case):
     LEG_TILT on the front strips and the caps."""
     legs = case.spec.legs
     negatives = case.legs_negatives
-    assert sorted(negatives) == ["leg 1", "leg 2", "strip, front 1", "strip, front 2", "strip, front 3", "strip, rear 1", "strip, rear 2"]
+    assert sorted(negatives) == ["leg 1", "leg 2", "strip, front 1", "strip, front 2", "strip, front 3", "strip, rear 1", "strip, rear 2", "strip, rear 3", "strip, rear 4"]
+    for k, s in ((3, -1), (4, 1)):  # at the sides, along Y (user, Dec 23, 2026)
+        b = negatives[f"strip, rear {k}"].bounding_box()
+        assert b.size.Y > 40.0 > 10.0 > b.size.X and s * b.center().X > 135.0
     front = case.extent[2] + legs.inset
     assert all(case.leg_frames[f"strip, front {k}"].origin.Y == pytest.approx(front) for k in (1, 2, 3))
     cutters = {k: v for k, v in case.cutters().items() if not k.startswith(("legs:", "profile", "opening"))}
@@ -1595,7 +1620,7 @@ def test_t420_legs(case):
             hit = grown & c
             # the right leg's inner hole under the CB's room (user, Dec 21: they may overlap; Dec 22: two layers between)
             if (name, other) == ("leg 2", "room: control board"):
-                hit = Pos(0, 0, 0.4) * n & c
+                hit = Pos(0, 0, 0.34) * n & c  # (0.4 till Dec 23, 2026)
             if name == "strip, rear 2" and "control board" in other:  # under the USB-C: one layer is enough (user, Dec 21)
                 hit = Pos(0, 0, 0.2) * n & c
             limit = 1e-3

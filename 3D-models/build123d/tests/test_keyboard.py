@@ -10,7 +10,7 @@ from rethink_case import cache
 from rethink_case.checks import fits, problems
 from rethink_case.clearance import BOARD, Gaps, grow
 from rethink_case.keyboard import Filleted, Keyboard, KeyboardSpec, Post, Prism, box
-from rethink_case.keyboards.t420_keyboard import OPEN, POSTS, T420, TILT, WIDTH, prototype, t420
+from rethink_case.keyboards.t420_keyboard import BACK, OPEN, POSTS, SIDE_FIT, T420, TAB_ROOM, TILT, WIDTH, prototype, t420
 from rethink_case.parts.screws import M2X5
 
 LEFT = -WIDTH / 2  # the plate's left edge
@@ -83,7 +83,11 @@ def test_spec_is_checked():
 
 def test_screw_and_its_negative():
     screw, hole = M2X5.body(), M2X5.negative(depth=M2X5.under)
-    assert (screw - hole).volume < 1e-6  # the hole holds the screw
+    # the hole holds the screw, all but the one layer over the head's pocket (user, Dec 23, 2026: it prints as a closed
+    # ceiling, the screw breaks through it): a disc of the shank's size, `skin` thick, right over the head
+    skin = screw - hole
+    assert M2X5.skin == 0.2 and skin.volume == pytest.approx(math.pi * 1.0**2 * M2X5.skin, rel=0.01)
+    assert (skin.bounding_box().min.Z, skin.bounding_box().max.Z) == pytest.approx((0.0, M2X5.skin), abs=1e-6)
     bb = hole.bounding_box()
     assert (bb.min.Z, bb.max.Z) == pytest.approx((-1.75, 5.0))  # the head 1.6 + 0.15 into the underside; the tip
 
@@ -93,7 +97,8 @@ def test_t420_body(kb):
     body = kb.body()
     assert body.is_valid and len(body.solids()) == 1
     bb = body.bounding_box()
-    assert (bb.min.X, bb.max.X) == pytest.approx((-WIDTH / 2, WIDTH / 2))
+    fit = WIDTH / 2 - SIDE_FIT  # drawn that much narrower: the pocket as wide as the prototype's (user, Dec 23, 2026)
+    assert (bb.min.X, bb.max.X) == pytest.approx((-fit, fit))
     assert (bb.min.Y, bb.max.Y) == pytest.approx((-146.3, 1.6))  # the middle front tab .. the rear tab
     assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0, 7.1))  # under the plate (TrackPoint, posts) .. the keys
     assert outside(body, (-52, 0.4, 4.6)) and inside(body, (-52, 0.4, 6.0))  # the slot under the top bar's overhang
@@ -107,7 +112,9 @@ def test_t420_matches_the_prototype(kb):
     # them), and those rounds as big as their radii make them ((1 - pi/4) r^2 a corner, all the block's height)
     sharp = replace(T420, blocks=tuple(Prism(b.name, b.points, b.z0, b.z1) if isinstance(b, Filleted) else b for b in T420.blocks))
     body = Keyboard(sharp).body()
-    assert (proto["keyboard"] - body).volume < 0.1  # 0.04 each way: rounding in the STEP
+    # it is narrower at the left and right edges only: SIDE_FIT there; 0.04 each way else: rounding in the STEP
+    inner = Pos(0, -60, 0) * Box(WIDTH - 2 * SIDE_FIT, 400, 100)
+    assert ((proto["keyboard"] & inner) - body).volume < 0.1
     assert (body - proto["keyboard"]).volume < 0.1
     rounds = sum((1.0 - math.pi / 4.0) * r * r * (b.z1 - b.z0) for b in T420.blocks if isinstance(b, Filleted) for r in b.radii)
     assert rounds > 0.0
@@ -127,10 +134,13 @@ def test_t420_pocket(kb, pocket):
     body = kb.body()
     assert (body - pocket).volume < 1e-6  # where it sits
     assert (kb.placed(T420.removal[:1]) - pocket).volume < 1e-6  # pushed back: the tabs out from under the lip
-    assert (kb.placed() - pocket).volume < 1e-6  # the front lifted
+    # the front lifted: pushed back into 0.1 of the rear gap's 0.15 the tabs pass the lips all the way up (user, Dec 23, 2026: BACK 1.3)
+    slide, turn = T420.removal
+    for angle in (1.0, 2.0, 3.0, 4.0, TILT):
+        assert (Pos(0, 0.1, 0) * kb.placed([slide, replace(turn, angle=angle)]) - pocket).volume < 1e-6, angle
     bb = pocket.bounding_box()
-    assert (bb.min.X, bb.max.X) == pytest.approx((-WIDTH / 2 - 0.15, WIDTH / 2 + 0.15))
-    assert (bb.min.Y, bb.max.Y) == pytest.approx((-146.3 - 0.15, 1.6 + 1.5 + 0.15))
+    assert (bb.min.X, bb.max.X) == pytest.approx((-WIDTH / 2, WIDTH / 2))  # as the prototype's: no gap at the sides
+    assert (bb.min.Y, bb.max.Y) == pytest.approx((-146.3 - 0.15 - TAB_ROOM, 1.6 + BACK + 0.15))
     assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0 - 0.05, OPEN + 0.3))
 
 
@@ -184,10 +194,10 @@ def test_t420_fit_gauge(kb, pocket, gauge):
 
 
 def test_t420_fit_gauge_wall_is_as_thick_at_the_rear(gauge):
-    """The slide back makes the pocket 1.5 longer at the rear: the wall moves back with it."""
+    """The slide back makes the pocket BACK longer at the rear: the wall moves back with it."""
     x, z = 100, 3.0  # right of the top bar and the rear tab; at the rear strip's height, over the ledge
     rear = along(gauge, x, z, -5, 10)
-    assert rear == pytest.approx((0 + 0.15 + 1.5, 0 + 0.15 + 1.5 + 2.4))  # the rear edge, gap, slide; the wall
+    assert rear == pytest.approx((0 + 0.15 + BACK, 0 + 0.15 + BACK + 2.4))  # the rear edge, gap, slide; the wall
     front = along(gauge, x, z, -140, -125)
     assert front == pytest.approx((-131.6 - 0.15 - 2.4, -131.6 - 0.15))
 
@@ -195,22 +205,22 @@ def test_t420_fit_gauge_wall_is_as_thick_at_the_rear(gauge):
 def test_t420_fit_gauge_has_the_case_lips(gauge):
     """As the prototype case: a lip over the rear strip (right of the top bar) and a tongue under the top bar."""
     assert inside(gauge, (100, -0.5, 5.0)) and outside(gauge, (100, -0.5, 3.0))  # the rear lip over the strip
-    back, front = lowest(gauge, 100, 1.4, 3.0, 6.0), lowest(gauge, 100, -1.2, 3.0, 6.0)  # its underside
+    back, front = lowest(gauge, 100, 1.0, 3.0, 6.0), lowest(gauge, 100, -1.2, 3.0, 6.0)  # its underside
     assert 3.6 + 0.3 < back < front < 3.6 + 0.3 + 0.5  # the gap over the strip, and a lead-in: the front lifts
     assert inside(gauge, (-52, 2.5, 4.7))  # the tongue, behind the slot
-    assert outside(gauge, (-52, 2.0, 5.5))  # 0.2 over it under the top bar's overhang, as the prototype
+    assert outside(gauge, (-52, 1.7, 5.5))  # 0.2 over it under the top bar's overhang, as the prototype
 
 
 def test_t420_screws(kb, gauge):
     """An M2 x 5 from below into each post, 3 deep (the user tested it): the head's bearing face 2 under the
     post (the boss; the prototype's: 2 deep, a 3 mm boss)."""
-    screws = kb.screws()
+    screws, screw_skin = kb.screws(), M2X5.skin
     for (x, y), screw in zip(POSTS, screws):
         bb = screw.bounding_box()
         assert (bb.center().X, bb.center().Y) == pytest.approx((x, y))
         assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0 - 2.0 - 1.6, -3.0 + 3.0))  # head .. tip, 3 into the post
         common = screw & gauge
-        assert (common.volume if common else 0) < 1e-6
+        assert (common.volume if common else 0) == pytest.approx(math.pi * screw_skin, rel=0.01)  # the layer it breaks through
         assert inside(gauge, (x + 2, y, -4.5)) and outside(gauge, (x, y, -4.5))  # the boss and its hole
         assert outside(gauge, (x + 2.2, y, -6.0))  # the head's pocket, Ø5
     assert gauge.bounding_box().min.Z == pytest.approx(-3.0 - 2.0 - 1.75)  # the heads sink 0.15 into the underside

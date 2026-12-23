@@ -58,6 +58,7 @@ from rethink_case.features.channels import channels, drains  # noqa: E402
 from rethink_case.features.common import _ffc_way, _lip_front, _placed  # noqa: E402
 from rethink_case.features.dims import Dims  # noqa: E402
 from rethink_case.features.profile import front_profile  # noqa: E402
+from rethink_case.features.under_plate import lips  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import Prism, box  # noqa: E402
 from rethink_case.keyboards.t420_keyboard import BRACKET_X, CABLES_X, CORNER as KB_CORNER, DRAINS, MARGIN, SLOPE, WIDTH, t420  # noqa: E402
@@ -114,6 +115,10 @@ ENVELOPE_REST = (
     (CABLES_X[1] - WIDTH / 2 + MARGIN + _CLEAR, -20.0, 36.0, 1.0),
     (BRACKET_X[1] - WIDTH / 2 + MARGIN + _CLEAR, SLOPE[1] + MARGIN + 1.5 + _CLEAR, 36.0, 1.0),
 )
+# The envelope's front wall lower under the keyboard's cables and their bracket (Dec 23, 2026): the bracket slides forward over it, its
+# underside at 1.0 if it is as thin as measured (1.1), the wall at 1.05. In the prototype nothing stood there, and the keyboard went all
+# the way in. Now room for a bracket 1.8 thick. Behind the wall is the cell (its top 0.7)
+ENVELOPE_LOW = ((BRACKET_X[0] - WIDTH / 2 - MARGIN - 0.5, -25.0, CABLES_X[1] - WIDTH / 2 + MARGIN + 0.1, -12.0, 0.3),)
 DIMS = Dims(  # features/dims.py: what isn't here is as every case has it
     battery_place=(-5.75, -2.0, -5.8),  # the battery frame's origin: the middle of its bottom face (`cell_forward` in front
     # of the hole's rear: 7.0 till Dec 18). 0.05 lower than the
@@ -125,6 +130,9 @@ DIMS = Dims(  # features/dims.py: what isn't here is as every case has it
     # end at 35.0, 4.8 short of the CB's room (the cable's channel and a wall); Framework's cable (15-20, their teardown
     # video) has about 14 to the plug. The pins that were in that gap went into the CB's way (`cb_pin_in_way`)
     envelope_rest=ENVELOPE_REST,
+    envelope_low=ENVELOPE_LOW,
+    skirt=2.0,  # the bar's front wall (user, Dec 23, 2026: 1.2 is delicate), as the E480's
+    back_wall=(2.0, 0.75),  # and one along the envelope, over 3/4 of the hole's length: the rest for a cable out of the envelope's front
 )
 # Legs (user, Dec 16: sketch "Legs"; plan H): legs.py, the strips and folding legs every case uses
 LEG_TILT = FOLDING_LEG.tilt  # degrees the open legs tilt the case
@@ -132,17 +140,21 @@ LEG_AXIS = 12.0  # y of the folding legs' hinges: the pocket and scoop y -12..15
 # 172 behind the front strips' middle line (y -160: Legs.inset behind the front face), the leg's `span` (test_t420_legs)
 LEGS = Legs(  # into the case (H2, user Dec 18; the places: Dec 21)
     STRIP,
-    replace(FOLDING_LEG, hole_top=1.55),  # the holes' roofs flat at z -3.5: 0.45 (two layers) under the CB's room; the right
+    replace(FOLDING_LEG, hole_top=(1.65, None)),  # the inner hole's roof flat at z -3.4 (user, Dec 23, 2026: the others the full
+    # teardrop again; both flat at -3.5 till then): 0.35 under the CB's room; the right
     # one's point opened into it, a slit 0.65 x 0.4 (user, Dec 22). A bridge 1.3 wide. The leg itself is the same
     front=(-119.0, 0.0, 119.0),  # 5.0 behind the front face; closer to the sides (user, Dec 21; ±115 before): 3.6 to the chamfer
-    rear=((-103.0, 14.0), (103.0, 14.0)),  # closer to the sides (user, Dec 21; -90 and 80 before): 2.6 to the legs' holes. The right one
+    rear=((-103.0, 14.0), (103.0, 14.0), (-141.85, -73.0, 90.0), (141.85, -73.0, 90.0)),  # the last two at the sides, turned 90° (user,
+    # Dec 23, 2026: for full stiffness), as far in from the side faces as the front ones from the front, halfway between front and rear;
+    # the first two  # closer to the sides (user, Dec 21; -90 and 80 before): 2.6 to the legs' holes. The right one
     # under the USB-C's pocket: 0.245 of floor between them, one layer (user, Dec 21: closed, even with a single layer)
     folding=((-137.2, LEG_AXIS), (137.2, LEG_AXIS)),  # the pocket and its holes x 128.45..145.95: 0.9 to the side face; the left hole under
     # the CB's room (user, Dec 21: they may overlap: the board's parts start 6.5 from its end; the hole stays 0.5 under its
     # floor: `hole_top`); the left leg its mirror image. 0.35 further in than till Dec 21: longer pegs
 )
-WALLS = Walls(front=18.55, rear=1.65, floor=1.6, edge=1.0, round=0.0, rim=0.0)  # the front: the palm rest 10 longer
-# than the default's 8.55 (user, Dec 18: 0.5 to 1 cm; 1 cm: every slope 10 longer, the TrackPoint buttons' 19.85, the
+WALLS = Walls(side=3.0, front=18.2, rear=1.65, floor=1.6, edge=1.0, round=0.0, rim=0.0)  # the front: the palm rest 10 longer
+# than the default's 8.55 (0.35 less since Dec 23, 2026: the tabs' room is that much deeper; the sides 0.15 more for the pocket's 0.15 less: the
+# case as big as before) (user, Dec 18: 0.5 to 1 cm; 1 cm: every slope 10 longer, the TrackPoint buttons' 19.85, the
 # front face at y -165). The rear: from the USB-C's room (the
 # receptacle's mouth 1.8 behind the rear face; user, Dec 15: 0.4 less than 2.05, no overmold recess: it doesn't
 # print well), all of it the rear panel's recess there. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its
@@ -177,7 +189,7 @@ SHARP = (box("rear ledge", -130.0, 1.55, 25.0, 1.75, 5.3, 5.5), box("beside the 
 # edges that stay sharp (not rounded): the ledge's front edge at y 1.65, z 5.4, in front of the rear lip (user, Dec
 # 16: its round removed); the CB's room's left edge at x 39.8, where the battery cable's channel (z 0.3) drops into
 # the room, beside all of the board (user, Dec 18: no round beside the board; there was one at y 3.75..16.15)
-KNOWN_SMALL = 30  # the case's small faces (Case.small_features) when last looked at (Dec 21: 37 on Dec 20, 38 on Dec 19, 53 on Dec 18; the top panel's
+KNOWN_SMALL = 38  # (30 till Dec 23, 2026: 4 where the tabs' room meets the adapter board's, 4 at the rear lip's ends, all beside what was there) the case's small faces (Case.small_features) when last looked at (Dec 21: 37 on Dec 20, 38 on Dec 19, 53 on Dec 18; the top panel's
 # holes, the AB's ceiling cut, the wall beside the AB, the legs' lead-ins fixed. Left: the palm rest's front-face strips,
 # the drains' ends, the AB bar's pocket's edges, the battery's ledges, ...; the user goes through them in
 # the cell "Small features"): test_t420_small_features fails on more
@@ -232,7 +244,7 @@ def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     cuts = channels(DIMS, kb, cb_bay, ab_bay, battery_bay, base, bottom, up, flat_bay, way, deep[0]) + envelope_hold(DIMS, kb, home, up) + drains(DIMS, kb, tuple((x0 - WIDTH / 2, x1 - WIDTH / 2, y) for x0, x1, y in DRAINS))
     profile = front_profile(kb, KB_CORNER, **PROFILE) if PROFILE else None
     flat = tuple(Frames.printed_on(0.0, on).print_up)  # the pins are placed for the flat case: the same at every angle
-    return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, LEGS, profile, logo=LOGO_BOTTOM, pin_up=flat, sharp=SHARP))
+    return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, LEGS, profile, logo=LOGO_BOTTOM, pin_up=flat, sharp=SHARP, fills=lips(kb, ab_bay, right=8.7, up=up)))
 
 
 def envelope_for(cell: Battery):

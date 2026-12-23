@@ -63,6 +63,10 @@ STEP_GAP = 4.6  # mm: between two enforcers over different floors, under one cei
 # the top); a short bridge between two supports. Style "default" (grid) joins these too
 SIDE_GAP = 1.7  # mm: between two under ceilings of different heights (never in one layer's contact: about 1.0 as sliced; 1.6 till Dec 22)
 SAME_LEVEL = 0.3  # mm: levels closer than this count as one (a layer or so: nothing for a support to hold on to)
+SMALL = 3.5  # mm: a support narrower than this is made wider, as far as its ceiling and the other supports let it (user, Dec 23, 2026:
+# columns 1.7 wide beside the CB's button were knocked over while printing)
+THIN_FLOOR = 0.5  # mm: no support stands on a floor thinner than this (user, Dec 23, 2026: the one layer over the strip under the USB-C
+# got no interface and came off with the support); the ceiling there bridges between its neighbours
 CRUMB = 3.0  # mm²: what the split leaves smaller than this goes: it hangs from its neighbours
 INTO = 0.5  # mm: the enforcers this far into the case. A slicer cuts each layer at its middle and supports what hangs in
 # a layer only where an enforcer is in that same cut: the first layer of a ceiling is cut up to a layer's height over
@@ -72,6 +76,9 @@ SLICER_PARTS = {  # printed()'s and printed_bar()'s bodies -> (type, settings) i
     "case": ("normal_part", {}),
     "fuzzy skin": ("modifier_part", {"fuzzy_skin": "external"}),  # the outer walls
     "supports": ("support_enforcer", {}),
+    "logo bridges": ("modifier_part", {}),  # the layer over the logo's grooves: its bridge_angle from slicer_parts()
+    "bridges": ("modifier_part", {"wall_loops": "0"}),  # a part's narrow bridges (BarSpec.bridges): lines along them, sliced as bridges.
+    # With walls they are overhang walls, without the bridges' flow and speed (user, Dec 23, 2026: the button's four printed badly)
     "part": ("normal_part", {"extruder": "1"}),  # a bar or panel
     "windows": ("normal_part", {"extruder": "2"}),  # its translucent caps: the second filament
     "cap": ("normal_part", {"extruder": "2"}),  # a folding leg's cap printed in TPU: the second filament (legs.py)
@@ -250,25 +257,33 @@ def _banded(c: Ceiling) -> list[Face]:
     return found
 
 
-def _by_level(pieces: list[Face], body: Part, up: Vector) -> list[Face]:
+def _by_level(pieces: list[Face], body: Part, up: Vector, whole: list[Face] | None = None) -> list[Face]:
     """The pieces to support split by level (user, Dec 21): where the floor under one changes by more than SAME_LEVEL, or
     a piece at another height is beside it, half of STEP_GAP (SIDE_GAP) off each side. Only when the case prints lying
     flat (its floors level) and for level pieces, or nearly (the rear lip's, 5° over 5 mm: made level at its middle
-    height, INTO takes up the rest; user, Dec 22: its support went over every step in one block); the others stay."""
+    height, INTO takes up the rest; user, Dec 22: its support went over every step in one block); the others stay.
+    whole: the ceiling each piece is part of. What comes out narrower than SMALL grows over its ceiling (_widened); what
+    stands on a floor thinner than THIN_FLOOR goes."""
+    ceiling = {}
     if up.Z > 1 - 1e-6:
-        pieces = [_leveled(p) for p in pieces]
+        leveled = [_leveled(p) for p in pieces]
+        ceiling = {id(p): c for p, c in zip(leveled, whole or ())}
+        pieces = leveled
     level = [p for p in pieces if up.Z > 1 - 1e-6 and p.normal_at().Z < -1 + 1e-6]
     if not level:
         return pieces
     bed = body.bounding_box().min.Z
     parts: list[tuple[float, float, Shape]] = []  # (the piece's height, the floor's, a slab z 0..1 of what is over that floor)
+    under = []  # for each: its ceiling, None: unknown
     for piece in level:
         z = piece.center().Z
-        whole = extrude(Pos(0, 0, -z) * piece, amount=1.0, dir=(0, 0, 1))
+        slab = extrude(Pos(0, 0, -z) * piece, amount=1.0, dir=(0, 0, 1))
         for floor, area in _floors(piece, z, body, bed):
-            over = (whole & area).solids() if area is not None else [whole]
-            parts += [(z, floor, s) for s in over if s.volume > 1e-3]
-    found = []
+            over = (slab & area).solids() if area is not None else [slab]
+            over = [s for s in over if s.volume > 1e-3 and not _thin(s, floor, body, bed)]
+            parts += [(z, floor, s) for s in over]
+            under += [ceiling.get(id(piece))] * len(over)
+    cut = []  # [index in parts, slab]
     boxes, grown = [part.bounding_box() for _, _, part in parts], {}
     for k, (z, floor, part) in enumerate(parts):
         a, off = boxes[k], []
@@ -282,8 +297,58 @@ def _by_level(pieces: list[Face], body: Part, up: Vector) -> list[Face]:
         left = [part]  # one tool after the other: all at once (20 to 30 that overlap) took OCCT 10 times as long
         for tool, b in off:
             left = [s for part in left for s in ((part - tool).solids() if _meet(part.bounding_box(), b) else [part])]
-        found += [Pos(0, 0, z) * f for part in left for f in part.faces() if f.normal_at().Z < -0.99 and f.area >= CRUMB]
+        cut += [[k, s] for s in left]
+    found = []
+    for one in cut:  # one after the other: each keeps away from those widened before it
+        z, floor, _ = parts[one[0]]
+        others = []
+        for n, s in cut:
+            z2, floor2, _ = parts[n]
+            gap = SIDE_GAP if abs(z - z2) > SAME_LEVEL else STEP_GAP if abs(floor - floor2) > SAME_LEVEL else 0.0
+            if gap and s is not one[1]:
+                others.append((s, gap))
+        one[1] = _widened(one[1], z, floor, under[one[0]], others, body, bed)
+    for k, s in cut:
+        found += [Pos(0, 0, parts[k][0]) * f for f in s.faces() if f.normal_at().Z < -0.99 and f.area >= CRUMB]
     return found + [p for p in pieces if not any(p is q for q in level)]
+
+
+def _thin(slab: Shape, floor: float, body: Part, bed: float) -> bool:
+    """Whether more than a fifth of the floor under `slab` (z 0..1; the floor at `floor`) is thinner than THIN_FLOOR."""
+    if floor <= bed + THIN_FLOOR:
+        return False
+    under = Pos(0, 0, floor - THIN_FLOOR) * slab & Pos(0, 0, floor - THIN_FLOOR / 2) * Box(2000.0, 2000.0, THIN_FLOOR)
+    solid = under & body
+    return under.volume - (solid.volume if solid is not None else 0.0) > 0.2 * under.volume
+
+
+def _widened(slab: Shape, z: float, floor: float, ceiling: Face | None, others: list, body: Part, bed: float) -> Shape:
+    """A support narrower than SMALL (seen from above, a slab z 0..1) grown to it: over its own ceiling and floor only (not
+    into a wall), at least their gap away from the `others` (slab, gap). As it was where that gives nothing more."""
+    b = slab.bounding_box()
+    if ceiling is None or min(b.size.X, b.size.Y) > SMALL - 0.05:
+        return slab
+    gx, gy = max(SMALL - b.size.X, 0.0), max(SMALL - b.size.Y, 0.0)
+    want = Pos(b.center().X, b.center().Y, 0.5) * Box(b.size.X + 2 * gx, b.size.Y + 2 * gy, 1.0)
+    flat = _leveled(ceiling)
+    grown = want & extrude(Pos(0, 0, -flat.center().Z) * flat, amount=1.0, dir=(0, 0, 1))
+    if grown is None or not grown.solids():
+        return slab
+    faces = [f for f in grown.faces() if f.normal_at().Z < -0.99]
+    kept = []
+    for face in faces:
+        for level, area in _floors(Pos(0, 0, z) * face, z, body, bed):
+            if abs(level - floor) <= SAME_LEVEL:
+                one = extrude(face, amount=1.0, dir=(0, 0, 1))
+                kept.append(one & area if area is not None else one)
+    pieces = [s for k in kept if k is not None for s in k.solids()]
+    for other, gap in others:  # they don't give way
+        if _meet(want.bounding_box(), other.bounding_box(), gap):
+            for tool in _fattened(other, gap):
+                pieces = [s for p in pieces for s in (p - tool).solids()]
+    pieces = [p for p in pieces if (c := p & slab) is not None and c.volume > 0.5 * slab.volume and not _thin(p, floor, body, bed)]
+    best = max(pieces, key=lambda p: p.volume, default=None)
+    return best if best is not None and best.volume > slab.volume else slab
 
 
 def _leveled(piece: Face) -> Face:
@@ -356,7 +421,8 @@ def supports(case, crop: tuple[float, float, float, float] | None = None, band: 
     body, cuts = _body(case, crop)
     up = Vector(*case.up).normalized()
     found = _ceilings(case, body, cuts)
-    pieces = _by_level([p for c in found for p in (_banded(c) if band else c.loose)], body, up)
+    owned = [(p, c.face) for c in found for p in (_banded(c) if band else c.loose)]
+    pieces = _by_level([p for p, _ in owned], body, up, [c for _, c in owned])
     slabs = [Pos(*(up * INTO)) * extrude(p, amount=1.0 + INTO, dir=tuple(-up)) for p in pieces]
     if not slabs:
         return None
@@ -432,6 +498,26 @@ def _skin(case, depth: float) -> Part | None:
     return Part(skin.clean().wrapped) if skin is not None and skin.volume > 1e-3 else None
 
 
+def logo_bridges(case, crop: tuple[float, float, float, float] | None = None) -> Part | None:
+    """A modifier over the logo's grooves (in K), just the layers they are bridged in: the slicer bridges them at
+    Logo.bridge_angle() instead of an angle of its own (user, Dec 23, 2026: some came out very long). None: no logo, or not
+    on the bed, or a crop's (its own angle does there)."""
+    cut = case.logo_cut
+    if cut is None or crop or Vector(*case.up).normalized().Z < 1 - 1e-6 or case.bottom.z_dir.Z < 1 - 1e-6:
+        return None
+    b, depth = cut.bounding_box(), case.spec.logo.depth
+    z = case.bottom_z(case.spec.logo.x, case.spec.logo.y) + depth
+    return Pos(b.center().X, b.center().Y, z) * Box(b.size.X + 2.0, b.size.Y + 2.0, 0.6)
+
+
+def slicer_parts(case) -> dict:
+    """SLICER_PARTS for this case: with its logo's bridge angle."""
+    if case.spec.logo is None:
+        return SLICER_PARTS
+    angle = case.spec.logo.bridge_angle(tuple(-case.bottom.z_dir))
+    return SLICER_PARTS | {"logo bridges": ("modifier_part", {"bridge_angle": f"{angle:.0f}"})}
+
+
 def printed(case, label: str = "case", crop: tuple[float, float, float, float] | None = None) -> Compound:
     """The case (or the crop of this box) as it prints, turned and on the bed, with its helpers in their places. Its
     children: "case", "fuzzy skin" and "supports" (the helpers it has). `label`: the object's name in the slicer."""
@@ -440,7 +526,7 @@ def printed(case, label: str = "case", crop: tuple[float, float, float, float] |
     body, _ = _body(case, crop)
     place = bed_location(body, case.frames.kb_to_print)  # the helpers go with the body: the same move
     bodies = []
-    for name, shape in {"case": body, "fuzzy skin": fuzzy_skin(case, crop=crop), "supports": supports(case, crop=crop)}.items():
+    for name, shape in {"case": body, "fuzzy skin": fuzzy_skin(case, crop=crop), "supports": supports(case, crop=crop), "logo bridges": logo_bridges(case, crop=crop)}.items():
         if shape is not None:
             shape = place * shape  # a copy: the label isn't the case's
             shape.label = name
@@ -450,17 +536,17 @@ def printed(case, label: str = "case", crop: tuple[float, float, float, float] |
 
 def printed_bar(case, key: str, label: str) -> Compound:
     """A bar or panel as it prints (case.bar_place), with its windows (a second filament) and its support enforcers
-    (BarSpec.supports) in their places: one Compound, its children "part", "windows", "supports" (those it has),
+    (BarSpec.supports) and bridges' modifiers (BarSpec.bridges) in their places: one Compound, its children "part", "windows",
+    "supports", "bridges" (those it has),
     exported with parts=SLICER_PARTS as one object (user, Dec 15: the windows placed by hand before)."""
     bar = next(b for b in case.spec.bars if b.key == key)
     place = case.bar_place(key)
-    enforcers = None
-    if bar.supports:
-        from rethink_case.case import _solid, _union
+    from rethink_case.case import _solid, _union
 
-        enforcers = _union([_solid(s) for s in bar.supports])
+    enforcers = _union([_solid(s) for s in bar.supports]) if bar.supports else None
+    bridges = _union([_solid(s) for s in bar.bridges]) if bar.bridges else None
     bodies = []
-    for name, shape in {"part": case.bars[key], "windows": case.windows.get(key), "supports": enforcers}.items():
+    for name, shape in {"part": case.bars[key], "windows": case.windows.get(key), "supports": enforcers, "bridges": bridges}.items():
         if shape is not None:
             shape = place * shape
             shape.label = name
@@ -500,11 +586,13 @@ def _snap_boxes(case) -> list:
     """The bounding boxes of the snap fits' sockets in the case and of the pins on it (in K)."""
     from snapshroom import SnapSocket
 
+    from rethink_case.case import socket_params
+
     specs = {bar.key: bar for bar in case.spec.bars}
     boxes = []
     for key, snaps in case.snaps.items():
         if specs[key].socket == "case":
-            boxes += [(place * SnapSocket(size, beta).block()).bounding_box() for (place, beta), size in zip(snaps, case.snap_sizes[key])]
+            boxes += [(place * SnapSocket(socket_params(size, beta), beta).block()).bounding_box() for (place, beta), size in zip(snaps, case.snap_sizes[key])]
         else:
             boxes += [pin.bounding_box() for pin in case.snap_pins[key]]
     return boxes

@@ -71,6 +71,8 @@ def battery_envelope(dims: Dims, kb, cell: Battery, home: tuple[float, ...]):
     if dims.envelope_rest:  # from under the edges' rounds up, inside the envelope's outline
         outline = _extruded(rounded("outline", x0 + g, y0 + g, x1 - g, y1 - g, top - edge - 0.1, level, corner))
         solid = (Part(Compound([solid]).wrapped) + [_extruded(box("rest", a, b, c, d, top - edge - 0.1, level)) & outline for a, b, c, d in dims.envelope_rest]).clean().solids()[0]
+    for a, b, c, d, z in dims.envelope_low:
+        solid = (Part(Compound([solid]).wrapped) - _extruded(box("low", a, b, c, d, z, level + 1.0))).solids()[0]
     at = cell_at(dims, cell)
     k = (at * cell.keepout()).bounding_box()
     low = z0 - 1.0 if cell.thickness >= dims.biggest.thickness - 1e-6 else k.min.Z  # through, or on a floor
@@ -167,7 +169,7 @@ def battery_parts(dims: Dims, kb, bay, home: tuple[float, ...]) -> tuple[BarSpec
     the cable comes up out of the store there into the flat bay; the bar's underside lay on the flat bay's floor),
     its socket dims.battery_right_pin from the hole's way (the CB bar not cut). It stops the envelope sliding out. Under the
     keyboard's rooms (battery_bar_top). A skirt along its front down to the hole's floor (user, Dec 17): under the
-    bar, in front of the envelope, a store for a long cable's slack. Finger cutouts in front of its ends (user, Dec
+    bar, in front of the envelope, a store for a long cable's slack; dims.back_wall: a second wall along the envelope. Finger cutouts in front of its ends (user, Dec
     18), under the keyboard's plate: a pit dims.finger_under under the bar's front edge, by each pin, clear of its round corners."""
     x0, y0, x1, _, z0, _ = home
     envelope = battery_envelope(dims, kb, bay.part, home)
@@ -187,6 +189,10 @@ def battery_parts(dims: Dims, kb, bay, home: tuple[float, ...]) -> tuple[BarSpec
     left, right = lx - dims.pin_tab, rx + dims.pin_tab
     top = battery_bar_top(kb, left, right, front, back)
     base = top - dims.bar
+    walls = [box("rib: the store's front", x0 + BAR_GAP, front, x1 - BAR_GAP, front + dims.skirt, z0, base + 0.01)]
+    if dims.back_wall:
+        thick, part = dims.back_wall
+        walls.append(box("rib: along the envelope", x0 + BAR_GAP, back - thick, x0 + part * (x1 - x0), back, z0, base + 0.01))
     strip, _ = _rear_strip(kb)
     plate = _block(kb, "plate").z0 - KEYBOARD.floor  # the case's top in front of the bar: under the keyboard's plate
     outline = ((left, front), (right, front), (right, cy), (cx, cy), (cx, back), (left, back))
@@ -198,7 +204,7 @@ def battery_parts(dims: Dims, kb, bay, home: tuple[float, ...]) -> tuple[BarSpec
         blocks=(
             filleted("plate", outline, base, top, dims.bar_round),
             # in the hole's way only (its pocket is the way): it stands on the hole's floor
-            box("rib: the store's front", x0 + BAR_GAP, front, x1 - BAR_GAP, front + dims.skirt, z0, base + 0.01),
+            *walls,
         ),
         snaps=((lx, mid, base), (rx, ry, base)),
         over=(

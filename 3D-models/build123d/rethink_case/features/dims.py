@@ -37,6 +37,8 @@ class Dims:
     envelope_rounds: tuple[float, float] = (2.0, 0.5)  # the envelope's corners seen from above, its outer top and bottom edges rounded
     envelope_rest: tuple[tuple[float, float, float, float], ...] = ()  # the envelope up to the case's level under the keyboard over these
     # boxes (x0, y0, x1, y1 in K), where it has a wall there: the keyboard rests on it (the T420's; user, Dec 23, 2026)
+    envelope_low: tuple[tuple[float, float, float, float, float], ...] = ()  # the envelope no higher than z over these boxes (x0, y0, x1,
+    # y1, z in K): the keyboard's cables' bracket slides over its front wall (the T420's; Dec 23, 2026)
     cable_slot: tuple[float, float] = (3.0, 1.5)  # the envelope's slot for the cell's cable (user, Dec 17, sketch "Battery": a U from the top
     # that stops short of the bottom, the envelope's wall joined under it; till Dec 17 a notch through all of it): its
     # width, its round bottom this far under the cable's exit. Where the cable leaves (Battery.cable_out): through the right
@@ -44,6 +46,8 @@ class Dims:
     skirt: float = 1.2  # the battery bar's wall along its front, down to the hole's floor (user, Dec 17: a long cable's slack goes
     # under the bar, in the hole's way in front of the envelope): the store's front. The bar covers all of the hole's way
     # (user, Dec 18: it was 5.75 deep, the store under it as narrow): the skirt at the way's front
+    back_wall: tuple[float, float] | None = None  # the battery bar's wall along the envelope, down to the hole's floor (user, Dec 23, 2026, as the
+    # E480's): thick, how much of the hole's length from its left end (the rest open for a cable that leaves the front)
     hold: tuple[float, float, float] = (1.5, 0.2, 0.5)  # what holds the envelope down (user, Dec 18: from the walls, as the adapter board): ledges
     # this wide along the hole's left and rear walls where the case is over it (behind the keyboard's room), this far over
     # the envelope's top (its edges rounded 0.5: 1.0 over its flat top); the ceiling between them this far over it (room
@@ -62,6 +66,8 @@ class Dims:
     ab_out_back: float = 20.0  # the adapter board's way back in all: its front out from under the palm rest
     ab_tilt: float = 5.0  # degrees: out, its rear lifted this much at the first stop, then on back in its own plane (user, Dec
     # 21: 5 to 10; till then lifted level over post 1's boss, 1.7: the ceiling had to be that much higher)
+    ab_hold: float = 1.15  # its front edge held by two lips 1.0 deep (under_plate.lips(), the E480's), free from this far behind it on
+    # (user, Dec 23, 2026: only the very end of the slide; till then ledges over its side edges, 8 long)
     ab_headroom: float = 0.9  # over the room of its parts under the palm rest (user, Dec 21: the ceiling 1.0 lower, it was the
     # 1.7 and 0.2): tilted 5° its parts' room comes to 0.1 under it
 
@@ -115,11 +121,13 @@ class Dims:
     tunnel_hole: float = 0.4  # round the top panel's tunnels' block and plunger in their holes (user, Dec 10: more room to tilt in)
     button: tuple[float, float, float] = (6.0, 0.4, 1.0)  # the CB's button: its square's side (user, Dec 11: bigger), the slot round it, its
     # corners' fillets (user, Dec 11: not chamfers; the bridges meet the arcs' middles)
-    button_bridge: tuple[float, float, float] = (1.2, 0.4, 3.5)  # its 4 bridges, at 45° from its corners (90° apart; user, Dec 10: about 1 wide, 1 to 3
+    button_bridge: tuple[float, float, float] = (1.2, 0.4, 3.8)  # its 4 bridges, at 45° from its corners (90° apart; user, Dec 10: about 1 wide, 1 to 3
     # layers; Dec 15: 1.2, prints more repeatably): width, thickness (at the button's underside: not on the bed), length
     button_skin: float = 0.6  # the panel's top skin over the bridges' pockets: they don't show
-    plunger: tuple[float, float] = (2.0, 0.1)  # the button's plunger: its square's side, its gap over the switch
-    button_stop: float = 0.4  # the button's travel to the case under it: the switch clicks at 0.35 (0.1 to it, then its own 0.25). The
+    plunger: tuple[float, float] = (2.0, 0.2)  # the button's plunger: its square's side, its gap over the switch (user, Dec 23, 2026: pressing
+    # the panel in front of the button clicked it; 0.1 till then. The bridges 0.3 longer for it, as strained as before)
+    button_stop: float = 0.6  # the button's travel to the case under it: the switch clicks at 0.45 (0.2 to it, then its own 0.25). 0.5 till
+    # Dec 23, 2026: the bridges lay 1.1 over the bed (the panel prints on its top), between two layers. The
     # button and its bridges start this far over the panel's underside, in a recess of the panel: the case under the
     # panel is the stop, flat (user, Dec 15: the lower level in the case moved into the panel; the stop over the CB's
     # ceiling as thick as it can be)
@@ -165,6 +173,7 @@ class Dims:
     slider_cover: float = 1.0  # the slider's body covers its slot this far at both ends of its travel: no look inside
     slider: tuple[float, float] = (0.15, 1.0)  # its body behind the board's edge (user, Dec 10: 0.1 to 0.2; Dec 11: its fork too), its
     # corners rounded (its channel's aren't: a ceiling bridges better square)
+    slider_body: float = 1.6  # its body's thickness along Y (user, Dec 23, 2026: 1.05 too thin, 1.4 or more), into the case in front of it
     slider_ceiling: float = 0.3  # over the slider's fork, under the case (user, Dec 11: 0.2 to 0.3; a bridge sags, it mustn't lock).
     # Over its body the channel goes up to the CB's ceiling (user, Dec 16: one overhang; the wall over the fork holds it)
     switch_travel: float = 3.0  # the slide switch's knob slides 3 mm along +X, towards USB-C (user, Dec 9)

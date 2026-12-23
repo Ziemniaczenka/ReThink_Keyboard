@@ -25,7 +25,8 @@ def adapter_board_way(dims: Dims, kb, ab, at) -> tuple[tuple[Move, ...], tuple[P
     21; turned about its lowest front edge); on back in its own plane till its front is out from under the palm rest; up.
     The rooms: from there back one box as wide as the board, up to one ceiling (dims.ab_headroom over its parts), over
     the board's floor to the shelf round post 1 (straight on across the notch in the board's rear edge, user, Dec 21),
-    then over the shelf. No guides over its side edges there: only where it lies in the end (user, Dec 21)."""
+    then over the shelf. Nothing over its side edges: its front edge's lips hold it, at the very end of its slide
+    (dims.ab_hold; user, Dec 23, 2026)."""
     rear = (at * ab.keepout()).bounding_box().max.Y
     post = next(p for p in kb.posts if p.name == "post 1")
     room = next(e for e in kb.spec.extras if e.name == "post 1: room")
@@ -41,7 +42,7 @@ def adapter_board_way(dims: Dims, kb, ab, at) -> tuple[tuple[Move, ...], tuple[P
     b = _bounds(ab, at)  # the slab's front (the board's), not the guide's in front of it
     x0, x1, end = slab.min.X, slab.max.X, k.max.Y + dims.ab_out_back  # its rear corners cut off, inside the bar's pocket's
     rooms = (
-        box("behind its guides", slab.min.X, b + first, slab.max.X, shelf, low, ceiling),
+        box("behind its lips", slab.min.X, b + dims.ab_hold, slab.max.X, shelf, low, ceiling),
         Prism("over the shelf", ((x0, shelf - 0.1), (x1, shelf - 0.1), (x1, end - 1.0), (x1 - 1.0, end), (x0 + 1.0, end), (x0, end - 1.0)), low + lift, ceiling),
     )
     return moves, rooms

@@ -125,7 +125,7 @@ def test_cap_is_cast_on_a_tenon():
     x0, x1, y0, y1, _ = LEG.hole  # one slot (user, Dec 21: tearing off in the small windows): back to the tuck's bottom
     assert y1 == pytest.approx(LEG.shoulder + LEG.tuck[0]) and y1 == pytest.approx(-13.173, abs=1e-3) and y0 == pytest.approx(-16.923, abs=1e-3)
     section = LEG.cap_part() & _box(x0, x1, y0, y1, -0.01, 0.01)
-    assert section.volume / 0.02 > 14.0  # the silicone in it: the two windows had 7.5 mm2
+    assert section.volume / 0.02 > 13.0  # (14.2 till Dec 23, 2026: the mold's step 0.3) the silicone in it: the two windows had 7.5 mm2
     assert (LEG.head - LEG.neck[1]) - x1 == pytest.approx(2.5)  # the PETG beside it: wide enough for wave overhangs
     for x in (x0 + 0.1, 0, x1 - 0.1):
         assert cap.is_inside(Vector(x, y, 0))  # through it
@@ -150,14 +150,16 @@ def test_cap_outline_steps_in_for_the_mold():
 
 def test_leg_mold():
     """User, Dec 21: the mold opens towards the leg's outer face: the leg lies in it upside down from how it prints, that
-    face and the cap's level with the mold's flat top (scraped); only its crush ribs touch the leg; its step lies on the
-    leg's shoulder at the sides and below (the seal); leg and cap come straight up out of it; the pegs stay outside."""
+    face and the cap's level with the mold's flat top (scraped); its step lies on the leg's shoulder at the sides and below
+    (the seal); leg and cap come straight up out of it. Dec 23: the pegs in slots set how far in it lies, the click's
+    ridge in a notch behind the round end holds it down (the ribs wore off); a hole under it to push it out."""
     mold, at = LEG.mold(n=1), LEG.in_mold()
     assert _one_valid_solid(mold) and mold.bounding_box().max.Z == pytest.approx(0)
     leg, cap = at * LEG.body(), at * LEG.cap_part()
     assert cap.bounding_box().max.Z == pytest.approx(0, abs=1e-6) and leg.bounding_box().max.Z == pytest.approx(0, abs=1e-6)
     squeezed = mold & leg
-    assert 0 < squeezed.volume < 0.5  # the ribs
+    assert 0 < squeezed.volume < 0.5 and squeezed.bounding_box().max.Y < -LEG.track_r + 0.6  # the ridge's seat only
+    assert LEG.cap_inset >= 0.3  # the step: 0.15 was pushed past
     hit = mold & cap
     assert hit is None or hit.volume < 1e-4
     # just off the root towards the foot: the step, at the sides and below the cap
@@ -168,7 +170,12 @@ def test_leg_mold():
         hit = mold & (Pos(0, 0, up) * cap)
         assert hit is None or hit.volume < 1e-3, up
     pegs = at * LEG._pegs()
-    assert mold.bounding_box().min.Y > pegs.bounding_box().max.Y + 1.0
+    hit = mold & pegs
+    assert hit is None or hit.volume < 1e-6
+    for dy in (0.2, -0.2):  # held along the leg by their slots, both ways
+        assert (mold & (Pos(0, dy, 0) * pegs)).volume > 0.1, dy
+    assert (mold & (Pos(0, 0, 0.8) * leg)).volume > squeezed.volume + 0.1  # coming up, the ridge has to snap out
+    assert not mold.is_inside(Vector(0, -LEG.shoulder / 2 + 0.5, mold.bounding_box().min.Z + 0.3))  # the push-out hole
     # every cavity's floor is under open air: it prints open up without overhangs
     assert not [f for f in mold.faces() if f.normal_at().Z < -0.01 and f.center().Z > mold.bounding_box().min.Z + 1e-3 and f.area > 1.0]
     for n in (2, 4):
@@ -236,7 +243,7 @@ def test_coupon():
         (w + 0.3, 0, 0.7): True,  # the wall under the hole
         (0, 3.35, 0.1): True,  # behind the stop
         arc(60, rr): True,  # the arc's corner, over the ridge
-        arc(60, rr, LEG.wall - 0.5): False,  # beside it the pocket as before
+        arc(60, rr, LEG.wall - 0.5): True,  # from wall to wall (user, Dec 23, 2026: straight bridges, no waves needed)
         arc(45, rr): True,  # the arc the ridge rides on
         arc(0, rr): False,  # the notch closed (the rear face)
         arc(LEG.open_angle, rr): False,  # the notch open (the ceiling)

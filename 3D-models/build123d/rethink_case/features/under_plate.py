@@ -108,14 +108,20 @@ def ab_opening(ab) -> tuple[float, float]:
     return socket - 1.5, guide + 1.0
 
 
-def lips(kb, ab) -> tuple:
+def lips(kb, ab, right: float = 0.0, up=None) -> tuple:
     """The lips over the AB's front edge, in K: two plain blocks (solids), left and right of ab_opening(), from BOARD's gap
     over the board up to the keyboard's room (its floor steps down over the right one), into the front wall by 0.5 and the
-    side walls by 0.1."""
+    side walls by 0.1. right: the right one starts that much further right.
+    up: how the case prints: where the board's room is bigger for it (printed on its rear), they end at it."""
     b, (x0, x1) = _placed(ab, ab.part.board), ab_opening(ab)
+    x1 += right
     y0, y1, z0, out = b.min.Y - BOARD.side - 0.5, b.min.Y + LIP, b.max.Z + BOARD.ceiling, BOARD.side + 0.1
     room = kb.keepout()
-    return tuple(_extruded(box("lip over the adapter board", xa, y0, xb, y1, z0, 1.0)) - room for xa, xb in ((b.min.X - out, x0), (x1, b.max.X + out)))
+    found = [_extruded(box("lip over the adapter board", xa, y0, xb, y1, z0, 1.0)) - room for xa, xb in ((b.min.X - out, x0), (x1, b.max.X + out))]
+    if up is not None:
+        own = ab.keepout(up)
+        found = [lip - own if (c := lip & own) is not None and c.volume > 1e-6 else lip for lip in found]
+    return tuple(found)
 
 
 def ab_front(kb, ab, front: float) -> tuple[tuple[str, Prism], ...]:

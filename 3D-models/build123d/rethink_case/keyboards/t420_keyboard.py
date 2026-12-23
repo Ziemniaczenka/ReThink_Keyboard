@@ -21,8 +21,8 @@ TO CHECK on the real keyboard with the fit gauge.
                 at a slope (stairs), the bracket at their end under the rear strip
     drains      DRAINS: where the plate's rim is cut away at its front edge (the case's drain slots)
     way in      the rear first, tilted, the top bar's slot onto the case's tongue and the rear strip under the
-                rear lip, as deep as it goes (1.5 back); dropped flat; slid 1.5 forward, the tabs under the
-                front lip; screwed from below. The way out backwards: back 1.5, then the front up (PIVOT,
+                rear lip, as deep as it goes (BACK); dropped flat; slid BACK forward, the tabs under the
+                front lip; screwed from below. The way out backwards: back, then the front up (PIVOT,
                 TILT): swept. The rest is in its own plane, clear of the lips
                 (test_keyboard.py: test_t420_goes_in_along_its_plane). The Way in cell shows it.
 
@@ -48,11 +48,17 @@ from rethink_case.parts.screws import M2X5  # noqa: E402
 
 # %% The keyboard
 WIDTH = 287.7  # the plate, left edge to right edge
+SIDE_FIT = 0.15  # the outlines drawn this much narrower at the left and right edges: with KEYBOARD.side round them the pocket is
+# as wide as the plate, as the prototype's (user, Dec 23, 2026: 0.3 more room side to side was too much, the prototype fitted better)
+BACK = 1.3  # the way in: pushed back this far, dropped, slid forward (user, Dec 23, 2026: 1.5 left 0.8 between the lips and the
+# keyboard's edge: more than it needs). As deep as the tabs: less, and they don't come out from under the lips
+TAB_ROOM = 0.35  # more room in front of the tabs, under the lip: 0.5 in all, as the prototype's (Dec 23, 2026: the plate's edge stops
+# the keyboard, not a tab)
 OPEN = 7.1 + 15  # the room over the keys reaches up to here: nothing of the case over them
 
 
 def _x(points):  # x from the left edge -> x from the middle
-    return tuple((x - WIDTH / 2, y) for x, y in points)
+    return tuple((min(max(x, SIDE_FIT), WIDTH - SIDE_FIT) - WIDTH / 2, y) for x, y in points)
 
 
 def _box(name, x0, y0, x1, y1, z0, z1):  # x from the left edge
@@ -131,15 +137,18 @@ DRAINS = (  # the drain slots in the laptop (user, Dec 17): the plate's rim is c
     (43.0, 57.0, -124.6),  # water runs forward over the edge, then down. x0, x1 from the left edge, the plate's front
     (243.7, 255.7, -131.6),  # edge there. The case drains them: features/channels.py, drains()
 )  # fmt: skip
+PLATE_CORNER = 0.5  # the pocket's corners round the plate, as the prototype's (Dec 23, 2026: with 1.0 a plate's corner sharper than
+# that met the pocket's round first and stopped the slide)
 CORNER = 1.0  # the corners of the plate's front part seen from above (user, Dec 18: the keyboard has them, about 1;
 # not modeled before): the case's walls round them get this radius. The model's own radii are the room's gap
 # (KEYBOARD.side) smaller at a convex corner, bigger at a reflex one (_front_corners): more plate than the real one
 # either way, so its room is no tighter
 
 
-def _front_corners(points, r: float = CORNER) -> tuple[float, ...]:
+def _front_corners(points, r: float = CORNER, inner: float = CORNER) -> tuple[float, ...]:
     """The radius at each point of an outline (for filleted()) so that its room, KEYBOARD.side bigger, has r at each
-    corner of the front edge (y < -100) between two straight edges, neither a tab's (2 r long at least). 0 elsewhere:
+    corner of the front edge (y < -100) between two straight edges, neither a tab's (2 r long at least); `inner` at the reflex
+    ones (the case's corners there stand out: rounder never stops the keyboard). 0 elsewhere:
     the tabs, the rear (under the case's lips)."""
     pts, side = list(points), KEYBOARD.side
     area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
@@ -147,21 +156,31 @@ def _front_corners(points, r: float = CORNER) -> tuple[float, ...]:
     for a, v, b in zip(pts[-1:] + pts[:-1], pts, pts[1:] + pts[:1]):
         straight = all((p[0] == v[0] or p[1] == v[1]) and abs(p[0] - v[0]) + abs(p[1] - v[1]) >= 2 * r for p in (a, b))
         turn = (v[0] - a[0]) * (b[1] - v[1]) - (v[1] - a[1]) * (b[0] - v[0])
-        radii.append((r - side if turn * area > 0 else r + side) if v[1] < -100.0 and straight else 0.0)
+        radii.append((r - side if turn * area > 0 else inner + side) if v[1] < -100.0 and straight else 0.0)
     return tuple(radii)
+
+
+TABS = tuple(tuple(PLATE[i : i + 4]) for i in range(len(PLATE) - 3) if PLATE[i][1] == PLATE[i + 3][1] and abs(PLATE[i + 1][1] - PLATE[i][1] + 1.3) < 1e-6 and PLATE[i + 1][1] == PLATE[i + 2][1])
+
+
+def _tab_trims() -> tuple[Prism, ...]:
+    """Over the front tabs, in front of the plate's room: pushed back BACK, the tabs swing 0.2 forward again as the front goes up,
+    0.06 past that wall (the rear gap gives 0.15 more). It stays straight there, as the E480's (Dec 23, 2026)."""
+    z0, side = 2.3 + KEYBOARD.ceiling, KEYBOARD.side
+    return tuple(box(f"over front tab {k}", min(a[0], d[0]) - 0.4, b[1] - 1.0, max(a[0], d[0]) + 0.4, a[1] - side, z0, OPEN) for k, (a, b, _, d) in enumerate(TABS, 1))
 
 
 POSTS = ((165.7 - WIDTH / 2, -76.3), (135.0 - WIDTH / 2, -139.7))
 SLOT = (3.6, 5.6)  # under the top bar's overhang, x 21..161.7: the case's tongue goes in here
 PIVOT = (3.5, 7.5)  # y, z of the turn's axis (along X): above and behind the rear, the keyboard pushed back 1.5.
-# The front goes up, the rear slides a little forward, out from under the lips. (solidsweep can't yet turn a
+# (BACK now; the axis where it was.) The front goes up, the rear slides a little forward, out from under the lips. (solidsweep can't yet turn a
 # prism about an axis that meets one of its faces in the middle: this axis meets none.)
 TILT = 5.0  # degrees: the prototype's 0.3 over its 3 mm deep rear lip lets it tilt about 5.7 (TO CHECK)
 
 T420 = KeyboardSpec(
     name="ThinkPad T420",
     blocks=(
-        filleted("plate", PLATE, 0.0, 2.3, _front_corners(PLATE)),
+        filleted("plate", PLATE, 0.0, 2.3, _front_corners(PLATE, PLATE_CORNER)),
         Prism("rear strip", REAR, 2.1, 3.6),
         filleted("keys", KEYS, 2.3, 7.1, _front_corners(KEYS)),  # the TrackPoint buttons reach the plate's front edge
         _box("top bar", 18, -3, 164.7, 0, 3.6, 7.1),
@@ -181,6 +200,7 @@ T420 = KeyboardSpec(
     room=(
         filleted("open over the keys", OPEN_OVER_KEYS, 2.3, OPEN, _front_corners(OPEN_OVER_KEYS)),
         _box("open over the top bar", 18, 0, 164.7, 0.75, 7.1, OPEN),
+        *(Prism(f"tab {k}: in front of it", tuple((x, y - TAB_ROOM) for x, y in tab), 0.0, 2.3) for k, tab in enumerate(TABS, 1)),
         Prism("cables under the plate", _x(CABLES_UNDER_PLATE), -CABLES_DEPTH, 0.0),
         *_slope(2.1),
         Prism("cables' bracket under the rear strip", _x(_bracket()), 2.1 - BRACKET_DEPTH - DEPTH_MARGIN, 2.1),
@@ -189,7 +209,8 @@ T420 = KeyboardSpec(
     screws=("post 1", "post 2"),
     screw=M2X5,
     engage=3.0,  # the user, Dec 9: tested 3 mm into the posts, trouble from about 3.5 (the prototype: 2)
-    removal=(Slide((0, 1.5, 0)), Turn(Axis((0, *PIVOT), (-1, 0, 0)), TILT)),
+    trims=_tab_trims(),
+    removal=(Slide((0, BACK, 0)), Turn(Axis((0, *PIVOT), (-1, 0, 0)), TILT)),
     source="Fusion prototype's T420 model (measured by the user), Dec 2026: TO CHECK with the fit gauge",
 )
 
@@ -303,7 +324,7 @@ if __name__ == "__main__":
         (Pos(out) * deepest, f"1: tilted {TILT:g}°, {APPROACH:g} mm out", "lightblue", 0.3),
         (deepest, "2: pushed in as deep as it goes: the slot onto the tongue, the rear strip under the lip", "deepskyblue", 0.4),
         (kb.placed(T420.removal[:1]), "3: dropped flat", "royalblue", 0.5),
-        (body, "4: slid 1.5 forward, the tabs under the front lip; screwed", "gray", 1),
+        (body, f"4: slid {BACK:g} forward, the tabs under the front lip; screwed", "gray", 1),
     ]
     screws = kb.screws()
     rows = [(gauge, "fit gauge", "khaki", 1), *stages, *((s, f"screw {k}", "black", 1) for k, s in enumerate(screws, 1))]
@@ -311,7 +332,7 @@ if __name__ == "__main__":
     show(*objs, names=list(names), colors=list(colors), alphas=list(alphas))
 
     if ANIMATE:
-        axis = Vector(0, PIVOT[0] - 1.5, PIVOT[1])  # the turn's axis, on the keyboard where it sits
+        axis = Vector(0, PIVOT[0] - BACK, PIVOT[1])  # the turn's axis, on the keyboard where it sits
 
         def place(theta, shift):
             """The viewer turns an object about its origin, then moves it: turned theta about the axis
@@ -320,7 +341,7 @@ if __name__ == "__main__":
             turned = (axis.Y * math.cos(r) - axis.Z * math.sin(r), axis.Y * math.sin(r) + axis.Z * math.cos(r))
             return [0.0, shift.Y + axis.Y - turned[0], shift.Z + axis.Z - turned[1]]
 
-        back = Vector(0, 1.5, 0)
+        back = Vector(0, BACK, 0)
         keys = [  # time, angle (front up: negative about +X), shift
             (0.0, -TILT, back + out + Vector(0, 0, 25)),  # held over it
             (1.5, -TILT, back + out),  # lowered

@@ -213,7 +213,7 @@ def export_case(cases: dict, out, label: str, on: str, envelopes: dict | None = 
 
     from rethink_case.checks import same
     from rethink_case.frames import on_bed
-    from rethink_case.printing import SLICER_PARTS, printed, printed_bar
+    from rethink_case.printing import SLICER_PARTS, printed, printed_bar, slicer_parts
 
     def remove(*patterns: str, keep: tuple[float, ...] = ()) -> None:
         """Delete the files an earlier export wrote under these names (globs without the extension: now they're written
@@ -231,11 +231,11 @@ def export_case(cases: dict, out, label: str, on: str, envelopes: dict | None = 
         for note in c.notes:  # e.g. a snap fit left out: its bar exports without the pin
             print(f"  {label} at {angle:g}°: {note}")
         stem = f"{label}_case_{angle:g}deg"
-        export(printed(c, f"{label} case {angle:g}deg"), out / stem, formats=FORMATS, parts=SLICER_PARTS)
+        export(printed(c, f"{label} case {angle:g}deg"), out / stem, formats=FORMATS, parts=slicer_parts(c))
         remove(f"{stem}_fuzzy_skin", f"{stem}_supports")  # files of their own before Dec 14
         for spec in c.spec.bars:  # with windows or supports: one object, its parts typed (user, Dec 15)
             stem = f"{label}_{re.sub(r' [0-9]+$', '', spec.key).replace(': ', '_').replace(' ', '_')}"  # "hook 1", "hook 3": all alike, one file
-            typed = bool(spec.windows or spec.supports)
+            typed = bool(spec.windows or spec.supports or spec.bridges)
             shape = printed_bar(c, spec.key, f"{label} {spec.key}") if typed else c.bars_printed()[spec.key][0]
             pieces.setdefault(stem, {})[angle] = shape
             kinds[stem] = SLICER_PARTS if typed else None
@@ -256,12 +256,12 @@ def export_crops(case: Case, extents: dict, out, label: str, angle: float, on: s
     """The crops (as crops() makes them) into the folder `out`; crops an earlier export wrote that aren't in `extents` any more go."""
     from cad_tools import export
 
-    from rethink_case.printing import SLICER_PARTS, printed
+    from rethink_case.printing import printed, slicer_parts
 
     made = set()
     for name, extent in extents.items():
         stem = f"{label}_crop_{name.replace(' ', '_')}_{angle:g}deg_on_{on}"
-        export(printed(case, f"{label} crop: {name}", crop=extent), out / stem, formats=FORMATS, parts=SLICER_PARTS)
+        export(printed(case, f"{label} crop: {name}", crop=extent), out / stem, formats=FORMATS, parts=slicer_parts(case))
         made.add(stem)
     for old in sorted(out.glob(f"{label}_crop_*")):  # helpers' own files (Dec 13) too
         if old.stem not in made:

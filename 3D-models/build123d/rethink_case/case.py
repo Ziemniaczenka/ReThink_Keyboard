@@ -68,6 +68,11 @@ SHELL = 0.8  # mm of walls, top and bottom skins all round, for the filament est
 INFILL = 0.15  # inside the shell
 BAR_GAP = 0.1  # mm: around a bar in its pocket, and over it (under it none: it rests on the case)
 PETG = 1.27  # g/cm³
+SOCKET_UP = dict(preload90=0.2, gap_side=0.85)  # the case's sockets that open up (user, Dec 23, 2026: a bar's second pin and the top
+# panel's crushed one arm at the first push). A bar's first pin finds its socket's middle by itself; the second can't, the bar is held:
+# a pin 0.1 to the side bends one arm 0.1 further, and the table's slot (gap_side 0.6: 0.65 for a bend of 0.6) stops it there, so the
+# pin crushes it. 0.3 more to give, and the first push as on SnapShroom's plates 8 to 11 (preload90 0.2; M has 0.25, MF's 0.3 broke
+# 2 of 3). The pins are the released ones: bars printed before fit
 LOGO_COVER = 0.8  # mm of case over the logo's groove at least (4 layers of 0.2): its ceiling, a bridge
 
 
@@ -188,6 +193,8 @@ class BarSpec:
     outside: tuple = ()  # pieces of it outside the case's outline (a handle standing proud): kept, not cut to it
     supports: tuple = ()  # support enforcers for its print (in K): under what hangs in the air as it prints (a
     # panel's tongue; user, Dec 15), exported with it (printing.printed_bar)
+    bridges: tuple = ()  # narrow bridges in it (in K): a modifier's, so that they slice as bridges, not as overhang walls
+    # (the top panel's button's; user, Dec 23, 2026)
 
     @property
     def key(self) -> str:
@@ -652,7 +659,7 @@ class Case:
         from snapshroom import SnapSocket
 
         specs = {bar.key: bar for bar in self.spec.bars}
-        blocks = [(place * SnapSocket(size, beta).block()).bounding_box() for k, snaps in self.snaps.items() if specs[k].socket == "case" for (place, beta), size in zip(snaps, self.snap_sizes[k])]
+        blocks = [(place * SnapSocket(socket_params(size, beta), beta).block()).bounding_box() for k, snaps in self.snaps.items() if specs[k].socket == "case" for (place, beta), size in zip(snaps, self.snap_sizes[k])]
         bottom = self.cut.bounding_box().min.Z  # the bosses under the keyboard's posts: they sit on them (standoffs())
         blocks += [(Pos(p.x, p.y, (bottom + p.z0) / 2) * Box(7.0, 7.0, p.z0 - bottom)).bounding_box() for p in self.keyboard.posts]
         outline = self.outline.outer_wire()
@@ -760,6 +767,7 @@ class Case:
             insert, n = bar.way_in, Vector(*bar.way_in).normalized()
             found[bar.key], ways = [], ((1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
             sizes = self.snap_sizes[bar.key] = []
+            fit = socket_params if bar.socket == "case" else (lambda size, beta: size)
 
             def fits(block) -> bool:
                 outside = block - inside
@@ -772,24 +780,24 @@ class Case:
                     if abs(Vector(*arms).normalized().dot(n)) > 0.99:
                         continue  # the arms bend across the pin
                     place, beta = mate_location(point, insert=insert, print_up=pin_up, arm_dir=arms)
-                    off = (place * SnapSocket(size, beta).block()).bounding_box().center() - point
+                    off = (place * SnapSocket(fit(size, beta), beta).block()).bounding_box().center() - point
                     off = off - n * off.dot(n)  # the block's middle off the point, across the way in
                     pin = point - off  # the pin's axis
                     place, beta = mate_location(pin, insert=insert, print_up=pin_up, arm_dir=arms)
-                    if fits(place * SnapSocket(size, beta).block()):
+                    if fits(place * SnapSocket(fit(size, beta), beta).block()):
                         break
                 else:
                     self.notes.append(f"{bar.key}: the {size} socket at ({x:.1f}, {y:.1f}) doesn't fit in the {bar.socket} (beta {beta:g}): left out")
                     continue
                 if (Vector(*pin_up) - Vector(*up)).length > 1e-9:  # printed another way: the socket turns round the pin
                     place, beta = mate_location(pin, insert=insert, print_up=up, arm_dir=arms)
-                    if not fits(place * SnapSocket(size, beta).block()):
+                    if not fits(place * SnapSocket(fit(size, beta), beta).block()):
                         self.notes.append(f"{bar.key}: the {size} socket at ({x:.1f}, {y:.1f}) doesn't fit in the {bar.socket} at beta {beta:g} (its pin stays where the flat case has it): left out")
                         continue
                 found[bar.key].append((place, beta))
                 sizes.append(size)
-                inside = inside - (place * SnapSocket(size, beta).block())  # the next one keeps clear of it
-            blocks = [place * SnapSocket(size, beta).block() for (place, beta), size in zip(found[bar.key], sizes)]
+                inside = inside - (place * SnapSocket(fit(size, beta), beta).block())  # the next one keeps clear of it
+            blocks = [place * SnapSocket(fit(size, beta), beta).block() for (place, beta), size in zip(found[bar.key], sizes)]
             for a, b in combinations(blocks, 2):
                 if (common := a & b) is not None and common.volume > 1e-3:
                     raise ValueError(f"{bar.key}: two of its sockets overlap")
@@ -801,7 +809,8 @@ class Case:
         """The bar's snap fits' socket negatives, where they go."""
         from snapshroom import SnapSocketNegative
 
-        return [Part((place * SnapSocketNegative(size, beta)).wrapped) for (place, beta), size in zip(self.snaps[key], self.snap_sizes[key])]
+        in_case = next(b for b in self.spec.bars if b.key == key).socket == "case"
+        return [Part((place * SnapSocketNegative(socket_params(size, beta) if in_case else size, beta)).wrapped) for (place, beta), size in zip(self.snaps[key], self.snap_sizes[key])]
 
     @cached_property
     def snap_pins(self) -> dict[str, list[Part]]:
@@ -872,8 +881,10 @@ class Case:
         """What the case loses for each strip (its slot: the mouth less the hooks, the tabs' room) and folding leg
         (its pocket, the click's track and notches, the holes, the finger's scoop), in K, by name."""
         legs = self.spec.legs
-        strip, leg = legs.strip.negative(), legs.leg.negative()
-        return {name: Part((u.location * (leg if name.startswith("leg") else strip)).wrapped) for name, u in self.leg_frames.items()}
+        strip = legs.strip.negative()
+        # a leg left of the middle: its holes' roofs mirrored (FoldingLeg.hole_top: the inner hole's, the outer one's)
+        leg = {side: legs.leg.negative(left=side) for side in {u.origin.X < 0 for name, u in self.leg_frames.items() if name.startswith("leg")}}
+        return {name: Part((u.location * (leg[u.origin.X < 0] if name.startswith("leg") else strip)).wrapped) for name, u in self.leg_frames.items()}
 
     def strips(self) -> dict[str, Part]:
         """The strips in their slots, in K, by name."""
@@ -1100,6 +1111,14 @@ class Case:
 
 
 # --- helpers
+def socket_params(size: str, beta: float):
+    """The case's sockets that open up (beta from 80), as SnapShroom's `size` but SOCKET_UP; the others as in its table.
+    Only the sockets: the pins stay the released ones."""
+    from snapshroom import SIZES
+
+    return replace(SIZES[size], **SOCKET_UP) if beta >= 80.0 and size in SIZES else size
+
+
 def _flat(v: Vector) -> Vector | None:
     """v seen from above, unit (None: straight up or down)."""
     v = Vector(v.X, v.Y, 0)

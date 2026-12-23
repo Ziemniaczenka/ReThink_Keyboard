@@ -28,6 +28,8 @@ class Screw:
     hole: float  # the clearance hole for the shank
     head_room: float  # the pocket for the head: its diameter
     sink: float  # how far the pocket reaches past the head: the head sits this far inside the underside
+    skin: float = 0.2  # the shank's hole closed over the head's pocket by this much, one layer: the pocket's ceiling is then a
+    # plain bridge (its ring round the hole sagged without support), the screw breaks through it (user, Dec 23, 2026)
 
     def body(self) -> Part:
         """The screw, simplified (no thread, a flat head): to show and to check against."""
@@ -36,10 +38,10 @@ class Screw:
         return Part((shank + head).clean().wrapped)
 
     def negative(self, depth: float = 20.0) -> Part:
-        """The hole for it: the shank's clearance hole up to the tip, the head's pocket `depth` mm down."""
-        shank = Cylinder(self.hole / 2, self.length, align=UP_FROM_BASE)
+        """The hole for it: the shank's clearance hole up to the tip, the head's pocket `depth` mm down, `skin` of case between."""
+        shank = Pos(0, 0, self.skin) * Cylinder(self.hole / 2, self.length - self.skin, align=UP_FROM_BASE)
         pocket = Cylinder(self.head_room / 2, depth, align=DOWN_FROM_TOP)
-        return Part((shank + pocket).clean().wrapped)
+        return Part((shank + pocket).wrapped)
 
     @property
     def under(self) -> float:
