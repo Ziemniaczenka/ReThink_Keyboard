@@ -115,11 +115,6 @@ ENVELOPE_REST = (
     (CABLES_X[1] - WIDTH / 2 + MARGIN + _CLEAR, -20.0, 36.0, 1.0),
     (BRACKET_X[1] - WIDTH / 2 + MARGIN + _CLEAR, SLOPE[1] + MARGIN + 1.5 + _CLEAR, 36.0, 1.0),
 )
-# The envelope's front wall lower under the keyboard's cables and their bracket (Dec 23, 2026): the bracket slides forward over it, its
-# underside at 1.0 if it is as thin as measured (1.1), the wall at 1.05. In the prototype nothing stood there, and the keyboard went all
-# the way in. Now room for a bracket 1.8 thick. (Not what stopped the slide: it did without the envelope too; user, the same day. One cause for
-# certain is the corner left of the arrows: t420_keyboard.py, INNER. Kept: it does no harm.) Behind the wall is the cell (its top 0.7)
-ENVELOPE_LOW = ((BRACKET_X[0] - WIDTH / 2 - MARGIN - 0.5, -25.0, CABLES_X[1] - WIDTH / 2 + MARGIN + 0.1, -12.0, 0.3),)
 DIMS = Dims(  # features/dims.py: what isn't here is as every case has it
     battery_place=(-5.75, -2.0, -5.8),  # the battery frame's origin: the middle of its bottom face (`cell_forward` in front
     # of the hole's rear: 7.0 till Dec 18). 0.05 lower than the
@@ -131,7 +126,6 @@ DIMS = Dims(  # features/dims.py: what isn't here is as every case has it
     # end at 35.0, 4.8 short of the CB's room (the cable's channel and a wall); Framework's cable (15-20, their teardown
     # video) has about 14 to the plug. The pins that were in that gap went into the CB's way (`cb_pin_in_way`)
     envelope_rest=ENVELOPE_REST,
-    envelope_low=ENVELOPE_LOW,
     skirt=2.0,  # the bar's front wall (user, Dec 23, 2026: 1.2 is delicate), as the E480's
     back_wall=(2.0, 0.75),  # and one along the envelope, over 3/4 of the hole's length: the rest for a cable out of the envelope's front
 )

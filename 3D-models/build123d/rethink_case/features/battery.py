@@ -71,8 +71,6 @@ def battery_envelope(dims: Dims, kb, cell: Battery, home: tuple[float, ...]):
     if dims.envelope_rest:  # from under the edges' rounds up, inside the envelope's outline
         outline = _extruded(rounded("outline", x0 + g, y0 + g, x1 - g, y1 - g, top - edge - 0.1, level, corner))
         solid = (Part(Compound([solid]).wrapped) + [_extruded(box("rest", a, b, c, d, top - edge - 0.1, level)) & outline for a, b, c, d in dims.envelope_rest]).clean().solids()[0]
-    for a, b, c, d, z in dims.envelope_low:
-        solid = (Part(Compound([solid]).wrapped) - _extruded(box("low", a, b, c, d, z, level + 1.0))).solids()[0]
     at = cell_at(dims, cell)
     k = (at * cell.keepout()).bounding_box()
     low = z0 - 1.0 if cell.thickness >= dims.biggest.thickness - 1e-6 else k.min.Z  # through, or on a floor

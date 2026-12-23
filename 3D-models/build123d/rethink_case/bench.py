@@ -204,7 +204,8 @@ def crops(case: Case, extents: dict, label: str) -> dict:
 
 
 def export_case(cases: dict, out, label: str, on: str, envelopes: dict | None = None) -> None:
-    """The case at each angle (cases: angle -> Case) into the folder `out` (STEP and 3MF), turned for printing and on the bed, with
+    """The case at each angle (cases: angle -> Case; the angle is in the file names only if there are several: user, Dec
+    23, 2026) into the folder `out` (STEP and 3MF), turned for printing and on the bed, with
     the slicer's helpers: one object with the parts "case", "fuzzy skin" (a modifier) and "supports" (support
     enforcers), see printing.py; each bar and panel (one file when it's the same at every angle, user Dec 11; a panel
     one object with the parts "part", "windows" on the second filament and "supports" under its tongue, user Dec 15:
@@ -226,12 +227,16 @@ def export_case(cases: dict, out, label: str, on: str, envelopes: dict | None = 
                     print(f"  {old.name}: removed")
 
     pieces, kinds, keep = {}, {}, tuple(cases)  # file name -> {angle: the piece as it prints}; -> its parts' types (or None)
-    remove(f"{label}_case_*deg*", keep=keep)  # angles parked (user, Dec 13)
+    several = len(cases) > 1
+    remove(f"{label}_case_*deg*", keep=keep if several else ())  # angles parked (user, Dec 13)
+    if several:
+        remove(f"{label}_case")
     for angle, c in cases.items():
         for note in c.notes:  # e.g. a snap fit left out: its bar exports without the pin
             print(f"  {label} at {angle:g}°: {note}")
-        stem = f"{label}_case_{angle:g}deg"
-        export(printed(c, f"{label} case {angle:g}deg"), out / stem, formats=FORMATS, parts=slicer_parts(c))
+        name = f"{label} case {angle:g}deg" if several else f"{label} case"
+        stem = name.replace(" ", "_")
+        export(printed(c, name), out / stem, formats=FORMATS, parts=slicer_parts(c))
         remove(f"{stem}_fuzzy_skin", f"{stem}_supports")  # files of their own before Dec 14
         for spec in c.spec.bars:  # with windows or supports: one object, its parts typed (user, Dec 15)
             stem = f"{label}_{re.sub(r' [0-9]+$', '', spec.key).replace(': ', '_').replace(' ', '_')}"  # "hook 1", "hook 3": all alike, one file

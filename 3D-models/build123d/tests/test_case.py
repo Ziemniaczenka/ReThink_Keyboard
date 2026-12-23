@@ -835,9 +835,7 @@ def test_t420_battery_bar_under_the_keyboards_cables(case):
     floor = envelope.bounding_box().min.Z
     tops = sorted({round(f.center().Z, 2) for f in envelope.faces() if f.normal_at().Z > 0.99})[-2:]
     assert tops == [round(floor + 7.0, 2), 2.05]  # and DIMS.envelope_rest's (user, Dec 23)
-    # under the bracket and the cables' stairs its front wall lower (user, Dec 23, 2026: the keyboard didn't slide in all the way;
-    # the bracket goes over it with 0.05 to spare): 0.7 of room
-    assert envelope.is_inside(Vector(-20.0, -15.5, 0.25)) and not envelope.is_inside(Vector(-20.0, -15.5, 0.35))
+    assert envelope.is_inside(Vector(-20.0, -15.5, floor + 6.9))  # under the bracket's and the stairs' rooms: not cut
     for r in over:
         room = Part(_prism(r.face(), r.z0 - 0.1, r.z1).wrapped)
         assert (bar & room).volume < 1e-6, r.name

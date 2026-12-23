@@ -23,9 +23,11 @@ shopping/
 # Test geometry from the case generator (fit gauges, crops of the case): made again by running the variant's file
 3D-models/tests/
 # The parts to print, made again by each variant's Export cell: prereleases, kept out of the repo for now (user, Dec
-# 13: its size). universal/ (the FFC guide, the folding leg) and tools/ (the molds) stay in
+# 13: its size). Only the FFC guide stays in; the folding leg not while its geometry still changes (Dec 23, 2026)
 3D-models/release/*
 !3D-models/release/universal/
+3D-models/release/universal/*
+!3D-models/release/universal/ffc*
 #!3D-models/release/tools/
 # The generator's old export folder (Dec 9-10, before release/ and tests/): safe to delete
 3D-models/ReThink_case/
