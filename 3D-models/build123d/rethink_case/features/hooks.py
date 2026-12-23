@@ -1,11 +1,10 @@
 """Hooks under the keyboard (the E480's, Dec 21, 2026): in the laptop, bent metal hooks go into holes in the keyboard's
 underside and hold it down once it's slid forward. Ours: printed flat (their profile on the bed, as thick as the hole is
-wide), held in the case by a snap fit (later, once their size is known).
+wide), held in the case by a snap fit (Hook, below).
 
 The holes, measured roughly (user, Dec 21): an opening 1.3 to 1.6 wide (x), 5.0 to 5.4 long (y), and past its rear end
 (+Y) a pocket 1.8 deep over the keyboard's bottom sheet; 1.2 to 3 deep from the underside in all; the sheet's thickness
-couldn't be measured. Where they are: not yet (the user finds them with a sample, measuring from its handle's ends and
-faces to the plate's edges).
+couldn't be measured.
 
 HookSample: one L-shaped hook on a handle, to try in a hole. Its profile, in the print's XY (u: K's Y, +u the way the
 arm points, the keyboard's rear; v: K's Z, v = 0 the keyboard's underside, where the handle's top rests):
@@ -20,7 +19,18 @@ TALL (user, Dec 22: more room there than 1.7, maybe): the same arm 2.0 to 2.8 ov
 plate of their own. The lowest one that goes in and slides back gives the sheet's thickness (its floor), the highest one
 the room over the sheet (its floor and arm).
 
-Cells: Setup → The samples → Preview → Export. The last two run only when you run THIS file.
+Found with them (user, Dec 23, 2026): 1.0 thick goes in and slides easily, 1.2 jams; the arm's underside 0.9 to 1.2 over the
+keyboard's underside holds it (0.7 squeezes the soft sheet, 1.4 leaves a gap). The ten holes' places: HOOK_HOLES in
+keyboards/e480_keyboard.py.
+
+Hook: the real one, a part of its own (hooks(): a BarSpec each, all alike): the sample's stem and arm on a foot in a pocket of the
+case, the foot's top level with the case under the plate, a SnapShroom M pin under it. Printed lying on its side: the hook's
+profile and the pin's axis in the layers, a flat along the pin (as SnapShroom's double pin), so the hook isn't over the
+pin's middle. The socket's arms bend along Y, not onto that flat. `clear`: how the hook sits in the hole's opening along y, the
+same room at every place it could touch: in front of it with the keyboard pushed back, behind it where the keyboard ends, and
+at the arm's tip as the keyboard drops over it.
+
+Cells: Setup → The samples → The hook → Preview → Export. The last two run only when you run THIS file.
 """
 
 # %% Setup
@@ -33,6 +43,10 @@ if str(LIB) not in sys.path:  # the check keeps sys.path from growing on every r
     sys.path.insert(0, str(LIB))
 
 from build123d import Align, Compound, Face, Part, Pos, Text, Wire, extrude  # noqa: E402
+
+from rethink_case.case import BAR_GAP, BarSpec  # noqa: E402
+from rethink_case.clearance import KEYBOARD  # noqa: E402
+from rethink_case.keyboard import box  # noqa: E402
 
 # %% The samples
 HANDLE_FRONT = 8.0  # the handle in front of the stem's front face (-u)
@@ -84,6 +98,53 @@ def sample_plate(samples=SAMPLES) -> Compound:
         out.append(part)
         x += b.size.X + GAP
     return Compound(children=out)
+
+
+# %% The hook
+@dataclass(frozen=True)
+class Hook:
+    thick: float = 1.0  # x (user, Dec 23: 1.2 jams)
+    floor: float = 1.0  # the arm's underside over the keyboard's (user, Dec 23: 0.9 to 1.2)
+    arm: float = 0.8
+    reach: float = 1.8  # the samples'
+    stem: float = 2.2  # along y: the samples' 2.4, 0.2 less for `clear`
+    clear: float = 0.5  # the stem's rear in front of the opening's rear end, the keyboard in its place
+    foot: tuple[float, float, float] = (4.0, 8.0, 2.0)  # x, y, z
+    snap: str = "M"
+
+
+HOOK = Hook()
+
+
+def hooks(places: dict[int, tuple[float, float]], opening: float, hook: Hook = HOOK) -> tuple[BarSpec, ...]:
+    """A hook in each hole (its number: x of its middle, y of its opening's front end, in K), `opening` long."""
+    from snapshroom import SnapPin, SnapSocket, lying_bed, mate_location
+
+    bed = -lying_bed(SnapPin(hook.snap).p)  # the pin's axis over the bed as it prints
+    arms, down, up = (0.0, 1.0, 0.0), (0.0, 0.0, -1.0), (0.0, 0.0, 1.0)
+    place, beta = mate_location((0, 0, 0), insert=down, print_up=up, arm_dir=arms)
+    off = (place * SnapSocket(hook.snap, beta).block()).bounding_box().center()  # BarSpec.snaps: the socket's block's middle
+    (fx, fy, fz), top = hook.foot, -KEYBOARD.floor
+    out = []
+    for n, (x, y) in places.items():
+        side, rear = x - hook.thick / 2, y + opening - hook.clear  # the face on the bed; the stem's rear, the arm's root
+        px, py, z = side + bed, rear + hook.clear, hook.floor + hook.arm
+        foot = box("foot", side, py - fy / 2, side + fx, py + fy / 2, top - fz, top)
+        out.append(BarSpec(
+            "keyboard",
+            name=f"keyboard: hook {n}",
+            blocks=(foot, box("stem", side, rear - hook.stem, side + hook.thick, rear, top - 0.1, z),
+                    box("arm", side, rear - 0.1, side + hook.thick, rear + hook.reach, hook.floor, z)),
+            cuts=(box("the pin's flat", side - 5.0, py - 5.0, side, py + 5.0, top - fz - 10.0, top - fz + 0.1),),
+            pocket=(box("its pocket", side - BAR_GAP, py - fy / 2 - BAR_GAP, side + fx + BAR_GAP, py + fy / 2 + BAR_GAP, top - fz, top + 0.1),),
+            pry=(box("notch", side + 0.5, py + fy / 2, side + fx - 0.5, py + fy / 2 + 1.5, top - fz - 0.6, top + 0.1),),
+            snaps=((px + off.X, py + off.Y, top - fz),),
+            snap=hook.snap,
+            arms=arms,
+            socket="case",
+            print_up=(1.0, 0.0, 0.0),
+        ))  # fmt: skip
+    return tuple(out)
 
 
 # %% Preview

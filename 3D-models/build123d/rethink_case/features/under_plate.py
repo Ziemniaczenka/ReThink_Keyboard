@@ -18,6 +18,7 @@ from build123d import Box, Cylinder, Location, Pos
 from rethink_case.case import BAR_GAP, BarSpec
 from rethink_case.clearance import BOARD
 from rethink_case.features.battery import battery_envelope, cable_exit_y
+from rethink_case.features.channels import picoblade_room
 from rethink_case.features.common import _extruded, _ffc_way, _finger, _open_over, _placed, _rear_strip, _with_hooks
 from rethink_case.features.dims import Dims
 from rethink_case.keyboard import Prism, box, rounded
@@ -26,7 +27,10 @@ from rethink_case.moves import Slide
 AB_SLIDE = 1.3  # the AB's last move in: forward, from behind its lips (LIP and 0.15)
 LIP = 1.0  # the lips: this far over the board's front edge
 AB_CORNER = 7.0  # its front corners' rooms: this far back from its front edge (its corners are round, about 4)
-BAR_UNDER = 0.3  # the bar's top this far under the keyboard's plate's room: 3.1 thick (1.8 while the cables lay on it)
+BAR_UNDER = 0.0  # the bar's top this far under the keyboard's plate's room: as high as the case round it, the plate rests on
+# it too (user, Dec 23: only its edges were held, it could bend down in the middle; 0.3 till then): 3.4 thick
+PICOBLADE_OVER = 0.5  # more over the CB's battery plug's room, and over the cable's channel to it: 0.75 over the connector, as the
+# T420's 0.7 (user, Dec 23: it was 0.25)
 SKIRT_SHORT = 10.0  # the skirt ends this far left of the hole's right end: the 503450's cable leaves its envelope's front there
 FFC_WIDTH = {"6": 3.5, "34": 17.5}  # the CB's cables (0.5 pitch, one more than the pins)
 FFC_APART = 0.5  # between their runs, and from the AB's rear edge
@@ -153,10 +157,11 @@ def channels(dims: Dims, kb, cb, ab, battery, bar: BarSpec, up, front: float) ->
     behind = box("the adapter board's rear edge", s.min.X, a.max.Y - 4.0, s.max.X, a.max.Y + AB_SLIDE + BOARD.side, s.min.Z, into)
     plug = next(r for r in cb.part.regions(up=cb.up(up)) if "battery plug" in r.labels)
     p, at = plug.area.bounding_box(), cb.at.position
-    rear, low, high = p.max.Y + at.Y, board.max.Z + BAR_GAP + 0.2, board.max.Z + plug.height
+    rear, low, high = p.max.Y + at.Y, board.max.Z + BAR_GAP + 0.2, board.max.Z + plug.height + PICOBLADE_OVER
     if battery.part.cable_out in ("end", "rear"):
         rear = max(rear, cable_exit_y(dims, battery.part) + dims.cable_slot[0] / 2 + 0.5)
     cable = box("battery cable", hx1 - 0.3, c.min.Y, c.min.X + 1.5, rear, low, high)
     r = dims.cable_edge
     edge = _extruded(box("edge", hx1 - 0.1, c.min.Y, hx1 + r, rear, low - r, low)) - Pos(hx1 + r, (c.min.Y + rear) / 2, low - r) * Cylinder(r, rear - c.min.Y + 2.0, rotation=(90, 0, 0))
-    return (("flat bay", flat), ("FFC cables' run", ffc), ("battery cable", cable), ("battery cable: its floor's edge", edge), ("the adapter board's rear edge", behind), *ab_front(kb, ab, front))
+    picoblade = picoblade_room(cb, up, p.min.Y + at.Y, high)
+    return (("flat bay", flat), ("FFC cables' run", ffc), ("battery cable", cable), ("PicoBlade", picoblade), ("battery cable: its floor's edge", edge), ("the adapter board's rear edge", behind), *ab_front(kb, ab, front))

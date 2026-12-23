@@ -143,6 +143,26 @@ def battery_bar_top(kb, x0: float, x1: float, front: float, back: float) -> floa
     return over.bounding_box().min.Z + KEYBOARD.floor - 0.15  # the rooms' floors, without the keyboard's gap
 
 
+def _pads(dims: Dims, kb, left: float, front: float, right: float, back: float, top: float, plate: float, corner: float) -> tuple[tuple[Prism, ...], tuple[Prism, ...]]:
+    """Pads on the battery bar's top (`top`) up to the case's level under the keyboard's plate (`plate`), left and right of the
+    keyboard's cables (user, Dec 23: the plate was held at its edges only and could bend down over the battery). The right one
+    only as far back as the corner cut away (`corner`). And the support enforcers for the bar's print between them: it prints
+    on its top face, now on the pads."""
+    from build123d import Box
+
+    low = kb.keepout() & Pos((left + right) / 2, (front + back) / 2, (top + plate) / 2) * Box(right - left, back - front, plate - top - 0.02)
+    if low is None or low.volume < 1e-6:
+        return (box("pad", left, front, right, back, top - 0.01, plate),), ()
+    b, r = low.bounding_box(), dims.bar_round
+    xa, xb = b.min.X - KEYBOARD.side, b.max.X + KEYBOARD.side
+    pads = []
+    if xa - left > dims.min_block:
+        pads.append(filleted("pad, left", ((left, front), (xa, front), (xa, back), (left, back)), top - 0.01, plate, (r, 0.0, 0.0, r)))
+    if right - xb > dims.min_block:
+        pads.append(filleted("pad, right", ((xb, front), (right, front), (right, corner), (xb, corner)), top - 0.01, plate, (0.0, r, r, 0.0)))
+    return tuple(pads), (box("between the pads", max(xa, left), front, min(xb, right), back, top - 0.5, plate),) if pads else ()
+
+
 def battery_ahead(kb, home: tuple[float, ...]) -> float:
     """How far the battery's way goes forward: the envelope's rear out from under the rear lip."""
     return math.ceil(home[3] - BAR_GAP - _lip_front(kb))
@@ -187,6 +207,7 @@ def battery_parts(dims: Dims, kb, bay, home: tuple[float, ...]) -> tuple[BarSpec
     outline = ((left, front), (right, front), (right, cy), (cx, cy), (cx, back), (left, back))
     fy = front + dims.finger_under - dims.finger / 2  # the fingers: dims.finger_under under its front edge
     fl, fr = max(lx, left + dims.bar_round + 0.5 + dims.finger / 2), min(rx, right - dims.bar_round - 0.5 - dims.finger / 2)  # clear of its corners
+    pads, enforcers = _pads(dims, kb, left, front, right, back, top, plate, cy)
     bar = BarSpec(
         bay.name,
         name="battery: bar",
@@ -194,7 +215,9 @@ def battery_parts(dims: Dims, kb, bay, home: tuple[float, ...]) -> tuple[BarSpec
             filleted("plate", outline, base, top, dims.bar_round),
             # in the hole's way only (its pocket is the way): it stands on the hole's floor
             box("rib: the store's front", x0 + BAR_GAP, front, x1 - BAR_GAP, front + dims.skirt, z0, base + 0.01),
+            *pads,
         ),
+        supports=enforcers,
         snaps=((lx, mid, base), (rx, ry, base)),
         over=(
             _open_over(dims, "over the bar", left, front, end, back, top, strip),

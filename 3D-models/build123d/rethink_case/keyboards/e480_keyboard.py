@@ -39,7 +39,10 @@ keyboard frame K (keyboard.py): x from the plate's left edge here, moved to the 
                 chamfer). The rear ones are swept sharp: the case is square there, and with them rounded solidsweep
                 0.2.0 finds no solid for the turn; the body has its rounds (notches)
     not here    the rear edge's 3 holes (12.5 wide, 1.2 high, 2.3 deep, centred 20 and 65 from the left, 20 from the
-                right): a tongue would stay only 0.35 in them (2.3 less the slide and the gap); the hook holes in the underside (features/hooks.py: samples to find their size)
+                right): a tongue would stay only 0.35 in them (2.3 less the slide and the gap)
+    hook holes  ten in the underside (HOOK_HOLES; user, Dec 23, from the printed samples and a photo): each an opening 5.0
+                long at least, and behind its rear end (+Y) a pocket over the bottom sheet. Cut from the body only; which
+                of them get a hook: the case's (features/hooks.py)
 
 Cells: Setup → The keyboard → Preview → Check → Fit gauge → Way in. All but the first two run only when you run THIS
 file.
@@ -91,8 +94,19 @@ MARGIN = 1.0  # round the cables' measured outlines (as the T420's), not past th
 CABLES = (  # x0, x1, y0, y1 as measured
     ("the strip down the middle", WIDTH - 116.0, WIDTH - 102.0, -110.0, -4.0),
     ("across to the TrackPoint", TRACKPOINT_RIGHT, WIDTH - 82.0, -104.0, -89.0),
-    ("to the left edge", 13.0, TRACKPOINT_RIGHT - TRACKPOINT[1][0], FRONT, -77.0),  # a bounding box (user)
+    ("to the left edge", 13.0, TRACKPOINT_RIGHT - TRACKPOINT[1][0] - MARGIN, FRONT, -77.0),  # a bounding box (user); to the
+    # TrackPoint's side, its margin not past it (user, Dec 23: a ledge 0.5 wide beside the adapter board's room, x -42.1, y -74.05)
 )
+# The hook holes: x, y in K of each opening's middle and its front end, numbered as on the user's photo (reference/e480/
+# bottom_circles.jpg; seen from below, so its left is +X). Measured by the user (Dec 23); each is in a gap between two keys of
+# its row, a multiple of a quarter key (KEY / 4) from the keyboard's middle, within 0.25 of what was measured: x is that
+# multiple. y as measured (the photo: within 0.5), 1, 4 and 5 in one row
+KEY = 19.05
+HOOK_HOLES = {n: (q * KEY / 4, y) for n, (q, y) in {
+    1: (24, -54.0), 2: (22, -22.0), 3: (19, -95.8), 4: (16, -54.0), 5: (12, -54.0), 6: (3, -79.4), 7: (-4, -41.4), 8: (-11, -73.0),
+    9: (-18, -35.0), 10: (-21, -84.2)}.items()}  # fmt: skip
+HOOK_HOLE = (1.45, 5.0, 1.8, 0.9, 2.2)  # wide (1.3 to 1.6), the opening's length (5.0 to 5.4), the pocket behind it, the bottom
+# sheet's thickness (samples with 0.7 squeeze it, 0.9 slide in), the room's top (a sample 2.2 high still goes in)
 SLIDE = 1.8  # the last move in: forward (user, Dec 22: about 1.8, the hooks under the keyboard will decide; 2.4 till then: the
 # side hooks don't need all of their notch's 2.1 step)
 TILT = 5.0  # degrees, the front up on the way out (as the T420's)
@@ -135,6 +149,28 @@ def _notches() -> tuple[Prism, ...]:
     for k, (top, w) in enumerate(steps, 1):
         out += [_box(f"left notch {k}", -1, y, d, y + w, z0, top), _box(f"right notch {k}", WIDTH - d, y, WIDTH + 1, y + w, z0, top)]
         z0 = top
+    return tuple(out)
+
+
+def _hook_holes() -> tuple[Prism, ...]:
+    """The holes for hooks in the underside: each its opening, and the pocket over the sheet behind it."""
+    w, long, deep, sheet, top = HOOK_HOLE
+    out = []
+    for n, (x, y) in HOOK_HOLES.items():
+        out.append(box(f"hook hole {n}", x - w / 2, y, x + w / 2, y + long, -1.0, top))
+        out.append(box(f"hook hole {n}: pocket", x - w / 2, y + long - 0.1, x + w / 2, y + long + deep, sheet, top))
+    return tuple(out)
+
+
+def _tab_trims() -> tuple[Prism, ...]:
+    """Over the front tabs, in front of the plate's room: the tabs, pushed back, are just behind that wall, and as the front goes
+    up they swing 0.06 past it (of the 0.15 of gap): the wall stays straight there (user, Dec 23)."""
+    w, length, _, under, c = TAB
+    z0, half = PLATE - under + KEYBOARD.ceiling, w / 2 - c + 0.2  # the tab's front between its chamfers: clear of the plate's round beside the arrows
+    out = []
+    for k, x in enumerate(TABS, 1):
+        y = (ARROWS_FRONT if x > ARROWS_X else FRONT) - KEYBOARD.side
+        out.append(_box(f"over front tab {k}", x - half, y - length, x + half, y, z0, OPEN))
     return tuple(out)
 
 
@@ -218,8 +254,9 @@ E480 = KeyboardSpec(
     room=(_open_over_keys(),),
     inserts=tuple((x - WIDTH / 2, y, RECESS[1] - KEYBOARD.floor) for x, y in SCREWS),  # the bosses' tops: under the recesses
     insert=M2_INSERT_4,
-    notches=(*_notches(), *_rear_corners()),
+    notches=(*_notches(), *_rear_corners(), *_hook_holes()),
     fills=_hooks(),
+    trims=_tab_trims(),
     removal=(Slide((0, SLIDE, 0)), Turn(Axis((0, *PIVOT), (-1, 0, 0)), TILT)),
     source="measured by the user, Dec 21 and 22, 2026 (reference/ReThink_E480.txt): TO CHECK with the fit gauge",
 )

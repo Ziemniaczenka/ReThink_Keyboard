@@ -23,6 +23,22 @@ def drains(dims: Dims, kb, cutouts) -> tuple[tuple[str, Prism], ...]:
     )
 
 
+def picoblade_room(cb, up, y0: float, level: float):
+    """The room over the CB's battery connector (the PicoBlade) and its plug, from y0 back, up to `level`; behind the plug the
+    board's room's own outline as high (user, Dec 20: the CB's rear lips at the corners stay). In K."""
+    from build123d import Box, Location, extrude
+
+    plug = next(r for r in cb.part.regions(up=cb.up(up)) if "battery plug" in r.labels)  # with the connector
+    p, at, top = plug.area.bounding_box(), cb.at.position, _placed(cb, cb.part.board).max.Z
+    px0, px1 = p.min.X + at.X, p.max.X + at.X
+    room = box("PicoBlade, as high as the lip", px0, y0, px1, p.max.Y + at.Y + 0.05, top, level)
+    behind = cb.keepout(up, pockets=False) & Box(px1 - px0, 40.0, 0.2).moved(Location(((px0 + px1) / 2, p.max.Y + at.Y + 20.0, top + plug.height - 0.2)))
+    if behind is None or behind.volume < 1e-6:
+        return room
+    foot = [f for f in behind.faces() if f.normal_at().Z < -0.9]
+    return _extruded(room) + [Pos(0, 0, top - f.center().Z) * extrude(f, amount=level - top, dir=(0, 0, 1)) for f in foot]
+
+
 def channels(dims: Dims, kb, cb, ab, battery, base: float, bottom: float, up, floor: float, way: float, deep: float) -> tuple[tuple[str, Prism], ...]:
     """The FFC cables from the AB's rear edge to the CB's front: under the AB bar's cutout, then a tunnel under
     the plate and the CB bar down to dims.ffc_floor over the underside (user, Dec 10: room for them under the bars;
@@ -42,7 +58,7 @@ def channels(dims: Dims, kb, cb, ab, battery, base: float, bottom: float, up, fl
     as far right as the deeper floor under the board's bottom box (`deep`, x); no wall in front of the board. Beside
     the board the battery cable's channel's floor (user, Dec 18: from the board's front, it was from y -0.5): the
     CB's room's wall as high, beside all of the board."""
-    from build123d import Box, Cylinder, Location, extrude
+    from build123d import Box, Cylinder, Location
 
     (c0, c1), (d0, d1) = _ffc_way(ab, "FH34SRJ"), _ffc_way(cb, "FP243A")
     a, c = _placed(ab, ab.part.board), cb.keepout(up, pockets=False).bounding_box()
@@ -80,13 +96,7 @@ def channels(dims: Dims, kb, cb, ab, battery, base: float, bottom: float, up, fl
     py1 = tall.bounding_box().max.Y if tall is not None and tall.volume > 1e-6 else p.max.Y + at.Y
     py0 = p.min.Y + at.Y
     py0 = lip_back if 0 < py0 - lip_back < 0.5 else py0  # from the level cut's end (user, Dec 18: a 0.1 ledge, y 1.65..1.75)
-    picoblade = box("PicoBlade, as high as the lip", px0, py0, px1, p.max.Y + at.Y + 0.05, board_top, level)
-    if tall is not None and tall.volume > 1e-6:  # behind the plug: the board's room's own outline there, so the CB's
-        # rear lip stays where it is (user, Dec 20: lips at the corners only; the room went back to the board's edge
-        # beside the lip and took it)
-        full = cb.keepout(up, pockets=False) & Box(px1 - px0, 40.0, 0.2).moved(Location(((px0 + px1) / 2, p.max.Y + at.Y + 20.0, board_top + plug.height - 0.2)))
-        foot = [f for f in full.faces() if f.normal_at().Z < -0.9]  # all its width (tall is 0.1 in from each side)
-        picoblade = _extruded(picoblade) + [Pos(0, 0, board_top - f.center().Z) * extrude(f, amount=level - board_top, dir=(0, 0, 1)) for f in foot]
+    picoblade = picoblade_room(cb, up, py0, level)
     # as high as the plug's box: one ceiling over both (user, Dec 11: two levels 0.3 apart printed as two bridges)
     # as far back as the PicoBlade's room beside it (user, Dec 18: one wall): where the channel overlaps the board's
     # room (x up to c.min.X + 1.5), to the CB's rear lip (user, Dec 20: at the corners only, the left one here)

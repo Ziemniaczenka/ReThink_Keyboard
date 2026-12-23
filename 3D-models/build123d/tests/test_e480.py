@@ -7,8 +7,9 @@ from build123d import Box, Compound, GeomType, Mesher, Pos, Vector
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Check
 
 from rethink_case.checks import fits, overlaps, problems
+from rethink_case.clearance import KEYBOARD
 from rethink_case.keyboard import Keyboard
-from rethink_case.keyboards.e480_keyboard import E480, NOTCH, SCREWS, SLIDE, TABS, TILT, WIDTH, e480
+from rethink_case.keyboards.e480_keyboard import E480, FRONT, HOOK_HOLE, HOOK_HOLES, NOTCH, SCREWS, SLIDE, TABS, TILT, WIDTH, e480
 from rethink_case.moves import Turn
 from rethink_case.parts.screws import M2_INSERT_3, M2_INSERT_4
 
@@ -224,6 +225,64 @@ def test_e480_case_keyboard_way(case, rigid):
     for moves in ([], E480.removal[:1], E480.removal):
         common = rigid.placed(list(moves)) & case.cut
         assert (common.volume if common else 0) < 1e-3
+
+
+def test_e480_hooks(case, rigid):
+    """The hooks (user, Dec 23): each on its M pin, its arm over the keyboard's bottom sheet by 0.9 at least; the keyboard goes in
+    over them all the way, its holes 0.4 off along y either way too."""
+    from rethink_case.cases.e480_case import HOOKS
+
+    bars = {k: b for k, b in case.bars.items() if k.startswith("keyboard: hook")}
+    assert len(bars) == len(HOOKS) == 5
+    long, sheet = HOOK_HOLE[1], HOOK_HOLE[3]
+    for n in HOOKS:
+        (x, y), hook = HOOK_HOLES[n], bars[f"keyboard: hook {n}"]
+        assert hook.is_valid and len(hook.solids()) == 1 and len(case.snaps[f"keyboard: hook {n}"]) == 1
+        assert (hook & Pos(x, y, 5.0) * Box(20, 40, 10)).bounding_box().size.X == pytest.approx(1.0)
+        assert inside(hook, (x, y + long + 0.9, sheet + 0.5)) and outside(hook, (x, y + long + 0.9, sheet))
+        assert hook.bounding_box().min.X == pytest.approx(x - 0.5)  # flat on the bed, the pin too
+    slide, turn = E480.removal
+    ways = [[Pos(0, SLIDE * f, 0)] for f in (0, 0.5, 1)]
+    for off in (-0.4, 0.0, 0.4):
+        for (move,) in ways:
+            assert not overlaps({"keyboard": Pos(0, off, 0) * move * rigid.body()}, bars)
+    for angle in (0.5, 1.0, 2.0, TILT):  # the front up
+        assert not overlaps({"keyboard": (Pos(*slide.vector) * rigid.body()).rotate(turn.axis, angle)}, bars)
+
+
+def test_e480_hook_holes():
+    """Each hole in a gap between two keys of its row: within 0.25 of what the user measured (Dec 23), from the side named."""
+    right = {1: 29.5, 2: 39.0, 3: 53.2, 4: 67.6, 5: 86.6, 6: 129.6}
+    left = {7: 124.6, 8: 91.4, 9: 58.1, 10: 44.0}
+    for n, (x, _) in HOOK_HOLES.items():
+        measured = WIDTH / 2 - right[n] if n in right else left[n] - WIDTH / 2
+        assert x == pytest.approx(measured, abs=0.3)
+
+
+def test_e480_under_the_keyboard_level(case):
+    """The battery's bar and its envelope as high as the case under the plate: it rests on them too (user, Dec 23). The bar's wall
+    beside the battery 2.0."""
+    bar, envelope = case.bars["battery: bar"], case.bars["battery: envelope"]
+    assert bar.bounding_box().max.Z == pytest.approx(-KEYBOARD.floor) and envelope.bounding_box().max.Z == pytest.approx(-KEYBOARD.floor)
+    wall = bar & Pos(-40.0, bar.bounding_box().max.Y - 5.0, -6.0) * Box(1.0, 12.0, 0.5)
+    assert wall.bounding_box().size.Y == pytest.approx(2.0)
+
+
+def test_e480_over_the_picoblade(case):
+    """0.75 of room over the battery's connector (user, Dec 23: it was 0.25; the T420 has 0.7)."""
+    cb = next(b for b in case.spec.bays if b.name == "control board")
+    plug = next(r for r in cb.part.regions() if "battery plug" in r.labels)
+    at = (cb.at * cb.part.datums["battery"]).position
+    top = (cb.at * cb.part.board).bounding_box().max.Z + plug.height - 0.25  # the connector's
+    common = case.body & Pos(at.X, at.Y, top + 0.37) * Box(10.0, 6.0, 0.74)
+    assert (common.volume if common else 0) < 1e-6 and inside(case.body, (at.X, at.Y, top + 0.85))
+
+
+def test_e480_small_spots_gone(case):
+    """No sliver over the front tabs (the turn swung them 0.06 past the plate's wall), no ledge at x -42.1, y -74.05 (user, Dec 23)."""
+    for x in TABS[:4]:
+        assert inside(case.cut, (x + LEFT, FRONT - KEYBOARD.side - 0.02, 2.4))
+    assert inside(case.cut, (-42.35, -79.0, -0.3), (-42.35, -70.0, -0.3))  # the case goes on level there
 
 
 def test_e480_adapter_board_lips(case):

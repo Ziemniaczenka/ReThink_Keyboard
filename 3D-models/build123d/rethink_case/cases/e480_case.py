@@ -17,7 +17,9 @@ features/under_plate.py. In the keyboard frame K (x from the middle, y from the 
                    6-pin in front of the 34-pin, then back under the control board's bar into its sockets (user, Dec 22;
                    ffc_paths()). In before that bar
     height         KEYS over the plate's underside; under it the battery sets it (the Stack-up cell)
-    not here yet   the hooks for the holes in the keyboard's underside (their places aren't known: features/hooks.py)
+    hooks          five of the ten holes in the keyboard's underside get a hook (HOOKS; user, Dec 23), parts of their own snapped into
+                   the case (features/hooks.py). Under the others are the control board (2), the battery's bar (7, 9), the
+                   adapter board (8, 10)
 
 Cells: Setup → The layout → The case → Preview → Layout → Battery → Assembly → Stack-up → Check → Small features → Crops → Export.
 All but the first three run only when you run THIS file.
@@ -45,10 +47,11 @@ from rethink_case.features.cb_panels import control_board_rear_panel, control_bo
 from rethink_case.features.common import _ffc_way, _lip_front, _placed  # noqa: E402
 from rethink_case.features.dims import Dims  # noqa: E402
 from rethink_case.features.ffc import FOLD, FoldedCable  # noqa: E402
+from rethink_case.features.hooks import hooks  # noqa: E402
 from rethink_case.features.profile import front_profile  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import box  # noqa: E402
-from rethink_case.keyboards.e480_keyboard import CABLE, CORNER, FRONT, WIDTH, e480  # noqa: E402
+from rethink_case.keyboards.e480_keyboard import CABLE, CORNER, FRONT, HOOK_HOLE, HOOK_HOLES, WIDTH, e480  # noqa: E402
 from rethink_case.legs import FOLDING_LEG, STRIP, Legs  # noqa: E402
 from rethink_case.logo import Logo  # noqa: E402
 from rethink_case.moves import Slide  # noqa: E402
@@ -63,11 +66,12 @@ CB_Y = 4.45  # the CB's middle: 0.2 further back than the T420's (the plate goes
 CB_TOP = -2.1  # its top face (user, Dec 22: 0.5 higher, more panel under the USB-C): its bar (0.1 over it, CB_BAR thick) 0.05
 # under the room of the keyboard's middle cable strip
 CB_BAR = 1.4  # its bar's thickness (the others' 1.8): over the FFC cables its skin as before (0.8), beside them it stands on the floor
-BATTERY_UNDER = 0.05  # the envelope's top this far under the plate's room (KEYBOARD.floor)
+BATTERY_UNDER = 0.0  # the envelope's top this far under the plate's room (KEYBOARD.floor): level with the case and the bar (user, Dec 23;
+# 0.05 till then). The battery moved, not the envelope's height: its 7.0 has the biggest cell's whole room with its swell
 FFC_LENGTH = 150.0  # the user's
-FFC_SPARE = 5.0  # of each cable's length, left over
+FFC_SPARE = 4.2  # of each cable's length, left over (5.0 till Dec 23: the AB moved 0.8 forward, the CB stays)
 INSERTED = 3.0  # each cable's end in its socket, about
-AB_GAP = 2.9  # from the AB's rear edge to the battery's way in: its own slide in (under_plate.AB_SLIDE), and the CB's cables'
+AB_GAP = 3.7  # 0.8 more for the battery's bar's thicker skirt (user, Dec 23): from the AB's rear edge to the battery's way in: its own slide in (under_plate.AB_SLIDE), and the CB's cables'
 # runs side by side between that edge and the envelope
 
 
@@ -119,11 +123,13 @@ CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whol
     "island": (-73.0, 45.0, -152.0, -108.0),  # the TrackPoint buttons' island: the inserts, the lip beside it, the palm rest
     "adapter board": (-128.0, -38.0, -119.0, -12.0),  # its lips, its way in, the bar's left socket, the cables' room
     "control board": (-14.0, 120.0, -54.0, 23.0),  # its way in, both panels, the bars' right sockets, the FFC cables' turns
+    "hooks": (50.0, 123.0, -61.0, -43.0),  # holes 1, 4 and 5 in one row: a strip to try under the keyboard
     "front right": (75.0, 148.0, -152.0, -100.0),  # the tabs' and the ledge's lip, the inside corner beside the arrows
 }
 DIMS = Dims(  # features/dims.py: what isn't here is as every case has it
     battery_place=layout()["battery"],
     cb_bar=CB_BAR,
+    skirt=2.0,  # the battery's bar's wall beside the battery (user, Dec 23: 1.2 till then)
     rear_low=1.3,  # the T420's 1.7: the panel 0.4 further down (user, Dec 22), 1.2 of case under it, 0.2 at the chamfer
     cb_bar_depth=10.0,  # the T420's 13.45: the FFC cables' turns end in front of it (they lie on the battery's bar, higher
     # than this one's front could let them through)
@@ -133,7 +139,9 @@ LEG_AXIS = 6.0  # the T420's 12: the folding legs forward, the rear strips behin
 LEGS = Legs(STRIP, FOLDING_LEG, front=(-119.0, 0.0, 119.0), rear=((-119.0, 14.0), (119.0, 14.0)),
             folding=((-137.2, LEG_AXIS), (137.2, LEG_AXIS)))  # the rear strips along X again, as far back as the T420's, between
 # the USB-C's room (1.7 of floor under it, a strip's slot is 2.9 deep) and the case's side; their inner ends under the CB  # fmt: skip
-WALLS = Walls(front=18.55, rear=1.65, floor=1.6, edge=1.0, corners=(2.0, 1.0, 0.5))  # the T420's; the convex corners inside rounded
+HOOKS = (1, 3, 4, 5, 6)  # the holes (HOOK_HOLES) with a hook in the case
+WALLS = Walls(front=18.55, rear=1.65, floor=1.65, edge=1.0, corners=(2.0, 1.0, 0.5))  # the T420's (its floor 1.6: the 0.05 the
+# battery went up, so the case is 13.2 high as before, whole layers); the convex corners inside rounded
 # where that comes out clean (corners.py; user, Dec 23)
 PROFILE = dict(front_corner=CORNER, palm=1.2, front=-4.2, steep=80.0, ease=10.0, chamfer=1.0, round=0.5, edge=1.0)  # the T420's but: the palm
 # rest 1.2 under the top (0.3 over the plate's top): 1.3 of lip over the tabs' room; the front edge as thick as the T420's
@@ -171,7 +179,7 @@ def e480_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     )
     left = (room.min.X + DIMS.cb_pin_in_way, board.min.Y - BOARD.side - DIMS.pin_tab - 0.1)
     cb_bar = control_board_bar(DIMS, kb, cb_bay, left, flat_bay, deep, _ffc_way(cb_bay, "FP243A"))
-    bars = (cb_bar, under_plate.battery_envelope_bar(DIMS, kb, battery_bay, home), battery_bar, *panels)
+    bars = (cb_bar, under_plate.battery_envelope_bar(DIMS, kb, battery_bay, home), battery_bar, *panels, *hooks({n: HOOK_HOLES[n] for n in HOOKS}, HOOK_HOLE[1]))
     cuts = under_plate.channels(DIMS, kb, cb_bay, ab_bay, battery_bay, battery_bar, up, FRONT - KEYBOARD.side) + envelope_hold(DIMS, kb, home, up)
     profile = front_profile(kb, 1.0, steps=((0.0, 0.5), (0.5, 0.0), CORNER), **PROFILE) if PROFILE else None
     flat = tuple(Frames.printed_on(0.0, on).print_up)

@@ -234,7 +234,7 @@ def export_case(cases: dict, out, label: str, on: str, envelopes: dict | None = 
         export(printed(c, f"{label} case {angle:g}deg"), out / stem, formats=FORMATS, parts=SLICER_PARTS)
         remove(f"{stem}_fuzzy_skin", f"{stem}_supports")  # files of their own before Dec 14
         for spec in c.spec.bars:  # with windows or supports: one object, its parts typed (user, Dec 15)
-            stem = f"{label}_{spec.key.replace(': ', '_').replace(' ', '_')}"
+            stem = f"{label}_{re.sub(r' [0-9]+$', '', spec.key).replace(': ', '_').replace(' ', '_')}"  # "hook 1", "hook 3": all alike, one file
             typed = bool(spec.windows or spec.supports)
             shape = printed_bar(c, spec.key, f"{label} {spec.key}") if typed else c.bars_printed()[spec.key][0]
             pieces.setdefault(stem, {})[angle] = shape
@@ -294,11 +294,13 @@ def assembly_movie(dims: Dims, case: Case, label: str):
     x0 = rear_panel.min.X + dims.rear_tongue[0]  # both panels' left end, without the rear panel's tongue
     hs = case.snaps["control board: rear panel"][0][0].position.Z  # the rear panel's middle
     slide = dims.rear_tongue[0] + dims.tongue_slot  # as far as its tongue goes under the case
+    hooks = [k for k in case.bars if k.startswith("keyboard: ")]  # the E480's (features/hooks.py)
     movie.add(
         bar("control board: switch slider"),
         bar("control board: rear panel", pivot=(x0, case.extent[3] - dims.rear_panel, hs), axis="z"),
         bar("control board: top panel", pivot=(x0, top_panel.center().Y, case.top - dims.top_panel + dims.top_tongue[1]), axis="y"),
         *(bar(name) for name in ("control board: bar", "battery: envelope", "battery: bar", "adapter board: bar") if name in case.bars),
+        *(bar(name) for name in hooks),
     )
     kb = case.keyboard
     back, turn = kb.spec.removal  # its way out: back, then the front up about an axis along X
@@ -331,6 +333,8 @@ def assembly_movie(dims: Dims, case: Case, label: str):
     else:  # one bar for both (features/under_plate.py)
         movie.step("the adapter board: down, forward under its lips", {"adapter board": way_in(bays["adapter board"].removal)})
         movie.step("the battery's and the adapter board's bar", {"battery: bar": down})
+    if hooks:
+        movie.step("the hooks for the keyboard: pressed into the case", {name: down for name in hooks})
     a, b = math.radians(abs(tilt)), Vector(*back.vector)
     out = Vector(0, -30 * math.cos(a), 30 * math.sin(a))  # in its own tilted plane: forward and up
     keyboard_way = [Pose(tuple(b + out + Vector(0, 0, 25)), tilt), Pose(tuple(b + out), tilt), Pose(tuple(b), tilt), Pose(tuple(b)), Pose()]

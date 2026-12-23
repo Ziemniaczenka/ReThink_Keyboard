@@ -151,7 +151,7 @@ class Bay:
 class BarSpec:
     """A bar (or a tray) that holds a bay's part (see the module docstring). Everything in K.
 
-    bay     the bay whose part it holds
+    bay     the bay whose part it holds, or "keyboard" (the E480's hooks)
     blocks  its shape: Prisms, Posts or solids, joined. The lowest z0 is its underside: it rests on the case
             there. The case gets a pocket round each, BAR_GAP bigger (Prisms and Posts: over it too, not under
             it; solids: all round), unless `pocket` gives it
@@ -432,7 +432,7 @@ class Case:
         names = ["keyboard", *(b.name for b in spec.bays)]
         if len(set(names)) != len(names):
             raise ValueError(f"{spec.name}: two bays with one name (or one called 'keyboard')")
-        if unknown := [bar.bay for bar in spec.bars if bar.bay not in names]:
+        if unknown := [bar.bay for bar in spec.bars if bar.bay not in (*names, "keyboard")]:
             raise ValueError(f"{spec.name}: bars for bays it doesn't have: {unknown}")
         if len({bar.key for bar in spec.bars}) != len(spec.bars):
             raise ValueError(f"{spec.name}: two bars with one name")

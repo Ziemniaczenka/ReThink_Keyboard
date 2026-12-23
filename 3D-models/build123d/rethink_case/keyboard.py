@@ -173,6 +173,7 @@ class KeyboardSpec:
     inserts    (x, y, z) of each heat-set insert's top face, flush with the top of the case's boss there
     notches    cut from the body only (see the module docstring)
     fills      blocks of case in them, added back after the pocket (gaps included: as they're to be printed)
+    trims      blocks taken off the swept rooms of the blocks and extras: slivers a turn swings past a wall
     removal    its way out of the case, from where it sits: moves (moves.py), the first one first
     source     where the numbers come from
     """
@@ -193,6 +194,7 @@ class KeyboardSpec:
     insert: HeatSetInsert | None = None
     notches: tuple[Block, ...] = ()
     fills: tuple[Block, ...] = ()
+    trims: tuple[Block, ...] = ()
 
 
 def _prism(face: Face, z0: float, z1: float) -> Part:
@@ -289,6 +291,8 @@ class Keyboard:
         moving = grown((*self.spec.blocks, *self.spec.extras))
         if removal and self.spec.removal:  # block by block: the sweep of a union is the union of the sweeps,
             moving = [swept(m, list(self.spec.removal)) for m in moving]  # and solidsweep likes simple prisms
+            for t in (_prism(b.face(), b.z0, b.z1) for b in self.spec.trims):
+                moving = [m - t if (c := m & t) is not None and c.volume > 1e-9 else m for m in moving]
         return _union(moving + grown((*self.spec.flex, *self.spec.room)))
 
     def room_of(self, name: str, clearance: Clearance = KEYBOARD, up=(0, 0, 1)) -> Part:
