@@ -228,9 +228,10 @@ def test_e480_case_keyboard_way(case, rigid):
 
 
 def test_e480_hooks(case, rigid):
-    """The hooks (user, Dec 23): each on its M pin, its arm over the keyboard's bottom sheet by 0.9 at least; the keyboard goes in
-    over them all the way, its holes 0.4 off along y either way too."""
+    """The hooks (user, Dec 23): each on its M pin, along X (beta 0: a lift goes across it), its arm over the keyboard's bottom sheet
+    by 0.9 at least; the keyboard goes in over them all the way, its holes 0.4 off along y either way too. All five one part."""
     from rethink_case.cases.e480_case import HOOKS
+    from rethink_case.features.hooks import HOOK
 
     bars = {k: b for k, b in case.bars.items() if k.startswith("keyboard: hook")}
     assert len(bars) == len(HOOKS) == 5
@@ -240,7 +241,19 @@ def test_e480_hooks(case, rigid):
         assert hook.is_valid and len(hook.solids()) == 1 and len(case.snaps[f"keyboard: hook {n}"]) == 1
         assert (hook & Pos(x, y, 5.0) * Box(20, 40, 10)).bounding_box().size.X == pytest.approx(1.0)
         assert inside(hook, (x, y + long + 0.9, sheet + 0.5)) and outside(hook, (x, y + long + 0.9, sheet))
-        assert hook.bounding_box().min.X == pytest.approx(x - 0.5)  # flat on the bed, the pin too
+        assert hook.bounding_box().min.X == pytest.approx(x - 0.5)  # flat on the bed, the pin up
+        ((place, beta),), pin = case.snaps[f"keyboard: hook {n}"], case.snap_pins[f"keyboard: hook {n}"][0]
+        assert beta == 0.0 and tuple(place.z_axis.direction) == pytest.approx((1, 0, 0), abs=1e-9)
+        assert pin.bounding_box().center().Y == pytest.approx(y + long + 0.4, abs=0.01)  # under the arm's middle (y + 4.5 its root)
+        same = Pos(HOOK_HOLES[1][0] - x, HOOK_HOLES[1][1] - y, 0) * hook
+        assert (same - bars["keyboard: hook 1"]).volume < 1e-3
+        for up in (0.0, 1.0, 3.0, 8.0):  # in: down beside its place, past the case, its pin too
+            hit = (Pos(-HOOK.slide, 0, up) * hook) & case.body
+            assert hit is None or hit.volume < 1e-6, (n, up)
+        lifted = (Pos(0, 0, 0.3) * hook) & case.body  # lifted: the pin meets the case over it
+        assert lifted is not None and lifted.volume > 0.5, n
+        over = Pos(x + 1.5 + 0.2, y + long + 0.4, -0.05 - 0.6) * Box(0.3, 4.0, 1.1)  # the case over the pin, at its root: whole
+        assert (over & case.body).volume == pytest.approx(over.volume, rel=1e-3)
     slide, turn = E480.removal
     ways = [[Pos(0, SLIDE * f, 0)] for f in (0, 0.5, 1)]
     for off in (-0.4, 0.0, 0.4):
@@ -288,14 +301,15 @@ def test_e480_hook_7_clear_of_the_cables(case):
 
 
 def test_e480_cb_bar_holds_the_keyboard(case):
-    """The control board's bar as high as the case under the plate (user, Dec 23), lower only under the keyboard's middle cables,
-    with support there in its print."""
+    """The control board's bar as high as the case under the plate (user, Dec 23), under the strip down the keyboard's middle too (a
+    sticker, under 0.1 thick): flat all along, no support in its print."""
     spec, bar = next(b for b in case.spec.bars if b.key == "control board: bar"), case.bars["control board: bar"]
-    assert bar.bounding_box().max.Z == pytest.approx(-KEYBOARD.floor) and len(spec.supports) == 1
+    assert bar.bounding_box().max.Z == pytest.approx(-KEYBOARD.floor) and not spec.supports
     tops = {x: (bar & Pos(x, -14.0, 0) * Box(0.2, 0.2, 20)).bounding_box().max.Z for x in (10.0, 20.0, 34.0, 50.0, 80.0, 112.0)}
-    assert tops.pop(34.0) == pytest.approx(-0.6) and all(z == pytest.approx(-KEYBOARD.floor, abs=1e-4) for z in tops.values())
-    common = bar & case.keyboard.keepout()
-    assert (common.volume if common else 0) < 1e-6
+    assert all(z == pytest.approx(-KEYBOARD.floor, abs=1e-4) for z in tops.values())
+    common = bar & case.keyboard.keepout()  # only the sticker's room (x 26.6..42.9), 0.5 deep (z -0.55 up)
+    c = common.bounding_box()
+    assert c.min.X > 26.4 and c.max.X < 43.2 and c.size.Z == pytest.approx(0.5, abs=0.01)
 
 
 def test_e480_hook_holes():

@@ -335,7 +335,10 @@ def assembly_movie(dims: Dims, case: Case, label: str):
         movie.step("the adapter board: down, forward under its lips", {"adapter board": way_in(bays["adapter board"].removal)})
         movie.step("the battery's and the adapter board's bar", {name: down for name in ("battery: bar", *in_bar["battery: bar"])})
     if hooks:
-        movie.step("the hooks for the keyboard: pressed into the case", {name: down for name in hooks})
+        from rethink_case.features.hooks import HOOK
+
+        aside = (-HOOK.slide, 0, 0)
+        movie.step("the hooks for the keyboard: down beside their places, then to the right till they click", {name: [Pose((aside[0], 0, 20)), Pose(aside), Pose()] for name in hooks})
     a, b = math.radians(abs(tilt)), Vector(*back.vector)
     out = Vector(0, -30 * math.cos(a), 30 * math.sin(a))  # in its own tilted plane: forward and up
     keyboard_way = [Pose(tuple(b + out + Vector(0, 0, 25)), tilt), Pose(tuple(b + out), tilt), Pose(tuple(b), tilt), Pose(tuple(b)), Pose()]

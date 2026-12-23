@@ -23,12 +23,16 @@ Found with them (user, Dec 23, 2026): 1.0 thick goes in and slides easily, 1.2 j
 keyboard's underside holds it (0.7 squeezes the soft sheet, 1.4 leaves a gap). The ten holes' places: HOOK_HOLES in
 keyboards/e480_keyboard.py.
 
-Hook: the real one, a part of its own (hooks(): a BarSpec each, all alike): the sample's stem and arm on a foot in a pocket of the
-case, the foot's top level with the case under the plate, a SnapShroom M pin under it. Printed lying on its side: the hook's
-profile and the pin's axis in the layers, a flat along the pin (as SnapShroom's double pin), so the hook isn't over the
-pin's middle. The socket's arms bend along Y, not onto that flat. `clear`: how the hook sits in the hole's opening along y, the
-same room at every place it could touch: in front of it with the keyboard pushed back, behind it where the keyboard ends, and
-at the arm's tip as the keyboard drops over it.
+Hook: the real one, a part of its own (hooks(): a BarSpec each, all alike): the sample's stem and arm on a foot in a pocket of
+the case, the foot's top level with the case under the plate, a SnapShroom M pin on the foot's side, along X (user, Dec 23, 2026:
+the hooks are there against lifting, so the pin goes in sideways, beta 0: lifted, it bears on the case over it, across the
+pin; till then it stood under the foot and a lift pulled it straight out). In: down into the pocket `slide` left of its place
+(-X), then to the right till it clicks. The pocket stays open that far beside it, under the keyboard. The pin's middle in y is
+the arm's: a lift doesn't turn the foot about the pin. Out: a screwdriver in the notch at the foot's rear end, between it and
+the case (`notch`). Printed lying on its left side: the hook's profile in the layers, the pin standing up, whole (no flat). The
+socket's arms bend along Y. `clear`: how the hook sits in the hole's opening along y, the same room at every place it could
+touch: in front of it with the keyboard pushed back, behind it where the keyboard ends, and at the arm's tip as the keyboard
+drops over it.
 
 BarHook: the same hook held by a bar (user, Dec 23, 2026: the holes over the battery's and the control board's bars), no snap
 fit. Its foot (`bar_foot`) lies inside the bar, a lip of the bar (`lip`) over it: the bar holds it down, the case holds it in
@@ -118,7 +122,12 @@ class Hook:
     reach: float = 1.8  # the samples'
     stem: float = 2.2  # along y: the samples' 2.4, 0.2 less for `clear`
     clear: float = 0.5  # the stem's rear in front of the opening's rear end, the keyboard in its place
-    foot: tuple[float, float, float] = (4.0, 8.0, 2.0)  # x, y, z
+    foot: tuple[float, float, float] = (2.0, 8.0, 6.45)  # x: thin, the pin close to the stem; y; z: its underside at -6.5, 11
+    # layers of case under it (the E480's)
+    pin_up: float = 2.4  # the pin's axis over the foot's underside (the socket's mouth, Ø4.42, a layer over the pocket's floor: at 2.2 it
+    # cut 0.01 into it, a sliver): about 1.5 of case over its socket's room
+    slide: float = 3.8  # in from the side: the pin is 3.5 long
+    notch: tuple[float, float, float] = (1.0, 2.6, 1.5)  # x, y, z: in the foot, beside the case, behind the arm
     snap: str = "M"
 
 
@@ -127,31 +136,31 @@ HOOK = Hook()
 
 def hooks(places: dict[int, tuple[float, float]], opening: float, hook: Hook = HOOK) -> tuple[BarSpec, ...]:
     """A hook in each hole (its number: x of its middle, y of its opening's front end, in K), `opening` long."""
-    from snapshroom import SnapPin, SnapSocket, lying_bed, mate_location
+    from snapshroom import SnapSocket, mate_location
 
-    bed = -lying_bed(SnapPin(hook.snap).p)  # the pin's axis over the bed as it prints
-    arms, down, up = (0.0, 1.0, 0.0), (0.0, 0.0, -1.0), (0.0, 0.0, 1.0)
-    place, beta = mate_location((0, 0, 0), insert=down, print_up=up, arm_dir=arms)
+    arms, right, up = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
+    place, beta = mate_location((0, 0, 0), insert=right, print_up=up, arm_dir=arms)
     off = (place * SnapSocket(hook.snap, beta).block()).bounding_box().center()  # BarSpec.snaps: the socket's block's middle
-    (fx, fy, fz), top = hook.foot, -KEYBOARD.floor
+    (fx, fy, fz), (nx, ny, nz), top = hook.foot, hook.notch, -KEYBOARD.floor
     out = []
     for n, (x, y) in places.items():
         side, rear = x - hook.thick / 2, y + opening - hook.clear  # the face on the bed; the stem's rear, the arm's root
-        px, py, z = side + bed, rear + hook.clear, hook.floor + hook.arm
-        foot = box("foot", side, py - fy / 2, side + fx, py + fy / 2, top - fz, top)
+        face, py, z = side + fx, rear + hook.reach / 2, hook.floor + hook.arm  # the face with the pin
+        y0, y1 = py - fy / 2, py + fy / 2
         out.append(BarSpec(
             "keyboard",
             name=f"keyboard: hook {n}",
-            blocks=(foot, box("stem", side, rear - hook.stem, side + hook.thick, rear, top - 0.1, z),
+            blocks=(box("foot", side, y0, face, y1, top - fz, top), box("stem", side, rear - hook.stem, side + hook.thick, rear, top - 0.1, z),
                     box("arm", side, rear - 0.1, side + hook.thick, rear + hook.reach, hook.floor, z)),
-            cuts=(box("the pin's flat", side - 5.0, py - 5.0, side, py + 5.0, top - fz - 10.0, top - fz + 0.1),),
-            pocket=(box("its pocket", side - BAR_GAP, py - fy / 2 - BAR_GAP, side + fx + BAR_GAP, py + fy / 2 + BAR_GAP, top - fz, top + 0.1),),
-            pry=(box("notch", side + 0.5, py + fy / 2, side + fx - 0.5, py + fy / 2 + 1.5, top - fz - 0.6, top + 0.1),),
-            snaps=((px + off.X, py + off.Y, top - fz),),
+            cuts=(box("notch for a screwdriver", face - nx, y1 - ny, face + 1.0, y1 + 1.0, top - nz, top + 0.1),),
+            pocket=(box("its pocket", side - hook.slide - BAR_GAP, y0 - BAR_GAP, face, y1 + BAR_GAP, top - fz, top + 0.1),),  # none at the pin's face
+            snaps=((face, py + off.Y, top - fz + hook.pin_up + off.Z),),
             snap=hook.snap,
             arms=arms,
             socket="case",
-            print_up=(1.0, 0.0, 0.0),
+            insert=right,
+            lifts=False,  # it comes out to the left, then up
+            print_up=right,
         ))  # fmt: skip
     return tuple(out)
 

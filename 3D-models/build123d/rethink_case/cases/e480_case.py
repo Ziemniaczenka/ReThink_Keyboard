@@ -64,7 +64,7 @@ MATRIX_X = 39.5  # the keyboard's 40-pin cable's middle, from the plate's left e
 CABLES_OVER = 0.5  # room over the AB's parts for the fold in the keyboard's cables (over that the cables' own 0.5)
 CB_Y = 4.45  # the CB's middle: 0.2 further back than the T420's (the plate goes back to 1.95, the T420's strip to 1.75)
 CB_TOP = -2.1  # its top face (user, Dec 22: 0.5 higher, more panel under the USB-C): its bar (0.1 over it, CB_BAR thick) 0.05
-# under the room of the keyboard's middle cable strip
+# under the room of the keyboard's middle strip (a sticker, it turned out: the bar goes up to the plate now)
 CB_BAR = 1.4  # its bar's thickness (the others' 1.8): over the FFC cables its skin as before (0.8), beside them it stands on the floor
 BATTERY_UNDER = 0.0  # the envelope's top this far under the plate's room (KEYBOARD.floor): level with the case and the bar (user, Dec 23;
 # 0.05 till then). The battery moved, not the envelope's height: its 7.0 has the biggest cell's whole room with its swell
