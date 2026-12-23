@@ -11,7 +11,6 @@ from build123d import Box, Location, Pos, Rot, Vector
 from rethink_case.case import BAR_GAP, Bay
 from rethink_case.cases.t420_case import CROPS, DIMS, KNOWN_SMALL, LEG_TILT, t420_case
 from rethink_case.checks import H2D, fits, overlaps, problems
-from rethink_case.clearance import KEYBOARD
 from rethink_case.moves import Slide, swept
 from rethink_case.parts.battery import POUCH_503450
 
@@ -342,16 +341,15 @@ def test_t420_bars(case):
 
 def test_t420_bars_are_flat(case):
     """The boards' and the battery's bars (user, Dec 10): DIMS.bar thick over all of their top (printed on it, the pins
-    up), the ribs under it; their tops level. But the battery bar's two pads (user, Dec 23), level with each other."""
+    up), the ribs under it; their tops level."""
 
     for name in ("control board: bar", "adapter board: bar", "battery: bar"):
         spec = next(b for b in case.spec.bars if b.key == name)
-        plates, pads = ([b for b in spec.blocks if b.name.startswith("pad") == pad and not b.name.startswith(("rib", "keel"))] for pad in (False, True))
-        tops = {round(b.z1, 6) for b in pads or plates}
-        assert len(tops) == len({round(b.z1, 6) for b in plates}) == 1 and bool(pads) == bool(spec.supports) == (name == "battery: bar"), name  # one level top: it prints flat
+        tops = {round(b.z1, 6) for b in spec.blocks if not b.name.startswith(("rib", "keel"))}
+        assert len(tops) == 1, name  # one level top: it prints flat
         assert case.bars[name].bounding_box().max.Z == pytest.approx(tops.pop() + 0.0, abs=1e-6), name
         assert spec.print_up == (0.0, 0.0, -1.0), name
-        assert all(b.z1 - b.z0 == pytest.approx(DIMS.bar) for b in plates), name
+        assert all(b.z1 - b.z0 == pytest.approx(DIMS.bar) for b in spec.blocks if not b.name.startswith(("rib", "keel"))), name
 
 
 def test_t420_battery_bar_and_envelope(case):
@@ -382,7 +380,8 @@ def test_t420_battery_bar_and_envelope(case):
     assert (e.min.X, e.max.X, e.max.Y) == pytest.approx((hx0 + BAR_GAP, hx1 - BAR_GAP, hy1 - BAR_GAP), abs=1e-3)
     assert e.size.Y == pytest.approx(big.Y + 2 * DIMS.envelope_wall, abs=1e-3)
     floor = (battery.at * battery.part.keepout()).bounding_box().min.Z  # the hole's floor: under the keepout
-    assert e.max.Z == pytest.approx(floor + 7.0, abs=1e-3) and e.min.Z == pytest.approx(floor, abs=1e-3)
+    # user, Dec 23: at its front right corner up to the case's level under the rear strip (DIMS.envelope_rest; a test of its own)
+    assert e.max.Z == pytest.approx(2.05, abs=1e-3) and e.min.Z == pytest.approx(floor, abs=1e-3)
     c = cell.center()
     assert not envelope.is_inside(Vector(c.X, c.Y, cell.min.Z - 0.1))  # through: no floor
     assert envelope.is_inside(Vector(c.X, cell.min.Y - 5.0, c.Z)) and envelope.is_inside(Vector(hx0 + 2.0, c.Y, c.Z))
@@ -411,7 +410,7 @@ def test_t420_battery_bar_and_envelope(case):
     pins = [place.position for place, _ in case.snaps["battery: bar"]]
     assert len(pins) == 2 and min(p.X for p in pins) < hx0 and max(p.X for p in pins) > hx1
     spec = next(b for b in case.spec.bars if b.key == "battery: bar")
-    assert [b.name for b in spec.blocks] == ["plate", "rib: the store's front", "pad, left", "pad, right"]  # no hooks
+    assert [b.name for b in spec.blocks] == ["plate", "rib: the store's front"]  # no hooks
 
     pts = spec.blocks[0].points
 
@@ -429,6 +428,25 @@ def test_t420_battery_bar_and_envelope(case):
     assert not any(s.is_inside(store) for s in (bar, envelope, case.body))
     front = min(y for _, y in spec.blocks[0].points)  # the plate's front (the tab reaches further)
     assert bar.is_inside(Vector(mid, front + 0.6, floor + 0.5))  # the skirt in front of it
+
+
+def test_t420_envelope_holds_the_keyboard(case):
+    """The keyboard gave way at the power button and PrtSc (user, Dec 23, 2026): nothing held its rear strip between the envelope's
+    front and the CB's bar. The envelope's front right corner and right wall now go up to the case's level under it, both
+    cells' alike, clear of the keyboard's cables and their bracket all along its way in."""
+    from rethink_case.cases.t420_case import envelope_for
+    from rethink_case.checks import problems
+
+    kb, level = case.keyboard, 2.1 - 0.05  # the rear strip's underside, KEYBOARD.floor
+    for envelope in (case.bars["battery: envelope"], envelope_for(POUCH_503450)):
+        assert envelope.is_valid and not problems(envelope) and len(envelope.solids()) == 1
+        raised = envelope & Pos(0, 0, level - 0.4) * Box(400, 400, 0.8)  # over its flat top
+        assert raised.bounding_box().max.Z == pytest.approx(level) and raised.bounding_box().max.Y <= 1.0 + 1e-6
+        common = raised & kb.keepout()
+        assert (common.volume if common else 0) < 1e-6
+        for x, y in ((33.9, -16.0), (34.6, -10.0), (34.6, -2.0)):
+            assert envelope.is_inside(Vector(x, y, level - 0.1)), (x, y)
+        assert not envelope.is_inside(Vector(20.0, -17.0, level - 0.3))  # the cables
 
 
 def test_t420_bars_hold_the_parts(case):
@@ -506,6 +524,8 @@ def test_t420_top_panel(case):
     assert not case.body.is_inside(Vector(led.X - w / 2 - wall - DIMS.tunnel_hole + 0.05, led.Y, z0 - 0.3))
     assert not case.body.is_inside(Vector(switch.X + DIMS.plunger[0] / 2 + DIMS.tunnel_hole - 0.05, switch.Y, z0 - 0.3))  # the plunger's
     from rethink_case.features.common import _block
+    from rethink_case.clearance import KEYBOARD
+
     back = max(y for _, y in _block(case.keyboard, "rear strip").points) + KEYBOARD.side  # the rear strip's room
     for y in (back + 0.1, back + DIMS.top_land - 0.1):  # the case the lip in front of the panel stands on (user, Dec 13)
         assert case.body.is_inside(Vector(led.X, y, z0 - 0.3)) and case.body.is_inside(Vector(led.X, y, top - 0.2)), y
@@ -795,17 +815,12 @@ def test_t420_battery_bar_under_the_keyboards_cables(case):
     b = bar.bounding_box()
     over = [r for r in kb.spec.room if r.name.startswith(("cables up the step", "cables' bracket", "cables under the plate"))]
     hit = [r for r in over if min(y for _, y in r.points) < b.max.Y and max(y for _, y in r.points) > b.min.Y]
-    spec = next(s for s in case.spec.bars if s.key == "battery: bar")
-    assert next(k for k in spec.blocks if k.name == "plate").z1 == pytest.approx(min(r.z0 for r in hit) - 0.15, abs=1e-3)
-    # beside the cables two pads up to the case's level under the keyboard's plate (user, Dec 23), clear of the keyboard
-    pads = [k for k in spec.blocks if k.name.startswith("pad")]
-    assert len(pads) == 2 and b.max.Z == pytest.approx(-KEYBOARD.floor) and all(k.z1 == pytest.approx(-KEYBOARD.floor) for k in pads)
-    common = bar & kb.keepout()
-    assert (common.volume if common else 0) < 1e-6
+    assert b.max.Z == pytest.approx(min(r.z0 for r in hit) - 0.15, abs=1e-3)
     envelope, battery = case.bars["battery: envelope"], next(b for b in case.spec.bays if b.name == "battery")
     hole = battery.hole.points
     floor = envelope.bounding_box().min.Z
-    assert sorted({round(f.center().Z, 2) for f in envelope.faces() if f.normal_at().Z > 0.99})[-1:] == [round(floor + 7.0, 2)]
+    tops = sorted({round(f.center().Z, 2) for f in envelope.faces() if f.normal_at().Z > 0.99})[-2:]
+    assert tops == [round(floor + 7.0, 2), 2.05]  # and DIMS.envelope_rest's (user, Dec 23)
     assert envelope.is_inside(Vector(-20.0, -15.5, floor + 6.9))  # under the bracket's and the stairs' rooms: not cut
     for r in over:
         room = Part(_prism(r.face(), r.z0 - 0.1, r.z1).wrapped)
@@ -896,7 +911,7 @@ def test_t420_envelope_held_down(case):
     keyboard the hole open up into the keyboard's room (the envelope's way out: forward, then up)."""
 
     envelope = case.bars["battery: envelope"].bounding_box()
-    top, body = envelope.max.Z, case.body
+    top, body = envelope.min.Z + 7.0, case.body  # its flat top (the corner under the keyboard is higher)
     for x, y, z in ((envelope.min.X + 0.5, 10.0, top + DIMS.hold[1]), (-20.0, envelope.max.Y - 0.5, top + DIMS.hold[1]), (-20.0, 10.0, top + DIMS.hold[2])):
         assert not body.is_inside(Vector(x, y, z - 0.05)) and body.is_inside(Vector(x, y, z + 0.05)), (x, y, z)
     assert not body.is_inside(Vector(-20.0, -5.0, 2.0))  # under the keyboard: open
@@ -946,7 +961,7 @@ def test_t420_bars_open_over(case):
 
     for key in ("control board: bar", "battery: bar", "adapter board: bar"):
         spec = next(b for b in case.spec.bars if b.key == key)
-        top = max(b.z1 for b in spec.blocks if not b.name.startswith("pad"))  # the pads: as high as the case beside them
+        top = max(b.z1 for b in spec.blocks)
         bb = case.bars[key].bounding_box()
         for f in case.body.faces():
             if f.geom_type == GeomType.PLANE and abs(f.normal_at().Z) > 0.999 and f.area > 0.3:  # not a round's patch
@@ -1225,7 +1240,7 @@ def test_t420_one_ceiling(case):
     all of it over the AB. Dec 18: over the battery the ledges along the walls that hold the envelope down (DIMS.hold:
     overhangs from the walls, as the AB's) and one ceiling between them."""
 
-    top = case.bars["battery: envelope"].bounding_box().max.Z
+    top = case.bars["battery: envelope"].bounding_box().min.Z + 7.0  # its flat top (the corner under the keyboard is higher)
     assert ceiling_levels(case, -60.0, 6.0, 15.0, 18.0, 0.0, 3.0) == {round(top + DIMS.hold[1], 2), round(top + DIMS.hold[2], 2)}  # the battery
     assert len(ceiling_levels(case, 25.0, 4.0, 50.0, 10.0, 2.5, 4.5)) == 1  # the battery cable and the plug
     assert len(ceiling_levels(case, 42.0, 3.0, 85.0, 17.4, 2.0, 4.5)) == 2  # the CB's top boxes: the plug's, the rest

@@ -53,7 +53,8 @@ def battery_envelope(dims: Dims, kb, cell: Battery, home: tuple[float, ...]):
     BAR_GAP under the keyboard's rear strip, 7.75: it met the keyboard's bracket and cables). Its corners round,
     its outer top and bottom edges rounded (it slides in). A pocket for the cell (its keepout at cell_at): through
     for the thickest cells, a floor under thinner ones. A U slot for the cable (cable_slot), the wall joined under
-    it. Its top flat (user, Dec 18: over the cell and its swell, it doesn't rattle; Dec 18 before: cut under the
+    it. Where dims.envelope_rest says, its walls go on up to the case's level under the keyboard: it rests on
+    them too (user, Dec 23). Else its top flat (user, Dec 18: over the cell and its swell, it doesn't rattle; Dec 18 before: cut under the
     keyboard's cables' bracket and stairs, the Battery cell shows where they meet it). Solid: the slicer makes it
     hollow."""
     from build123d import Compound, Part
@@ -66,13 +67,17 @@ def battery_envelope(dims: Dims, kb, cell: Battery, home: tuple[float, ...]):
         solid = solid.fillet(edge, [e for e in solid.edges() if abs(e.tangent_at(0.5).Z) < 0.5])  # the top and bottom outlines
     except ValueError:  # OCCT says no: square edges
         pass
+    level = _rear_strip(kb)[0]  # the case's level under the keyboard there
+    if dims.envelope_rest:  # from under the edges' rounds up, inside the envelope's outline
+        outline = _extruded(rounded("outline", x0 + g, y0 + g, x1 - g, y1 - g, top - edge - 0.1, level, corner))
+        solid = (Part(Compound([solid]).wrapped) + [_extruded(box("rest", a, b, c, d, top - edge - 0.1, level)) & outline for a, b, c, d in dims.envelope_rest]).clean().solids()[0]
     at = cell_at(dims, cell)
     k = (at * cell.keepout()).bounding_box()
     low = z0 - 1.0 if cell.thickness >= dims.biggest.thickness - 1e-6 else k.min.Z  # through, or on a floor
-    pocket = box("cell", k.min.X, k.min.Y, k.max.X, k.max.Y, low, top + 1.0)
+    pocket = box("cell", k.min.X, k.min.Y, k.max.X, k.max.Y, low, max(top, level) + 1.0)
     # the folded seal's spikes (Battery.ears; user, Dec 20: the 503450 didn't fit), as deep as the pocket
-    corners = [_extruded(box("ear", e.min.X, e.min.Y, e.max.X, e.max.Y, low, top + 1.0)) for e in ((at * c).bounding_box() for c in cell.corners())]
-    return Part(Compound([solid]).wrapped) - [_extruded(pocket), *corners, *cable_slot(dims, cell, x1 - g, y0 + g, top)]
+    corners = [_extruded(box("ear", e.min.X, e.min.Y, e.max.X, e.max.Y, low, max(top, level) + 1.0)) for e in ((at * c).bounding_box() for c in cell.corners())]
+    return Part(Compound([solid]).wrapped) - [_extruded(pocket), *corners, *cable_slot(dims, cell, x1 - g, y0 + g, max(top, level))]
 
 
 def cable_slot(dims: Dims, cell: Battery, x1: float, y0: float, top: float):
@@ -143,26 +148,6 @@ def battery_bar_top(kb, x0: float, x1: float, front: float, back: float) -> floa
     return over.bounding_box().min.Z + KEYBOARD.floor - 0.15  # the rooms' floors, without the keyboard's gap
 
 
-def _pads(dims: Dims, kb, left: float, front: float, right: float, back: float, top: float, plate: float, corner: float) -> tuple[tuple[Prism, ...], tuple[Prism, ...]]:
-    """Pads on the battery bar's top (`top`) up to the case's level under the keyboard's plate (`plate`), left and right of the
-    keyboard's cables (user, Dec 23: the plate was held at its edges only and could bend down over the battery). The right one
-    only as far back as the corner cut away (`corner`). And the support enforcers for the bar's print between them: it prints
-    on its top face, now on the pads."""
-    from build123d import Box
-
-    low = kb.keepout() & Pos((left + right) / 2, (front + back) / 2, (top + plate) / 2) * Box(right - left, back - front, plate - top - 0.02)
-    if low is None or low.volume < 1e-6:
-        return (box("pad", left, front, right, back, top - 0.01, plate),), ()
-    b, r = low.bounding_box(), dims.bar_round
-    xa, xb = b.min.X - KEYBOARD.side, b.max.X + KEYBOARD.side
-    pads = []
-    if xa - left > dims.min_block:
-        pads.append(filleted("pad, left", ((left, front), (xa, front), (xa, back), (left, back)), top - 0.01, plate, (r, 0.0, 0.0, r)))
-    if right - xb > dims.min_block:
-        pads.append(filleted("pad, right", ((xb, front), (right, front), (right, corner), (xb, corner)), top - 0.01, plate, (0.0, r, r, 0.0)))
-    return tuple(pads), (box("between the pads", max(xa, left), front, min(xb, right), back, top - 0.5, plate),) if pads else ()
-
-
 def battery_ahead(kb, home: tuple[float, ...]) -> float:
     """How far the battery's way goes forward: the envelope's rear out from under the rear lip."""
     return math.ceil(home[3] - BAR_GAP - _lip_front(kb))
@@ -207,7 +192,6 @@ def battery_parts(dims: Dims, kb, bay, home: tuple[float, ...]) -> tuple[BarSpec
     outline = ((left, front), (right, front), (right, cy), (cx, cy), (cx, back), (left, back))
     fy = front + dims.finger_under - dims.finger / 2  # the fingers: dims.finger_under under its front edge
     fl, fr = max(lx, left + dims.bar_round + 0.5 + dims.finger / 2), min(rx, right - dims.bar_round - 0.5 - dims.finger / 2)  # clear of its corners
-    pads, enforcers = _pads(dims, kb, left, front, right, back, top, plate, cy)
     bar = BarSpec(
         bay.name,
         name="battery: bar",
@@ -215,9 +199,7 @@ def battery_parts(dims: Dims, kb, bay, home: tuple[float, ...]) -> tuple[BarSpec
             filleted("plate", outline, base, top, dims.bar_round),
             # in the hole's way only (its pocket is the way): it stands on the hole's floor
             box("rib: the store's front", x0 + BAR_GAP, front, x1 - BAR_GAP, front + dims.skirt, z0, base + 0.01),
-            *pads,
         ),
-        supports=enforcers,
         snaps=((lx, mid, base), (rx, ry, base)),
         over=(
             _open_over(dims, "over the bar", left, front, end, back, top, strip),

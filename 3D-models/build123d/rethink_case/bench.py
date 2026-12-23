@@ -294,13 +294,14 @@ def assembly_movie(dims: Dims, case: Case, label: str):
     x0 = rear_panel.min.X + dims.rear_tongue[0]  # both panels' left end, without the rear panel's tongue
     hs = case.snaps["control board: rear panel"][0][0].position.Z  # the rear panel's middle
     slide = dims.rear_tongue[0] + dims.tongue_slot  # as far as its tongue goes under the case
-    hooks = [k for k in case.bars if k.startswith("keyboard: ")]  # the E480's (features/hooks.py)
+    hooks = [b.key for b in case.spec.bars if b.bay == "keyboard"]  # the E480's (features/hooks.py)
+    in_bar = {f"{bay}: bar": [b.key for b in case.spec.bars if b.bay == bay and b.key.startswith("keyboard: bar hook")] for bay in bays}  # held by a bar
     movie.add(
         bar("control board: switch slider"),
         bar("control board: rear panel", pivot=(x0, case.extent[3] - dims.rear_panel, hs), axis="z"),
         bar("control board: top panel", pivot=(x0, top_panel.center().Y, case.top - dims.top_panel + dims.top_tongue[1]), axis="y"),
         *(bar(name) for name in ("control board: bar", "battery: envelope", "battery: bar", "adapter board: bar") if name in case.bars),
-        *(bar(name) for name in hooks),
+        *(bar(name) for name in (*hooks, *(k for held in in_bar.values() for k in held))),
     )
     kb = case.keyboard
     back, turn = kb.spec.removal  # its way out: back, then the front up about an axis along X
@@ -323,16 +324,16 @@ def assembly_movie(dims: Dims, case: Case, label: str):
     movie.step("the slider back", {"control board: switch slider": [usb_end, Pose()]})
     top_way = [Pose((2.5, 0, 25), -dims.top_tilt_in), Pose((2.5, 0, 0), -dims.top_tilt_in), Pose((0, 0, 0), -dims.top_tilt_in), Pose()]
     movie.step("the top panel: tilted, its tongue under the case, its right end pressed down", {"control board: top panel": top_way})
-    movie.step("the control board's bar: pressed onto its pins", {"control board: bar": down})
+    movie.step("the control board's bar: pressed onto its pins", {name: down for name in ("control board: bar", *in_bar["control board: bar"])})
     cell = way_in(bays["battery"].removal)
     movie.step("the battery in its envelope: down, back into its hole (its cable into the CB)", {"battery": cell, "battery: envelope": cell})
     if "adapter board: bar" in case.bars:
         movie.step("the battery's bar", {"battery: bar": down})
         movie.step("the adapter board: its rear edge up, its front under the palm rest, down, forward into its place", {"adapter board": way_in(bays["adapter board"].removal)})
         movie.step("the adapter board's bar", {"adapter board: bar": down})
-    else:  # one bar for both (features/under_plate.py)
+    else:  # one bar for both (features/under_plate.py), its hooks for the keyboard already in it
         movie.step("the adapter board: down, forward under its lips", {"adapter board": way_in(bays["adapter board"].removal)})
-        movie.step("the battery's and the adapter board's bar", {"battery: bar": down})
+        movie.step("the battery's and the adapter board's bar", {name: down for name in ("battery: bar", *in_bar["battery: bar"])})
     if hooks:
         movie.step("the hooks for the keyboard: pressed into the case", {name: down for name in hooks})
     a, b = math.radians(abs(tilt)), Vector(*back.vector)

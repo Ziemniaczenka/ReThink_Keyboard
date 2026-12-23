@@ -60,7 +60,7 @@ from rethink_case.features.dims import Dims  # noqa: E402
 from rethink_case.features.profile import front_profile  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import Prism, box  # noqa: E402
-from rethink_case.keyboards.t420_keyboard import CORNER as KB_CORNER, DRAINS, WIDTH, t420  # noqa: E402
+from rethink_case.keyboards.t420_keyboard import BRACKET_X, CABLES_X, CORNER as KB_CORNER, DRAINS, MARGIN, SLOPE, WIDTH, t420  # noqa: E402
 from rethink_case.legs import FOLDING_LEG, STRIP, Legs  # noqa: E402
 from rethink_case.logo import Logo  # noqa: E402
 from rethink_case.moves import Slide  # noqa: E402
@@ -106,6 +106,14 @@ CONTROL_BOARD_AT = Pos(87.45, 4.25, 0.0)  # the board frame's origin: the middle
 # back than the prototype's (user, Dec 10: room for the windows and the button; Dec 10 again: its battery connector
 # behind the keyboard's rear strip, which ends at 1.75 on its way in), 1.5 higher (user, Dec 10: up to the plate's
 # thickness, 1.85; the CB bar's top stays 0.2 under the rear strip): the USB-C higher in the rear face
+# Where the battery's envelope goes up to the keyboard's rear strip (user, Dec 23, 2026: the keyboard gave way at the power button
+# and PrtSc; nothing held the strip there): right of its cables, and behind them right of their bracket; 0.5 clear of
+# their rooms, on the keyboard's way in too (its last slide)
+_CLEAR = KEYBOARD.side + 0.35
+ENVELOPE_REST = (
+    (CABLES_X[1] - WIDTH / 2 + MARGIN + _CLEAR, -20.0, 36.0, 1.0),
+    (BRACKET_X[1] - WIDTH / 2 + MARGIN + _CLEAR, SLOPE[1] + MARGIN + 1.5 + _CLEAR, 36.0, 1.0),
+)
 DIMS = Dims(  # features/dims.py: what isn't here is as every case has it
     battery_place=(-5.75, -2.0, -5.8),  # the battery frame's origin: the middle of its bottom face (`cell_forward` in front
     # of the hole's rear: 7.0 till Dec 18). 0.05 lower than the
@@ -116,6 +124,7 @@ DIMS = Dims(  # features/dims.py: what isn't here is as every case has it
     # 11.8 further right than till Dec 17 (-17.55; user, Dec 17: as close to the PicoBlade as it goes): the hole's right
     # end at 35.0, 4.8 short of the CB's room (the cable's channel and a wall); Framework's cable (15-20, their teardown
     # video) has about 14 to the plug. The pins that were in that gap went into the CB's way (`cb_pin_in_way`)
+    envelope_rest=ENVELOPE_REST,
 )
 # Legs (user, Dec 16: sketch "Legs"; plan H): legs.py, the strips and folding legs every case uses
 LEG_TILT = FOLDING_LEG.tilt  # degrees the open legs tilt the case

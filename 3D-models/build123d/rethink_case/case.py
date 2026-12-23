@@ -910,13 +910,15 @@ class Case:
     def bars_stuck(self) -> dict[str, float]:
         """Bar -> how much case its way out takes (mm³): lifted straight up past the case's top (the keyboard
         off, the snaps let go: the case without its pins). Empty: every bar comes out. A bar is upright prisms,
-        so its way up is each block reaching up past the top (the sockets and cuts inside change nothing)."""
+        so its way up is each block reaching up past the top (the sockets and cuts inside change nothing, but for a cut
+        open all the way down: what stands in it, the rest under a hook, stays under the bar)."""
         found = {}
         for bar in self.spec.bars:
             if not bar.lifts:
                 continue
             way = _union([_prism(_lifted(b, self.top + 1.0 - b.z1)) for b in bar.blocks])
-            hit = way & self.cut
+            open_below = [_prism(c) for c in bar.cuts if isinstance(c, Prism) and c.z0 < bar.underside]
+            hit = (way - open_below if open_below else way) & self.cut
             if hit is not None and hit.volume > 1e-3:
                 found[bar.key] = hit.volume
         return found

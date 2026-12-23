@@ -250,6 +250,54 @@ def test_e480_hooks(case, rigid):
         assert not overlaps({"keyboard": (Pos(*slide.vector) * rigid.body()).rotate(turn.axis, angle)}, bars)
 
 
+def test_e480_bar_hooks(case, rigid):
+    """Hooks 2, 7 and 9 (user, Dec 23): inside a bar, a lip of it over each foot; the case keeps them in. All three one part. The
+    keyboard goes in over them as over the others."""
+    from rethink_case.cases.e480_case import BAR_HOOKS, HOOKS
+
+    hooks = {n: case.bars[f"keyboard: bar hook {n}"] for n in BAR_HOOKS}
+    assert set(BAR_HOOKS) == {2, 7, 9} and not set(BAR_HOOKS) & set(HOOKS)
+    long, sheet = HOOK_HOLE[1], HOOK_HOLE[3]
+    for n, hook in hooks.items():
+        (x, y), bar = HOOK_HOLES[n], case.bars[f"{BAR_HOOKS[n]}: bar"]
+        assert hook.is_valid and len(hook.solids()) == 1
+        assert inside(hook, (x, y + long + 0.9, sheet + 0.5)) and outside(hook, (x, y + long + 0.9, sheet))
+        same = Pos(HOOK_HOLES[7][0] - x, HOOK_HOLES[7][1] - y, 0) * hook
+        assert (same - hooks[7]).volume < 1e-3
+        for d, holds in (((0, 0, 0.3), bar), ((0, 0, -0.3), case.body if n == 9 else bar), ((0, -0.3, 0), bar if n == 9 else case.body), ((0, 0.3, 0), bar)):
+            assert not hook & holds or (hook & holds).volume < 1e-6
+            assert ((Pos(*d) * hook) & holds).volume > 0.05, (n, d)
+    slide, turn = E480.removal
+    bars = {str(n): h for n, h in hooks.items()}
+    for off in (-0.4, 0.0, 0.4):
+        for f in (0, 0.5, 1):
+            assert not overlaps({"keyboard": Pos(0, off + SLIDE * f, 0) * rigid.body()}, bars)
+    for angle in (0.5, 1.0, 2.0, TILT):
+        assert not overlaps({"keyboard": (Pos(*slide.vector) * rigid.body()).rotate(turn.axis, angle)}, bars)
+
+
+def test_e480_hook_7_clear_of_the_cables(case):
+    """Hook 7 is over the CB's cables (user, Dec 23: it mustn't pinch them): the bar closed under it, 0.8 thick, its underside
+    as beside it."""
+    (x, y), bar = HOOK_HOLES[7], case.bars["battery: bar"]
+    foot = case.bars["keyboard: bar hook 7"].bounding_box()
+    under = bar & Pos(foot.center().X, foot.center().Y, foot.min.Z - 5.0) * Box(foot.size.X, foot.size.Y, 10.0)
+    b = under.bounding_box()
+    assert b.size.Z == pytest.approx(0.84, abs=0.01) and under.volume == pytest.approx(b.size.Z * foot.size.X * foot.size.Y, rel=0.01)
+    assert b.min.Z == pytest.approx(case.spec.bars[2].snaps[0][2])
+
+
+def test_e480_cb_bar_holds_the_keyboard(case):
+    """The control board's bar as high as the case under the plate (user, Dec 23), lower only under the keyboard's middle cables,
+    with support there in its print."""
+    spec, bar = next(b for b in case.spec.bars if b.key == "control board: bar"), case.bars["control board: bar"]
+    assert bar.bounding_box().max.Z == pytest.approx(-KEYBOARD.floor) and len(spec.supports) == 1
+    tops = {x: (bar & Pos(x, -14.0, 0) * Box(0.2, 0.2, 20)).bounding_box().max.Z for x in (10.0, 20.0, 34.0, 50.0, 80.0, 112.0)}
+    assert tops.pop(34.0) == pytest.approx(-0.6) and all(z == pytest.approx(-KEYBOARD.floor, abs=1e-4) for z in tops.values())
+    common = bar & case.keyboard.keepout()
+    assert (common.volume if common else 0) < 1e-6
+
+
 def test_e480_hook_holes():
     """Each hole in a gap between two keys of its row: within 0.25 of what the user measured (Dec 23), from the side named."""
     right = {1: 29.5, 2: 39.0, 3: 53.2, 4: 67.6, 5: 86.6, 6: 129.6}
@@ -294,7 +342,7 @@ def test_e480_adapter_board_lips(case):
     front = Pos(b.center().X, b.min.Y, 0) * Box(b.size.X + 10.0, 20.0, 40.0)  # the board's front part only: fast
     body = case.body & front
     board = Compound([p for p in ab.shape().solids() if p.bounding_box().min.Y < b.min.Y + 8.0])
-    for lip in case.spec.fills:
+    for lip in case.spec.fills[:2]:  # after them the rest under hook 9
         k = lip.bounding_box()
         x = (max(k.min.X, b.min.X) + min(k.max.X, b.max.X)) / 2
         assert inside(case.body, (x, b.min.Y + 0.8, k.min.Z + 0.5)) and k.max.Y < b.min.Y + AB_SLIDE

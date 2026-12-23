@@ -35,6 +35,8 @@ class Dims:
     # the envelope's right wall 2.0 beside it (user, Dec 20: thicker); across it in the middle (the front and rear walls
     # alike, user Dec 20; till then against the rear)
     envelope_rounds: tuple[float, float] = (2.0, 0.5)  # the envelope's corners seen from above, its outer top and bottom edges rounded
+    envelope_rest: tuple[tuple[float, float, float, float], ...] = ()  # the envelope up to the case's level under the keyboard over these
+    # boxes (x0, y0, x1, y1 in K), where it has a wall there: the keyboard rests on it (the T420's; user, Dec 23, 2026)
     cable_slot: tuple[float, float] = (3.0, 1.5)  # the envelope's slot for the cell's cable (user, Dec 17, sketch "Battery": a U from the top
     # that stops short of the bottom, the envelope's wall joined under it; till Dec 17 a notch through all of it): its
     # width, its round bottom this far under the cable's exit. Where the cable leaves (Battery.cable_out): through the right

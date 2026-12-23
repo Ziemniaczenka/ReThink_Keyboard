@@ -30,7 +30,16 @@ pin's middle. The socket's arms bend along Y, not onto that flat. `clear`: how t
 same room at every place it could touch: in front of it with the keyboard pushed back, behind it where the keyboard ends, and
 at the arm's tip as the keyboard drops over it.
 
-Cells: Setup → The samples → The hook → Preview → Export. The last two run only when you run THIS file.
+BarHook: the same hook held by a bar (user, Dec 23, 2026: the holes over the battery's and the control board's bars), no snap
+fit. Its foot (`bar_foot`) lies inside the bar, a lip of the bar (`lip`) over it: the bar holds it down, the case holds it in
+the bar. bar_hook() the part, bar_room() its room in the bar:
+    from the front   a T-shaped slot open at the bar's front edge: the hook slides in before the bar goes in, the case's
+                     wall in front of the bar keeps it there. The bar's underside stays closed under it (it can't come
+                     down on the FFC cables under the bar: user)
+    from below       a pocket in the bar's underside, a slit for stem and arm; the case under it keeps it up (bar_rest())
+Printed lying on its other side (+X), its foot to the left (-X) of the stem: all three alike, not the same as Hook.
+
+Cells: Setup → The samples → The hook → The hook in a bar → Preview → Export. The last two run only when you run THIS file.
 """
 
 # %% Setup
@@ -46,7 +55,7 @@ from build123d import Align, Compound, Face, Part, Pos, Text, Wire, extrude  # n
 
 from rethink_case.case import BAR_GAP, BarSpec  # noqa: E402
 from rethink_case.clearance import KEYBOARD  # noqa: E402
-from rethink_case.keyboard import box  # noqa: E402
+from rethink_case.keyboard import Prism, box  # noqa: E402
 
 # %% The samples
 HANDLE_FRONT = 8.0  # the handle in front of the stem's front face (-u)
@@ -145,6 +154,61 @@ def hooks(places: dict[int, tuple[float, float]], opening: float, hook: Hook = H
             print_up=(1.0, 0.0, 0.0),
         ))  # fmt: skip
     return tuple(out)
+
+
+# %% The hook in a bar
+@dataclass(frozen=True)
+class BarHook(Hook):
+    bar_foot: tuple[float, float, float, float] = (4.0, 6.35, 3.0, 1.2)  # x; y in front of the arm's root, y behind it; z
+    lip: float = 1.2  # the bar over the foot (6 layers): what the keyboard pulls on
+    play: float = 0.05  # over the foot
+    side: float = 0.15  # beside the stem in its slit
+
+    def at(self, place: tuple[float, float], opening: float) -> tuple[float, float, float, float]:
+        """x of its right face (on the bed), y of the arm's root, z of the foot's underside and top, for a hole at `place`."""
+        top = -KEYBOARD.floor - self.lip - self.play
+        return place[0] + self.thick / 2, place[1] + opening - self.clear, top - self.bar_foot[3], top
+
+    def front(self, place: tuple[float, float], opening: float) -> float:
+        """y of its foot's front end."""
+        return self.at(place, opening)[1] - self.bar_foot[1]
+
+
+BAR_HOOK = BarHook()
+
+
+def bar_hook(n: int, bay: str, place: tuple[float, float], opening: float, hook: BarHook = BAR_HOOK) -> BarSpec:
+    """The hook for hole n, held by the bar of `bay`."""
+    x, rear, z0, z1 = hook.at(place, opening)
+    w, ahead, behind, _ = hook.bar_foot
+    top = hook.floor + hook.arm
+    foot = box("foot", x - w, rear - ahead, x, rear + behind, z0, z1)
+    return BarSpec(
+        bay,
+        name=f"keyboard: bar hook {n}",
+        blocks=(foot, box("stem", x - hook.thick, rear - hook.stem, x, rear, z1 - 0.1, top), box("arm", x - hook.thick, rear - 0.1, x, rear + hook.reach, hook.floor, top)),
+        pocket=(foot,),  # inside the bar's own: nothing more
+        print_up=(-1.0, 0.0, 0.0),
+    )
+
+
+def bar_room(place: tuple[float, float], opening: float, front: float | None = None, hook: BarHook = BAR_HOOK) -> tuple:
+    """What the bar loses for the hook: `front` (y): from the bar's front edge there; None: from below."""
+    x, rear, z0, z1 = hook.at(place, opening)
+    (w, ahead, behind, _), g, s, up = hook.bar_foot, BAR_GAP, hook.side, z1 + hook.play
+    if front is not None:
+        y0, slit0, slit1, low = front - 1.0, front - 1.0, rear + g, z0 - 0.15  # its ceiling as the bar prints: a bridge
+    else:
+        y0, slit0, slit1, low = rear - ahead - g, rear - hook.stem - g, rear + hook.reach + g, z0 - 10.0
+    return (box("the hook's foot", x - w - g, y0, x + s, rear + behind + g, low, up), box("the hook's stem", x - hook.thick - s, slit0, x + s, slit1, up - 0.1, 1.0))
+
+
+def bar_rest(place: tuple[float, float], opening: float, floor: float, right: float, hook: BarHook = BAR_HOOK) -> Prism:
+    """The case under a hook that went into its bar from below: up from the bar's pocket's floor (`floor`) to the foot, not
+    past x `right` (another room starts there)."""
+    x, rear, z0, _ = hook.at(place, opening)
+    w, ahead, behind, _ = hook.bar_foot
+    return box("rest under the hook", x - w + BAR_GAP, rear - ahead + BAR_GAP, min(x - BAR_GAP, right), rear + behind - BAR_GAP, floor - 0.1, z0 - 0.05)
 
 
 # %% Preview

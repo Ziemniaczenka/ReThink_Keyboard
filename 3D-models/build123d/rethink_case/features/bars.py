@@ -52,7 +52,8 @@ def _bounds(ab, at) -> float:
     return (at * ab.board).bounding_box().min.Y - BOARD.side
 
 
-def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: float, deep: tuple[float, float], tunnel: tuple[float, float]) -> BarSpec:
+def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: float, deep: tuple[float, float], tunnel: tuple[float, float],
+                      level: float | None = None, forward: tuple[float, float, float, float] | None = None) -> BarSpec:
     """In front of the CB (user, Dec 10: a flat rectangle of dims.bar, printed on its top face, dims.cb_bar_depth deep): its
     underside BAR_GAP over the board's top, a rib along the board's front edge (dims.stop_rib wide, as deep as the board,
     deeper where the board's room is: it can't slide out), a keel under the plate in front of it (dims.keel: stiffer),
@@ -65,7 +66,11 @@ def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: fl
     the pit in front of its right end; over the tunnel the keel only; the sockets in the case. (Dec 17 till 18
     its front left corner was cut away round the battery bar's right end: user, Dec 18, not cut.) A cutout under its top skin for the FFC cables, through the rib: it
     bridges them. The case open over it up to the keyboard's rear strip; it lifts from the empty way in front of
-    it (the finger room), and past the board's right end from a pit in front of it (user, Dec 11)."""
+    it (the finger room), and past the board's right end from a pit in front of it (user, Dec 11).
+    level (z): its plate goes on up to there, as high as the case under a flat keyboard, which rests on it (user, Dec 23: the
+    E480's); lower as before only under the keyboard's cables, supported there in its print. forward (x0, y, x1, xf):
+    its right end from x0 to x1 reaches forward to y, all of it down to the way's floor, its right pin there too (for a
+    hook held in it: features/hooks.py, bar_hook()); the pit in front of it starts at xf."""
     b, room = _placed(bay, bay.part.board), _placed(bay, bay.part.keepout(pockets=False))
     base = b.max.Z + BAR_GAP
     top = base + (dims.cb_bar or dims.bar)
@@ -73,7 +78,7 @@ def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: fl
     front = back - dims.cb_bar_depth
     strip, _ = _rear_strip(kb)  # the case's top there
     (lx, left_y), rx = left, room.max.X + dims.socket_clear + dims.socket_half
-    x0, x1 = lx - dims.pin_tab, rx + dims.pin_tab
+    x0, x1 = lx - dims.pin_tab, forward[2] if forward else rx + dims.pin_tab
     tip = b.min.Y + dims.hook_lip
     # the left one to the small parts; the right one from 0.4 right of the last header column (x 125.0; user, Dec 11:
     # wider, R5 under the column is further in than dims.hook_lip), over the mounting hole's pad
@@ -101,11 +106,27 @@ def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: fl
         box("keel: on the deeper floor", t1 + BAR_GAP, ky0, ux1, back, floor + BAR_GAP, base + 0.01),
         box("keel: on the way's floor", ux1 - 0.01, ky0, rx1, back, floor_at((d1 + rx1) / 2), base + 0.01),
     )
+    plate_top, low, enforcers = top, (), ()
+    if level is not None:
+        plate_top = level
+        under_cables = kb.keepout() & Pos((x0 + x1) / 2, (front + back) / 2, (top + level) / 2) * Box(x1 - x0, back - front, level - top - 0.02)
+        if under_cables is not None and under_cables.volume > 1e-6:
+            c = under_cables.bounding_box()
+            ca, cb = c.min.X - KEYBOARD.side, c.max.X + KEYBOARD.side
+            low = (box("under the keyboard's cables", ca, front - 1.0, cb, back + 1.0, top, level + 1.0),)
+            enforcers = (box("under the keyboard's cables: support", ca, front, cb, back, top - 0.5, level),)
+    right_z, right_end, right_over = base, (), ()
+    pit = (room.max.X - dims.finger_under, front)
+    if forward:
+        fx, fy, _, xf = forward
+        right_z, pit, r = floor_at((d1 + rx1) / 2), (xf, fy), dims.bar_round
+        right_end = (filleted("keel: its right end", ((fx, fy), (x1, fy), (x1, back), (fx, back)), right_z, plate_top, (r, r, r, 0.0)),)
+        right_over = (_open_over(dims, "over its right end", fx, fy, x1, back, plate_top, strip),)
     return BarSpec(
         bay.name,
         name="control board: bar",
         blocks=(
-            _with_hooks(dims, "plate", x0, front, x1, back, base, top, hooks, "rear", within=(room.min.X, room.max.X)),
+            _with_hooks(dims, "plate", x0, front, x1, back, base, plate_top, hooks, "rear", within=(room.min.X, room.max.X)),
             # as long as the board: its pocket (BAR_GAP bigger) inside the board's room (user, Dec 13: as long as the
             # room, it cut 0.1 into the room's end walls)
             # from the block over the flat bay on (user, Dec 18: their square ends stood out of the plate's round corners)
@@ -114,19 +135,22 @@ def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: fl
             box("rib", t0 - BAR_GAP - 0.01, back - dims.stop_rib, rx1, back, b.min.Z, base),
             box("keel", t0 - BAR_GAP - 0.01, ky0, rx1, ky1, base - dims.keel, base + 0.01),
             *floors,
+            *right_end,
         ),
         cuts=(
             # through the rib; as wide as the tunnel under it and BAR_GAP more, as the blocks beside it end (user, Dec 18:
             # it was the CB's sockets' way, x 48.6..75.2, the blocks' ends 48.4 and 75.3: slivers)
             box("FFC cables", t0 - BAR_GAP, front - 1.0, t1 + BAR_GAP, back + 1.0, floor - 1.0, top - dims.bar_skin),
+            *low,
         ),
-        snaps=((lx, left_y, post_z), (rx, (front + back) / 2, base)),  # the right one on the plate (the pit beside it)
+        supports=enforcers,
+        snaps=((lx, left_y, post_z), (rx, (front + back) / 2, right_z)),  # the right one on the plate (the pit beside it)
         # past the CB's way in front of it, the case stood up to the keyboard in front of its right end (user,
         # Dec 11: no finger room there): a pit, from under its underside up into the keyboard's room. dims.finger_under under
         # the bar, its left end as far into the CB's way, its right end short of the bar's round corner: its walls
         # cross the bar's edge and the way's straight (user, Dec 11: no slivers from the corners' rounds)
-        pry=(rounded("right finger", room.max.X - dims.finger_under, front - 5.0, x1 - dims.bar_round - 0.5, front + dims.finger_under, base - 1.5, strip + 0.1, dims.finger_round),),
-        over=(_open_over(dims, "over the bar", x0, front, x1, back, top, strip),),
+        pry=(rounded("right finger", pit[0], pit[1] - 5.0, x1 - dims.bar_round - 0.5, pit[1] + dims.finger_under, right_z - 1.5, strip + 0.1, dims.finger_round),),
+        over=(_open_over(dims, "over the bar", x0, front, x1, back, plate_top, strip), *right_over),
         snap=dims.bar_snap,
         socket="case",
         print_up=(0.0, 0.0, -1.0),
