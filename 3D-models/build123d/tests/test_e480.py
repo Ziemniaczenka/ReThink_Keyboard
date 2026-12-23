@@ -236,10 +236,10 @@ def test_e480_adapter_board_lips(case):
     body = case.body & front
     board = Compound([p for p in ab.shape().solids() if p.bounding_box().min.Y < b.min.Y + 8.0])
     for lip in case.spec.fills:
-        xs, ys = [x for x, _ in lip.points], [y for _, y in lip.points]
-        x = (max(min(xs), b.min.X) + min(max(xs), b.max.X)) / 2
-        assert inside(case.body, (x, b.min.Y + 0.8, lip.z0 + 0.5)) and max(ys) < b.min.Y + AB_SLIDE
-        for up in (0.0, 2.0):  # slid back, then lifted past it
+        k = lip.bounding_box()
+        x = (max(k.min.X, b.min.X) + min(k.max.X, b.max.X)) / 2
+        assert inside(case.body, (x, b.min.Y + 0.8, k.min.Z + 0.5)) and k.max.Y < b.min.Y + AB_SLIDE
+        for up in (0.0, 2.0, 4.0):  # slid back, then lifted past it (3 high: up to the keyboard's room)
             common = Pos(0, AB_SLIDE, up) * board & body
             assert (common.volume if common else 0) < 1e-3
 
@@ -310,3 +310,64 @@ def test_e480_front_corners(case):
         near = [f for f in case.body.faces().filter_by(GeomType.PLANE) if f.area < 1.0 and abs(f.normal_at().Z) < 0.1
                 and (f.center() - Vector(sx * 142.9, y, 3.0)).length < 1.0]  # fmt: skip
         assert not near
+
+
+def test_e480_adapter_board_front_plain(case):
+    """Round the adapter board's front edge only level faces and walls along X or Y (user, Dec 23: they followed its parts'
+    outline), but for the corners' rounds."""
+    from rethink_case.features.under_plate import AB_CORNER
+
+    ab = next(b for b in case.spec.bays if b.name == "adapter board")
+    b = (ab.at * ab.part.board).bounding_box()
+    window = Pos(b.center().X, b.min.Y + AB_CORNER / 2 - 1.5, -3.0) * Box(b.size.X + 0.2, AB_CORNER, 4.7)
+    walls = [f for f in (case.cut & window).faces() if f.geom_type != GeomType.PLANE or max(abs(v) for v in tuple(f.normal_at())) < 1 - 1e-6]
+    assert not walls
+
+
+def test_e480_battery_cable_way(case):
+    """A cable that leaves its cell under the battery's bar (the 503450's) comes up through the bar's cut corner into the flat
+    bay and on to its channel (user, Dec 23): 2.4 of room all along."""
+    from rethink_case.cases.e480_case import envelope_for
+    from rethink_case.parts.battery import POUCH_503450
+
+    solids = {"case": case.body, "envelope": envelope_for(POUCH_503450), "bar": case.bars["battery: bar"], "CB's bar": case.bars["control board: bar"]}
+    way = {
+        "out of the envelope": Pos(-0.85, -19.5, -2.2) * Box(2.4, 5.0, 2.4),
+        "into the flat bay": Pos(2.7, -21.0, -2.2) * Box(9.4, 2.4, 2.4),
+        "back": Pos(5.1, -15.5, -2.2) * Box(4.6, 11.6, 2.4),
+        "its channel": Pos(5.1, 1.0, -0.5) * Box(4.0, 20.0, 2.4),
+    }
+    assert not overlaps(way, solids)
+    assert inside(solids["bar"], (-6.0, -19.5, -2.0))  # beside it the bar still holds the envelope
+
+
+def test_e480_rounds(case):
+    """The convex corners inside (corners.py): one face each, no new small face, none at the CB's rear lips or a socket."""
+    from rethink_case.checks import small_faces
+
+    cut, rounded = case.cut, case.rounded
+    more = len(rounded.faces()) - len(cut.faces())
+    arcs = [sum(f.geom_type == GeomType.CYLINDER for f in s.faces()) for s in (cut, rounded)]
+    assert more == arcs[1] - arcs[0] >= 18
+    assert len(small_faces(rounded)) <= len(small_faces(cut))
+    assert 0 < cut.volume - rounded.volume < 200.0
+    lips = Pos(55.0, 16.5, 0) * Box(100.0, 3.5, 30.0)
+    assert (cut & lips).volume == pytest.approx((rounded & lips).volume, abs=1e-6)
+
+
+def test_corner_rounds_only_clean():
+    """A block's four corners on a floor: the biggest radius that fits, two on a narrow wall never meeting; sharp where the
+    round would end on a ledge of its own, or in a corner lower than LOWEST."""
+    from rethink_case.corners import corner_rounds
+
+    floor = Pos(0, 0, -1) * Box(40, 40, 2)
+
+    def radii(*blocks):
+        shape = floor + [Pos(0, 0, (z0 + z1) / 2) * Box(x, y, z1 - z0) for x, y, z0, z1 in blocks]
+        return [r for *_, r, _ in corner_rounds(shape, (2.0, 1.0, 0.5), lambda p, z0, z1: abs(p.X) > 15)]
+
+    assert radii((10, 10, 0, 4)) == [2.0] * 4
+    assert radii((3, 10, 0, 4)) == [1.0] * 4  # 2.0 twice: more than its 3
+    assert radii((1.9, 10, 0, 4)) == [0.5] * 4
+    assert radii((10, 10, 0, 0.8)) == []
+    assert radii((10, 10, 0, 4), (10.2, 10.2, 0, 2)) == []  # each would end on the 0.1 step between them

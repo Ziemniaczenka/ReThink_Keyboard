@@ -230,7 +230,8 @@ def e480() -> Keyboard:
     return Keyboard(E480)
 
 
-# %% Preview: the keyboard, its pocket (see-through), the inserts
+# %% Preview
+# Preview: the keyboard, its pocket (see-through), the inserts
 if __name__ == "__main__":
     from ocp_vscode import show
 
@@ -238,7 +239,8 @@ if __name__ == "__main__":
     body, pocket = kb.body(), kb.keepout()
     show(body, pocket, *kb.inserts(), names=["E480", "pocket", "insert 1", "insert 2"], alphas=[1, 0.25, 1, 1])
 
-# %% Check: size, the pocket, what's left of the case in the side notches and under the island
+# %% Check
+# Check: size, the pocket, what's left of the case in the side notches and under the island
 if __name__ == "__main__":
     from dataclasses import replace
 
@@ -258,7 +260,8 @@ if __name__ == "__main__":
         b = hook.bounding_box() if hook.volume > 1e-6 else None
         print(f"{side} side's hook: {hook.volume:.2f} mm3" + (f", y {b.min.Y:.2f}..{b.max.Y:.2f}, z {b.min.Z:.2f}..{b.max.Z:.2f}" if b else ""))
 
-# %% Fit gauge: export into 3D-models/tests/E480 (STEP and 3MF), print flat as it lies; and its island alone (a quick print)
+# %% Fit gauge
+# Fit gauge: export into 3D-models/tests/E480 (STEP and 3MF), print flat as it lies; and its island alone (a quick print)
 if __name__ == "__main__":
     from build123d import Align, Box, Pos
     from cad_tools import export
@@ -276,7 +279,8 @@ if __name__ == "__main__":
         export(gauge, TESTS / "E480" / "E480_fit_gauge", formats=("step", "3mf"))
         export(island, TESTS / "E480" / "E480_fit_gauge_island", formats=("step", "3mf"))
 
-# %% The way in: the keyboard at each stage over the fit gauge
+# %% The way in
+# The way in: the keyboard at each stage over the fit gauge
 if __name__ == "__main__":
     import math
 

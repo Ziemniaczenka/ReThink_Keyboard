@@ -86,7 +86,8 @@ def sample_plate(samples=SAMPLES) -> Compound:
     return Compound(children=out)
 
 
-# %% Preview: the samples as they print
+# %% Preview
+# Preview: the samples as they print
 if __name__ == "__main__":
     from ocp_vscode import show
 
@@ -95,7 +96,8 @@ if __name__ == "__main__":
     for s in SAMPLES + TALL:
         print(f"{s.mark}: thick {s.thick}, floor {s.floor}, arm {s.arm}, reach {s.reach}, stem {s.stem}; hook {s.stem + s.reach:.1f} long, {s.floor + s.arm:.1f} high")
 
-# %% Export into 3D-models/tests/E480 (STEP and 3MF): print flat as they lie
+# %% Export
+# Export into 3D-models/tests/E480 (STEP and 3MF): print flat as they lie
 if __name__ == "__main__":
     from cad_tools import export
 

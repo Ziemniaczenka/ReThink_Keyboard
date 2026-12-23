@@ -4,7 +4,8 @@ the battery under the plate itself. What differs from the T420's (bars.py, batte
     rear_bar()  one bar for the battery and the adapter board (AB): the AB's rear edge is just in front of the battery's
                 way in, so the bar over that way hooks over the AB's rear edge too (the T420 has a bar for each)
     lips()      the case's lips over the AB's front edge, at its two ends (the cables go in between them): the AB goes in
-                straight down and slides AB_SLIDE forward under them; the bar then keeps it there
+                straight down and slides AB_SLIDE forward under them; the bar then keeps it there. Plain blocks, and
+                ab_front()'s rooms round them plain boxes (user, Dec 23: they followed the parts' outline)
     channels()  the CB's cables' run: under the bar (user, Dec 22: they climbed onto it, a sharp bend right behind the
                 AB's sockets), from the AB's rear sockets to the right, one floor from the AB's room to the CB's, under
                 the CB's bar into its sockets (their path: ffc.py); the flat bay and the battery cable's channel as the
@@ -23,7 +24,8 @@ from rethink_case.keyboard import Prism, box, rounded
 from rethink_case.moves import Slide
 
 AB_SLIDE = 1.3  # the AB's last move in: forward, from behind its lips (LIP and 0.15)
-LIP = (1.0, 1.5)  # the lips: over the board's front edge, thick
+LIP = 1.0  # the lips: this far over the board's front edge
+AB_CORNER = 7.0  # its front corners' rooms: this far back from its front edge (its corners are round, about 4)
 BAR_UNDER = 0.3  # the bar's top this far under the keyboard's plate's room: 3.1 thick (1.8 while the cables lay on it)
 SKIRT_SHORT = 10.0  # the skirt ends this far left of the hole's right end: the 503450's cable leaves its envelope's front there
 FFC_WIDTH = {"6": 3.5, "34": 17.5}  # the CB's cables (0.5 pitch, one more than the pins)
@@ -50,7 +52,8 @@ def rear_bar(dims: Dims, kb, battery, home: tuple[float, ...], ab) -> BarSpec:
     its FFC sockets, a rib behind that edge on the left (it can't slide back). The CB's cables go under it: straight out
     of the AB's sockets into a cutout in its underside (FFC_OVER over them), where they fold to the right; the rest of
     the way they run under its underside. A skirt along the envelope down to the hole's floor (the envelope can't slide
-    out), short of the hole's right end (the 503450's cable). An M pin at each end: the left one beside the hole, the
+    out), short of the hole's right end (the 503450's cable). Its +X+Y corner cut away as the T420's (dims.battery_bar_corner;
+    user, Dec 23): a cable that leaves its envelope's front comes up there into the flat bay. An M pin at each end: the left one beside the hole, the
     right one on a tab in front of the cables; a finger cutout beside each."""
     x0, y0, x1, _, z0, _ = home
     b = _placed(ab, ab.part.board)
@@ -72,7 +75,7 @@ def rear_bar(dims: Dims, kb, battery, home: tuple[float, ...], ab) -> BarSpec:
         battery.name,
         name="battery: bar",
         blocks=(
-            _with_hooks(dims, "plate", left, front, right, back, base, top, hooks, "front"),
+            _with_hooks(dims, "plate", left, front, right, back, base, top, hooks, "front", corner_cut=dims.battery_bar_corner),
             rounded("tab", *tab, right, front + 3.0, base, top, dims.bar_round),
             box("rib: left of the cables", left + dims.bar_round, front, c0 - 1.0, front + dims.stop_rib, b.min.Z, base + 0.01),
             box("skirt", x0 + BAR_GAP, back - dims.skirt, x1 - SKIRT_SHORT, back, z0, base + 0.01),
@@ -94,16 +97,38 @@ def rear_bar(dims: Dims, kb, battery, home: tuple[float, ...], ab) -> BarSpec:
     )
 
 
-def lips(ab) -> tuple[Prism, ...]:
-    """The lips over the AB's front edge, in K: at its left end (up to 0.6 before the 40-pin socket), at its right end
-    (right of the FFC guide). BOARD's gap over the board, into the front wall by 0.5."""
-    b = _placed(ab, ab.part.board)
+def ab_opening(ab) -> tuple[float, float]:
+    """x0, x1 of the opening between the lips in K: from 1.5 left of the 40-pin socket to 1.0 right of the FFC guide."""
     socket = min(_placed(ab, c.shape).min.X for c in ab.part.components if c.label.startswith("FH52-40S"))
     guide = max(_placed(ab, c.shape).max.X for c in ab.part.components if c.label.startswith("FfcGuide"))
-    over, thick = LIP
-    y0, y1, z0 = b.min.Y - BOARD.side - 0.5, b.min.Y + over, b.max.Z + BOARD.ceiling
-    return tuple(box(f"lip over the adapter board, {side}", xa, y0, xb, y1, z0, z0 + thick)
-                 for side, xa, xb in (("left", b.min.X - BOARD.side - 0.5, socket - 1.5), ("right", guide + 1.0, b.max.X + BOARD.side + 0.5)))  # fmt: skip
+    return socket - 1.5, guide + 1.0
+
+
+def lips(kb, ab) -> tuple:
+    """The lips over the AB's front edge, in K: two plain blocks (solids), left and right of ab_opening(), from BOARD's gap
+    over the board up to the keyboard's room (its floor steps down over the right one), into the front wall by 0.5 and the
+    side walls by 0.1."""
+    b, (x0, x1) = _placed(ab, ab.part.board), ab_opening(ab)
+    y0, y1, z0, out = b.min.Y - BOARD.side - 0.5, b.min.Y + LIP, b.max.Z + BOARD.ceiling, BOARD.side + 0.1
+    room = kb.keepout()
+    return tuple(_extruded(box("lip over the adapter board", xa, y0, xb, y1, z0, 1.0)) - room for xa, xb in ((b.min.X - out, x0), (x1, b.max.X + out)))
+
+
+def ab_front(kb, ab, front: float) -> tuple[tuple[str, Prism], ...]:
+    """The rooms round the AB's front edge, in K: plain boxes instead of what its parts' outline leaves there (user, Dec 23).
+    The board's front corners square; over them, behind the lips, one straight edge from side wall to side wall; between the
+    lips the keyboard's cables' room, to `front` (y); under it the FFC guide's room: its right wall, the cables' room's and
+    the right lip's end in one plane."""
+    (x0, x1), (plate, _), into = ab_opening(ab), _rear_strip(kb), 0.1
+    b, s = _placed(ab, ab.part.board), _placed(ab, ab.part.keepout(pockets=False))
+    g = (ab.at * ab.part.pockets()["FFC guide"]).bounding_box()
+    lip, back, over = b.min.Y + LIP, b.min.Y + AB_CORNER, b.max.Z + BOARD.ceiling
+    return (
+        ("the adapter board's front corners", box("the adapter board's front corners", s.min.X, b.min.Y - BOARD.side, s.max.X, back, s.min.Z, over)),
+        ("behind the lips", box("behind the lips", s.min.X, lip, s.max.X, back, over - 0.1, plate + into)),
+        ("the keyboard's cables' turns", box("the keyboard's cables' turns", x0, front, x1, lip + 0.1, b.max.Z, plate + into)),
+        ("the FFC guide", box("the FFC guide", g.min.X, g.min.Y, x1, g.max.Y + AB_SLIDE, g.min.Z, b.max.Z + 0.1)),
+    )
 
 
 def channels(dims: Dims, kb, cb, ab, battery, bar: BarSpec, up, front: float) -> tuple[tuple[str, Prism], ...]:
@@ -134,6 +159,4 @@ def channels(dims: Dims, kb, cb, ab, battery, bar: BarSpec, up, front: float) ->
     cable = box("battery cable", hx1 - 0.3, c.min.Y, c.min.X + 1.5, rear, low, high)
     r = dims.cable_edge
     edge = _extruded(box("edge", hx1 - 0.1, c.min.Y, hx1 + r, rear, low - r, low)) - Pos(hx1 + r, (c.min.Y + rear) / 2, low - r) * Cylinder(r, rear - c.min.Y + 2.0, rotation=(90, 0, 0))
-    sockets = [_placed(ab, s.shape) for s in ab.part.components if s.label.startswith(("FH52-40S", "XF3M_1__1415"))]
-    loop = box("the keyboard's cables' turns", min(s.min.X for s in sockets) - 1.0, front, max(s.max.X for s in sockets) + 1.0, a.min.Y + 1.0, a.max.Z, into)
-    return (("flat bay", flat), ("FFC cables' run", ffc), ("battery cable", cable), ("battery cable: its floor's edge", edge), ("the keyboard's cables' turns", loop), ("the adapter board's rear edge", behind))
+    return (("flat bay", flat), ("FFC cables' run", ffc), ("battery cable", cable), ("battery cable: its floor's edge", edge), ("the adapter board's rear edge", behind), *ab_front(kb, ab, front))

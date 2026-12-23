@@ -133,7 +133,8 @@ LEG_AXIS = 6.0  # the T420's 12: the folding legs forward, the rear strips behin
 LEGS = Legs(STRIP, FOLDING_LEG, front=(-119.0, 0.0, 119.0), rear=((-119.0, 14.0), (119.0, 14.0)),
             folding=((-137.2, LEG_AXIS), (137.2, LEG_AXIS)))  # the rear strips along X again, as far back as the T420's, between
 # the USB-C's room (1.7 of floor under it, a strip's slot is 2.9 deep) and the case's side; their inner ends under the CB  # fmt: skip
-WALLS = Walls(front=18.55, rear=1.65, floor=1.6, edge=1.0)  # the T420's
+WALLS = Walls(front=18.55, rear=1.65, floor=1.6, edge=1.0, corners=(2.0, 1.0, 0.5))  # the T420's; the convex corners inside rounded
+# where that comes out clean (corners.py; user, Dec 23)
 PROFILE = dict(front_corner=CORNER, palm=1.2, front=-4.2, steep=80.0, ease=10.0, chamfer=1.0, round=0.5, edge=1.0)  # the T420's but: the palm
 # rest 1.2 under the top (0.3 over the plate's top): 1.3 of lip over the tabs' room; the front edge as thick as the T420's
 LOGO_BOTTOM = Logo(-1.1, -67.2, 121.0, up=(1.0, 1.0, 0.0))  # the T420's
@@ -174,8 +175,9 @@ def e480_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     cuts = under_plate.channels(DIMS, kb, cb_bay, ab_bay, battery_bay, battery_bar, up, FRONT - KEYBOARD.side) + envelope_hold(DIMS, kb, home, up)
     profile = front_profile(kb, 1.0, steps=((0.0, 0.5), (0.5, 0.0), CORNER), **PROFILE) if PROFILE else None
     flat = tuple(Frames.printed_on(0.0, on).print_up)
+    rear_lips = box("the control board's rear lips", room.min.X, board.max.Y - 4.0, room.max.X, room.max.Y, bottom, kb.spec.lip_top)  # small: not rounded
     return Case(CaseSpec("ThinkPad E480 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, LEGS, profile,
-                         logo=LOGO_BOTTOM, pin_up=flat, fills=under_plate.lips(ab_bay)))  # fmt: skip
+                         logo=LOGO_BOTTOM, pin_up=flat, sharp=(rear_lips,), fills=under_plate.lips(kb, ab_bay)))  # fmt: skip
 
 
 def envelope_for(cell: Battery):

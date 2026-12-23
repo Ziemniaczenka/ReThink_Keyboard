@@ -30,13 +30,14 @@ def _rear_strip(kb) -> tuple[float, float]:
 
 
 def _with_hooks(dims: Dims, name: str, x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, hooks, edge: str,
-                within: tuple[float, float] | None = None) -> Prism:
+                within: tuple[float, float] | None = None, corner_cut: tuple[float, float] | None = None) -> Prism:
     """A bar's plate seen from above: the rectangle x0..x1, y0..y1 with trapezoid hooks on its `edge` ("front":
     y0, reaching -Y; "rear": y1, reaching +Y), its corners rounded (dims.bar_round, the hooks' dims.hook_round). Each hook
     (a, b, tip): a..b at its tip, at y `tip`, its sides at 45° down to the edge (user, Dec 10). `within` (x0, x1):
     the room the hooks reach into (the board's): a hook's side, with the round at its root and its pocket's
     BAR_GAP, ends inside it, the hook that much narrower (user, Dec 18: the CB bar's right hook's root round, x
-    134.95..135.31, cut a small round into the case's wall past the room's end, x 135.1)."""
+    134.95..135.31, cut a small round into the case's wall past the room's end, x 135.1). `corner_cut` (along X, along Y):
+    with hooks in front, the plate's right rear corner cut away that much (Dims.battery_bar_corner)."""
     if within is not None:
         m = dims.hook_round + BAR_GAP  # the root's round reaches dims.hook_round tan 22.5° along the edge, its pocket BAR_GAP more
         hooks = tuple((max(a, within[0] + m + abs(tip - (y1 if edge == "rear" else y0))), min(b, within[1] - m - abs(tip - (y1 if edge == "rear" else y0))), tip) for a, b, tip in hooks)
@@ -47,8 +48,10 @@ def _with_hooks(dims: Dims, name: str, x0: float, y0: float, x1: float, y1: floa
             d = y0 - tip
             pts += [(a - d, y0), (a, tip), (b, tip), (b + d, y0)]
             radii += [dims.hook_round] * 4
-        pts += [(x1, y0), (x1, y1), (x0, y1)]
-        radii += [dims.bar_round] * 3
+        cx, cy = corner_cut or (0.0, 0.0)
+        rear = [(x1, y1 - cy), (x1 - cx, y1 - cy), (x1 - cx, y1)] if corner_cut else [(x1, y1)]
+        pts += [(x1, y0), *rear, (x0, y1)]
+        radii += [dims.bar_round] * (2 + len(rear))
     else:
         pts, radii = [(x0, y0), (x1, y0), (x1, y1)], [dims.bar_round] * 3
         corner = True  # the plate's left rear corner: its own, or a hook's side starts there

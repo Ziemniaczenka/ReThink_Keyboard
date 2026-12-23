@@ -82,7 +82,8 @@ def spacing_bar(insert: HeatSetInsert = SPACING_INSERT, spacing: float = SPACING
     return Part((bar - extrude(mark, amount=-MARK[1])).clean().wrapped)
 
 
-# %% Preview: the coupon and the spacing bar
+# %% Preview
+# Preview: the coupon and the spacing bar
 if __name__ == "__main__":
     from ocp_vscode import show
 
@@ -94,7 +95,8 @@ if __name__ == "__main__":
     print(f"spacing bar: {bb.size.X:.1f} x {bb.size.Y:.1f} x {bb.size.Z:.2f}, {bar.volume / 1000:.1f} cm3, valid {bar.is_valid}")
     show(part, Pos(part.bounding_box().center().X, -15, 0) * bar, names=["insert coupon", "spacing bar"])
 
-# %% Export into 3D-models/tests/E480 (STEP and 3MF): print as it lies
+# %% Export
+# Export into 3D-models/tests/E480 (STEP and 3MF): print as it lies
 if __name__ == "__main__":
     from cad_tools import export
 

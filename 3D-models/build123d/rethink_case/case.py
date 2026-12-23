@@ -87,6 +87,8 @@ class Walls:
     # FFC tunnel; 0: none)
     rim: float = 0.0  # the convex level edges inside where a floor drops down a wall rounded by this, or half of it
     # (Case.rounded; user, Dec 13: not a ceiling's, not where something fits; 0: none)
+    corners: tuple[float, ...] = ()  # instead of both: the convex vertical corners inside, the biggest of these radii that
+    # comes out clean (corners.py; user, Dec 23, the E480); (): none
 
 
 @dataclass(frozen=True, eq=False)
@@ -406,7 +408,7 @@ class CaseSpec:
     # default: this one): the flat case's, so a bar is the same at every angle, only its sockets turn (user, Dec 13)
     sharp: tuple[Prism, ...] = ()  # places (in K) where the edges stay sharp: no corner or rim round in them (user,
     # Dec 16: a ledge's round not wanted)
-    fills: tuple[Prism, ...] = ()  # case put back after everything is cut (in K): lips over a board's edge (the E480's AB)
+    fills: tuple = ()  # Prisms or solids: case put back after everything is cut (in K): lips over a board's edge (the E480's AB)
 
 
 @dataclass
@@ -645,7 +647,7 @@ class Case:
         one smaller, if the rim's is). Each kind cut at once (OCCT's fillet doesn't manage this many on one body);
         where OCCT's checks find a fault, the pieces there stay out (else noted, all left out)."""
         r, rim = self.walls.round, self.walls.rim
-        if not r and not rim:
+        if not r and not rim and not self.walls.corners:
             return self.cut
         from snapshroom import SnapSocket
 
@@ -673,6 +675,19 @@ class Case:
                 tools = kept
             notes.append(f"the {what} inside failed, left out")
             return shape
+
+        if self.walls.corners:  # only the clean ones (corners.py), none where something fits: sockets, panels, the switch's slider
+            from rethink_case.corners import corner_rounds
+
+            fits = blocks + [_solid(b).bounding_box() for bar in self.spec.bars if not bar.lifts and bar.name.split(": ")[-1] != "envelope" for b in bar.blocks]
+            fits += [f.bounding_box() for f in self.keyboard.fills()]
+
+            def skip(p: Vector, z0: float, z1: float) -> bool:
+                if z1 > self.top - 0.01 or z0 < self.bottom_z(p.X, p.Y) + 0.05 or outline.distance_to(p) < 0.6:
+                    return True
+                return any(k.min.X - 0.5 < p.X < k.max.X + 0.5 and k.min.Y - 0.5 < p.Y < k.max.Y + 0.5 and k.min.Z - 0.5 < z1 and z0 < k.max.Z + 0.5 for k in fits)
+
+            return cut(self.cut, [piece for *_, piece in corner_rounds(self.cut, self.walls.corners, skip)], "rounds of the corners", self.notes)
 
         caps = {}  # a corner (_corner_rounds' made) -> its round no bigger: the rim's that turns up into it
         for _ in range(3):
