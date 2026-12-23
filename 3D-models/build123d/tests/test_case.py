@@ -1233,6 +1233,55 @@ def test_t420_adapter_board_ceiling(case):
         assert case.body.is_inside(Vector(x, k.min.Y - 0.1, k.max.Z - 0.1)), x
 
 
+def test_t420_adapter_board_lips(case):
+    """User, Dec 23, 2026: the lips over the AB's front edge one with the front wall and the floor in front of the board: they
+    ended 0.65 short of the wall, nothing under that gap."""
+    ab = next(b for b in case.spec.bays if b.name == "adapter board")
+    b = (ab.at * ab.part.board).bounding_box()
+    for x in (6.0, 12.0, 77.0, 82.0) if case.body.is_inside(Vector(12.0, b.min.Y + 0.5, -1.5)) else (6.0, 77.0, 82.0):
+        for y in (b.min.Y - 1.2, b.min.Y - 0.9, b.min.Y - 0.5, b.min.Y - 0.2):
+            assert all(case.body.is_inside(Vector(x, y, z)) for z in (-4.0, -3.05, -2.95, -2.0, -0.2)), (x, y)
+        assert case.body.is_inside(Vector(x, b.min.Y + 0.9, -2.0)) and not case.body.is_inside(Vector(x, b.min.Y + 0.9, -3.0)), x
+
+
+def test_t420_front_lip(case):
+    """User, Dec 23, 2026: a second lip hides the plate's front edge, HIDE over it, 0.3 over the plate; open over the tabs (they reach
+    further forward than the keyboard is pushed back) and at the TrackPoint buttons; its underside slopes up to its edge: no
+    supports, nothing sags onto the plate. The case's corner
+    left of the arrows R2.5: the plate's own round there met it."""
+    from rethink_case.keyboards.t420_keyboard import HIDE, INNER, LIP_RISE, NOTCH, TABS
+
+    assert 0.7 < HIDE < 1.0 and INNER >= 2.0
+    assert LIP_RISE / (HIDE + 0.15) > math.tan(math.radians(30.0))
+    body = case.body
+    for x, plate in ((-130.0, -124.6), (-95.0, -124.6), (60.0, -124.6), (135.0, -131.6)):
+        edge = plate + HIDE
+        assert body.is_inside(Vector(x, edge - 0.05, 3.4)) and not body.is_inside(Vector(x, edge + 0.05, 3.4)), x
+        for back in (0.05, 0.45, 0.85):  # this far from its edge
+            z = 2.6 + LIP_RISE * (1.0 - back / (HIDE + 0.15))
+            assert not body.is_inside(Vector(x, edge - back, z - 0.04)) and body.is_inside(Vector(x, edge - back, z + 0.04)), (x, back)
+    for tab in TABS:
+        x, plate = (tab[0][0] + tab[3][0]) / 2, tab[0][1]
+        for dx in (-NOTCH + 0.6, 0.0, NOTCH - 0.6):
+            assert not body.is_inside(Vector(x + dx, plate - 0.1, 3.0)), (x, dx)
+        assert body.is_inside(Vector(x, plate - 0.2, 3.0)), x
+    for z, y in ((1.0, -124.75), (3.4, -124.6 + HIDE)):  # the corner left of the arrows (x 89.5), under the lip and on it
+        c = Vector(89.5 - INNER, y - INNER, z)
+        d = math.sqrt(0.5)
+        assert body.is_inside(c + Vector(d, d, 0) * (INNER - 0.03)) and not body.is_inside(c + Vector(d, d, 0) * (INNER + 0.03)), z
+    # the underside's slope on round every corner (user, the same day: it broke off beside the rounds), at mid height: beside the TrackPoint
+    # buttons (R1.0, the case stands out), left of the arrows, and at the ends (R0.5, the room's corner)
+    z, up = 2.6 + LIP_RISE / 2, (HIDE + 0.15) / 2
+    for x, y, r, sx in ((-52.0, -124.75, 1.0, 1), (23.3, -124.75, 1.0, -1), (89.5, -124.75, INNER, 1)):
+        for a in (30.0, 60.0, 85.0):
+            out = Vector(sx * math.cos(math.radians(a)), math.sin(math.radians(a)), 0.0)
+            c = Vector(x - sx * r, y + up - r, z)
+            assert body.is_inside(c + out * (r - 0.04)) and not body.is_inside(c + out * (r + 0.04)), (x, a)
+    for x, y, sx in ((-143.85, -124.75, 1), (143.85, -131.75, -1), (89.5, -131.75, 1)):
+        c, out = Vector(x + sx * 0.5, y + up + 0.5, z), Vector(-sx * math.sqrt(0.5), -math.sqrt(0.5), 0.0)
+        assert not body.is_inside(c + out * 0.46) and body.is_inside(c + out * 0.54), x
+
+
 def ceiling_levels(case, x0, y0, x1, y1, z0, z1) -> set[float]:
     """The heights of the case's ceilings (flat faces looking down) that reach into the box x0..x1, y0..y1, z0..z1.
     Not the patches over the rounds of corners that end under the case (Walls.round: r^2 (1 - pi/4), 0.21 mm2 for
@@ -1606,6 +1655,9 @@ def test_t420_legs(case):
     for k, s in ((3, -1), (4, 1)):  # at the sides, along Y (user, Dec 23, 2026)
         b = negatives[f"strip, rear {k}"].bounding_box()
         assert b.size.Y > 40.0 > 10.0 > b.size.X and s * b.center().X > 135.0
+        edge = max(abs(b.min.X), abs(b.max.X))  # 2.0 to the underside's chamfer, in line with the folding legs' outer face (user, the same day)
+        assert case.extent[1] - case.walls.edge - edge == pytest.approx(2.0, abs=0.01)
+        assert edge == pytest.approx(case.leg_frames["leg 2"].origin.X + legs.leg.width / 2, abs=0.01)
     front = case.extent[2] + legs.inset
     assert all(case.leg_frames[f"strip, front {k}"].origin.Y == pytest.approx(front) for k in (1, 2, 3))
     cutters = {k: v for k, v in case.cutters().items() if not k.startswith(("legs:", "profile", "opening"))}
@@ -1618,9 +1670,11 @@ def test_t420_legs(case):
             if not _near_xy(bb, c.bounding_box()):
                 continue
             hit = grown & c
-            # the right leg's inner hole under the CB's room (user, Dec 21: they may overlap; Dec 22: two layers between)
+            # the right leg's inner hole under the CB's room: its teardrop's point opens into it (user, Dec 23, 2026: fine), a slit
             if (name, other) == ("leg 2", "room: control board"):
-                hit = Pos(0, 0, 0.34) * n & c  # (0.4 till Dec 23, 2026)
+                slit = (n & c).bounding_box()
+                assert slit.size.X < 0.8 and slit.size.Y < 0.5 and slit.size.Z < 0.3
+                continue
             if name == "strip, rear 2" and "control board" in other:  # under the USB-C: one layer is enough (user, Dec 21)
                 hit = Pos(0, 0, 0.2) * n & c
             limit = 1e-3
@@ -1661,7 +1715,7 @@ def test_t420_profile(case):
         return min(pts, key=lambda q: abs(q[0] - y))[1]
 
     palm = case.top - p.palm
-    for x, y in ((-100.0, -125.35), (0.0, -145.75), (60.0, -125.35), (120.0, -132.35)):  # each stretch, just in front of it
+    for x, y in ((-100.0, -124.4), (0.0, -145.75), (60.0, -124.4), (100.0, -131.4)):  # each stretch, just in front of it
         assert top(x, y) == pytest.approx(curve(x, y), abs=0.01) and curve(x, y) > palm - 0.02, (x, y)  # past its edge's round
     for x, y in ((-100.0, y0 + 15.0), (-100.0, y0 + 5.0), (0.0, y0 + 5.0), (120.0, y0 + 8.0)):
         assert top(x, y) == pytest.approx(curve(x, y), abs=0.05), (x, y)
@@ -1685,8 +1739,8 @@ def test_t420_profile(case):
     assert top(100.0, lip + 0.5) == pytest.approx(case.top - 0.5, abs=0.02)  # along the lip
     deep = p.rim[3][3]  # the notch's rear: as deep as its wall over the tongue (0.6)
     assert deep < c and top(0.0, notch + 0.3) == pytest.approx(case.top - deep + 0.3, abs=0.02)
-    for x, y in ((-100.0, -124.85), (0.0, -145.25), (-52.1, -135.0), (120.0, -131.85)):  # 0.1 from the wall
+    for x, y in ((-100.0, -123.9), (0.0, -145.25), (-52.1, -135.0), (100.0, -130.9)):  # 0.1 from the wall
         assert top(x, y) == pytest.approx(palm - q + math.sqrt(q * q - (q - 0.1) ** 2), abs=0.02), (x, y)
-    assert top(-51.8, -144.95) > palm - q  # a corner the room's round keeps (the keyboard's round)
-    assert top(-52.2, -124.95) < 0.0  # one it rounds: down to the pocket's floor
+    assert top(-51.9, -145.05) > palm - q  # a corner the room's round keeps (the keyboard's round)
+    assert top(-52.2, -124.0) < 0.0  # one it rounds: down to the pocket's floor
     assert not case.notes

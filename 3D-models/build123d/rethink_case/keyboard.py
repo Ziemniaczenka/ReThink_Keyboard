@@ -25,6 +25,7 @@ notches      cut from the body (to show it, to check the way in), not from the p
 datums       "mezzanine": where the adapter board plugs in (see Keyboard._datums).
 """
 
+import math
 from dataclasses import dataclass
 
 from build123d import Align, Axis, Box, Circle, Cylinder, Face, Kind, Location, Part, Plane, Pos, Shape, Wire, extrude, offset
@@ -174,6 +175,8 @@ class KeyboardSpec:
     notches    cut from the body only (see the module docstring)
     fills      blocks of case in them, added back after the pocket (gaps included: as they're to be printed)
     trims      blocks taken off the swept rooms of the blocks and extras: slivers a turn swings past a wall
+    slants     room under a lip whose underside slopes, so it prints without supports: (block, dy) each: the block's outline (grown;
+               not swept) at its z0, moved dy along Y on the way up to its z1: the same slope all along, round the corners too
     removal    its way out of the case, from where it sits: moves (moves.py), the first one first
     source     where the numbers come from
     """
@@ -195,10 +198,16 @@ class KeyboardSpec:
     notches: tuple[Block, ...] = ()
     fills: tuple[Block, ...] = ()
     trims: tuple[Block, ...] = ()
+    slants: tuple[tuple[Prism, float], ...] = ()
 
 
 def _prism(face: Face, z0: float, z1: float) -> Part:
     return Pos(0, 0, z0) * extrude(face, amount=z1 - z0, dir=(0, 0, 1))
+
+
+def _slant(face: Face, dy: float, z0: float, z1: float) -> Part:
+    """KeyboardSpec.slants: the outline `face` at z0, moved dy along Y on the way up to z1."""
+    return Part(extrude(Pos(0, 0, z0) * face, amount=math.hypot(dy, z1 - z0), dir=(0, dy, z1 - z0)).wrapped)
 
 
 def _union(solids: list) -> Part:
@@ -293,7 +302,7 @@ class Keyboard:
             moving = [swept(m, list(self.spec.removal)) for m in moving]  # and solidsweep likes simple prisms
             for t in (_prism(b.face(), b.z0, b.z1) for b in self.spec.trims):
                 moving = [m - t if (c := m & t) is not None and c.volume > 1e-9 else m for m in moving]
-        return _union(moving + grown((*self.spec.flex, *self.spec.room)))
+        return _union(moving + grown((*self.spec.flex, *self.spec.room)) + [_slant(grow(b.face(), g), dy, b.z0, b.z1) for b, dy in self.spec.slants])
 
     def room_of(self, name: str, clearance: Clearance = KEYBOARD, up=(0, 0, 1)) -> Part:
         """One block's or extra's part of the pocket, as keepout() makes it (grown, swept along the way out): what

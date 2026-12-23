@@ -108,16 +108,21 @@ def ab_opening(ab) -> tuple[float, float]:
     return socket - 1.5, guide + 1.0
 
 
-def lips(kb, ab, right: float = 0.0, up=None) -> tuple:
+def lips(kb, ab, right: float = 0.0, up=None, front: float | None = None) -> tuple:
     """The lips over the AB's front edge, in K: two plain blocks (solids), left and right of ab_opening(), from BOARD's gap
     over the board up to the keyboard's room (its floor steps down over the right one), into the front wall by 0.5 and the
     side walls by 0.1. right: the right one starts that much further right.
+    front: y of the front wall over the board's level where it isn't at the board's own room's front (the T420's, 1.15 further: the FFC
+    guide's room): each lip goes on into it, down to the case under it (user, Dec 23, 2026: 0.65 of gap between them, no floor).
     up: how the case prints: where the board's room is bigger for it (printed on its rear), they end at it."""
     b, (x0, x1) = _placed(ab, ab.part.board), ab_opening(ab)
     x1 += right
     y0, y1, z0, out = b.min.Y - BOARD.side - 0.5, b.min.Y + LIP, b.max.Z + BOARD.ceiling, BOARD.side + 0.1
     room = kb.keepout()
     found = [_extruded(box("lip over the adapter board", xa, y0, xb, y1, z0, 1.0)) - room for xa, xb in ((b.min.X - out, x0), (x1, b.max.X + out))]
+    if front is not None:  # all of it but the board's room: at the board's front corners the case goes straight up to the lip
+        own = ab.keepout(up if up is not None else (0, 0, 1))
+        found = [_extruded(box("lip and front wall", xa, front - 0.5, xb, y1, b.max.Z - 0.6, 1.0)) - room - own for xa, xb in ((b.min.X - out, x0), (x1, b.max.X + out))]
     if up is not None:
         own = ab.keepout(up)
         found = [lip - own if (c := lip & own) is not None and c.volume > 1e-6 else lip for lip in found]

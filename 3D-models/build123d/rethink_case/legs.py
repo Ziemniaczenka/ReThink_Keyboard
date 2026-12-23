@@ -265,7 +265,7 @@ class FoldingLeg:
     gap_end: float = 0.3  # in front of the leg's farthest point (the foot's corner as it swings)
     gap_top: float = 0.4  # over the folded foot
     hole_top: float | tuple[float | None, float | None] | None = None  # the holes' teardrop roof cut flat this far over the axis (None: its
-    # full point, 1.41 radii): where a room lies over a hole (the T420's right leg under the CB's room; user, Dec 22). A pair: the
+    # full point, 1.41 radii): where a room lies over a hole (the T420's right leg under the CB's room, Dec 22 to 23, 2026). A pair: the
     # hole towards the case's middle, the outer one (user, Dec 23, 2026: the full teardrop was better)
     hole_end: float = 0.15  # the hole's bottom past the peg's end (0.05 till Dec 23, 2026: more room for the open leg's arms)
     hole_gap: float = 0.05  # a hole's radius over the peg's (user, Dec 17: Ø3.2 too large)

@@ -10,7 +10,7 @@ from rethink_case import cache
 from rethink_case.checks import fits, problems
 from rethink_case.clearance import BOARD, Gaps, grow
 from rethink_case.keyboard import Filleted, Keyboard, KeyboardSpec, Post, Prism, box
-from rethink_case.keyboards.t420_keyboard import BACK, OPEN, POSTS, SIDE_FIT, T420, TAB_ROOM, TILT, WIDTH, prototype, t420
+from rethink_case.keyboards.t420_keyboard import BACK, HIDE, OPEN, POSTS, SIDE_FIT, T420, TAB_ROOM, TILT, WIDTH, prototype, t420
 from rethink_case.parts.screws import M2X5
 
 LEFT = -WIDTH / 2  # the plate's left edge
@@ -145,7 +145,8 @@ def test_t420_pocket(kb, pocket):
 
 
 def test_t420_pocket_is_open_over_the_rim_with_a_lip_over_the_tabs(pocket):
-    assert inside(pocket, (LEFT + 0.5, -60, 5), (0, -124.6 + 0.5, 5), (0, -60, 20))  # left rim, front rim, over the keys
+    assert inside(pocket, (LEFT + 0.5, -60, 5), (0, -145.0 + 0.5, 5), (0, -60, 20))  # left rim, front rim, over the keys
+    assert outside(pocket, (-95, -124.6 + HIDE - 0.05, 3.4)) and inside(pocket, (-95, -124.6 + HIDE + 0.05, 3.4))  # the lip over the plate's front edge
     tab = (LEFT + 23, -125.5)  # the front tab at x 19..27 from the left edge, 1.3 deep
     assert inside(pocket, (*tab, 2.0))  # the tab itself
     assert outside(pocket, (*tab, 3.0))  # the lip over it: from 2.3 + 0.3
@@ -198,7 +199,7 @@ def test_t420_fit_gauge_wall_is_as_thick_at_the_rear(gauge):
     x, z = 100, 3.0  # right of the top bar and the rear tab; at the rear strip's height, over the ledge
     rear = along(gauge, x, z, -5, 10)
     assert rear == pytest.approx((0 + 0.15 + BACK, 0 + 0.15 + BACK + 2.4))  # the rear edge, gap, slide; the wall
-    front = along(gauge, x, z, -140, -125)
+    front = along(gauge, x, 1.0, -140, -125)  # under the front lip
     assert front == pytest.approx((-131.6 - 0.15 - 2.4, -131.6 - 0.15))
 
 

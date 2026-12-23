@@ -15,7 +15,8 @@ TO CHECK on the real keyboard with the fit gauge.
                 two posts (4.5): an M2 x 5 from below into each, 3 deep (the prototype: 2, with a 3 mm boss)
     extras      the prototype's: 0.2 over the case's tongue in the slot (the gaps give 0.05), 1.5 round
                 the TrackPoint's shield (its legs), Ø7 round the posts (in case they're a bit off)
-    room        open over the rim and the keys (the case covers only the tabs and the rear strip); the
+    room        open over the rim and the keys (the case covers the tabs, the rear strip and, HIDE deep, the plate's front
+                edge between the tabs); the
                 keyboard's cables underneath (CABLES_*, SLOPE, BRACKET_*: measured by the user, Dec 17, with
                 margins): under the plate round the TrackPoint and the connector, up the step to the rear strip
                 at a slope (stairs), the bracket at their end under the rear strip
@@ -83,9 +84,15 @@ KEYS = _x((  # the keys, 1 mm in from the edges, 3 mm from the rear edge
     (1, -3), (286.7, -3), (286.7, -130.6), (234.5, -130.6), (234.5, -123.6), (167, -123.6), (167, -145),
     (92, -145), (92, -123.6), (1, -123.6),
 ))  # fmt: skip
-OPEN_OVER_KEYS = _x((  # the plate's outline without its tabs, from the keys' rear (the top bar's rear on the left)
-    (0, -3), (18, -3), (18, 0), (164.7, 0), (164.7, -3), (287.7, -3), (287.7, -131.6), (233.5, -131.6),
-    (233.5, -124.6), (167, -124.6), (167, -145), (92, -145), (92, -124.6), (0, -124.6),
+HIDE = 0.8  # the case's second lip (user, Dec 23, 2026): this far over the plate's front edge, which shows about 1.2 wide in front of the
+# keys (1.0 here: 0.2 is left to the keys). Not at the TrackPoint buttons (they reach the plate's edge). Less than BACK: the plate
+# drops in behind it and slides under. The tabs reach 1.3 further forward: a notch over each (NOTCH), else BACK would have to be 2.1,
+# with as much more gap behind the top bar
+_LIP = HIDE + KEYBOARD.side  # its edge as a room's outline (which grows by the gap)
+OPEN_OVER_KEYS = _x((  # the plate's outline without its tabs, from the keys' rear (the top bar's rear on the left); its front edge at
+    # the lip's
+    (0, -3), (18, -3), (18, 0), (164.7, 0), (164.7, -3), (287.7, -3), (287.7, -131.6 + _LIP), (233.5, -131.6 + _LIP),
+    (233.5, -124.6 + _LIP), (167, -124.6 + _LIP), (167, -145), (92, -145), (92, -124.6 + _LIP), (0, -124.6 + _LIP),
 ))  # fmt: skip
 # The keyboard's cables underneath (user, Dec 10: from the TrackPoint and the connector to the keyboard's rear; one
 # FPC thick under the plate; at an angle up the step from the plate to the rear strip; a bracket 1.5 thick at their
@@ -139,16 +146,21 @@ DRAINS = (  # the drain slots in the laptop (user, Dec 17): the plate's rim is c
 )  # fmt: skip
 PLATE_CORNER = 0.5  # the pocket's corners round the plate, as the prototype's (Dec 23, 2026: with 1.0 a plate's corner sharper than
 # that met the pocket's round first and stopped the slide)
+INNER = 2.5  # the case's corner that stands out into the keyboard's outline left of the arrows, seen from above: the plate's own inside
+# corner there is rounder than 1.0 and stopped its slide (user, Dec 23, 2026: one of the causes for certain, 2 or more between the right
+# Ctrl and the left arrow; without the envelope it stopped too). The two beside the TrackPoint buttons stay CORNER: the plate's are sharp
+# there (user)
+ARROWS = 233.5 - WIDTH / 2  # its x (the plate's; the keys' 1.0 further right)
 CORNER = 1.0  # the corners of the plate's front part seen from above (user, Dec 18: the keyboard has them, about 1;
 # not modeled before): the case's walls round them get this radius. The model's own radii are the room's gap
 # (KEYBOARD.side) smaller at a convex corner, bigger at a reflex one (_front_corners): more plate than the real one
 # either way, so its room is no tighter
 
 
-def _front_corners(points, r: float = CORNER, inner: float = CORNER) -> tuple[float, ...]:
+def _front_corners(points, r: float = CORNER) -> tuple[float, ...]:
     """The radius at each point of an outline (for filleted()) so that its room, KEYBOARD.side bigger, has r at each
-    corner of the front edge (y < -100) between two straight edges, neither a tab's (2 r long at least); `inner` at the reflex
-    ones (the case's corners there stand out: rounder never stops the keyboard). 0 elsewhere:
+    corner of the front edge (y < -100) between two straight edges, neither a tab's (2 r long at least); at the reflex
+    ones (the case's corners there stand out: rounder never stops the keyboard) INNER beside the arrows, else CORNER. 0 elsewhere:
     the tabs, the rear (under the case's lips)."""
     pts, side = list(points), KEYBOARD.side
     area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
@@ -156,6 +168,7 @@ def _front_corners(points, r: float = CORNER, inner: float = CORNER) -> tuple[fl
     for a, v, b in zip(pts[-1:] + pts[:-1], pts, pts[1:] + pts[:1]):
         straight = all((p[0] == v[0] or p[1] == v[1]) and abs(p[0] - v[0]) + abs(p[1] - v[1]) >= 2 * r for p in (a, b))
         turn = (v[0] - a[0]) * (b[1] - v[1]) - (v[1] - a[1]) * (b[0] - v[0])
+        inner = INNER if abs(v[0] - ARROWS) < 1.5 else CORNER
         radii.append((r - side if turn * area > 0 else inner + side) if v[1] < -100.0 and straight else 0.0)
     return tuple(radii)
 
@@ -168,6 +181,32 @@ def _tab_trims() -> tuple[Prism, ...]:
     0.06 past that wall (the rear gap gives 0.15 more). It stays straight there, as the E480's (Dec 23, 2026)."""
     z0, side = 2.3 + KEYBOARD.ceiling, KEYBOARD.side
     return tuple(box(f"over front tab {k}", min(a[0], d[0]) - 0.4, b[1] - 1.0, max(a[0], d[0]) + 0.4, a[1] - side, z0, OPEN) for k, (a, b, _, d) in enumerate(TABS, 1))
+
+
+NOTCH = 4.75  # half the width of the lip's notch over a front tab (the tab 8 wide at its root)
+
+
+def _notches() -> tuple[Prism, ...]:
+    """The front lip open over the tabs, back to the plate's edge: pushed back BACK, they are still in front of the lip's edge."""
+    r = 0.5 - KEYBOARD.side
+    found = []
+    for k, (a, _, _, d) in enumerate(TABS, 1):
+        if a[1] > -140.0:  # not at the TrackPoint buttons': no lip there
+            x, w, y = (a[0] + d[0]) / 2, NOTCH - KEYBOARD.side, a[1]
+            found.append(filleted(f"tab {k}: over it", ((x - w, y), (x + w, y), (x + w, y + HIDE + 1.0), (x - w, y + HIDE + 1.0)), 2.3, OPEN, (r, r, 0.0, 0.0)))
+    return tuple(found)
+
+
+LIP_RISE = 0.65  # the front lip's underside rises this much to its edge, 0.95 out (34 degrees): it prints without supports. Level, it
+# hung in the air along nearly the whole front, and what sags there stops the plate
+
+
+def _under_lip() -> tuple[Prism, float]:
+    """The room under the front lip (KeyboardSpec.slants): the plate's front outline over its room, the lip's edge's at the top. Their
+    corners have the same radii: the slope runs on round them (user, Dec 23, 2026: it broke off beside each round)."""
+    front = _x(((0, -110), (0, -124.6), (92, -124.6), (92, -145), (167, -145), (167, -124.6), (233.5, -124.6), (233.5, -131.6), (287.7, -131.6), (287.7, -110)))
+    z = 2.3 + KEYBOARD.ceiling
+    return filleted("under the front lip", front, z, z + LIP_RISE, _front_corners(front, PLATE_CORNER)), _LIP
 
 
 POSTS = ((165.7 - WIDTH / 2, -76.3), (135.0 - WIDTH / 2, -139.7))
@@ -198,7 +237,9 @@ T420 = KeyboardSpec(
         *(Post(f"post {k}: room", x, y, 7.0, -3.0, 0.0) for k, (x, y) in enumerate(POSTS, 1)),  # if they're off
     ),
     room=(
-        filleted("open over the keys", OPEN_OVER_KEYS, 2.3, OPEN, _front_corners(OPEN_OVER_KEYS)),
+        filleted("open over the keys", OPEN_OVER_KEYS, 2.3, OPEN, _front_corners(OPEN_OVER_KEYS, PLATE_CORNER)),  # with 1.0 the plate's
+        # corners, dropping in behind the lip, cut into its round
+        *_notches(),
         _box("open over the top bar", 18, 0, 164.7, 0.75, 7.1, OPEN),
         *(Prism(f"tab {k}: in front of it", tuple((x, y - TAB_ROOM) for x, y in tab), 0.0, 2.3) for k, tab in enumerate(TABS, 1)),
         Prism("cables under the plate", _x(CABLES_UNDER_PLATE), -CABLES_DEPTH, 0.0),
@@ -210,6 +251,7 @@ T420 = KeyboardSpec(
     screw=M2X5,
     engage=3.0,  # the user, Dec 9: tested 3 mm into the posts, trouble from about 3.5 (the prototype: 2)
     trims=_tab_trims(),
+    slants=(_under_lip(),),
     removal=(Slide((0, BACK, 0)), Turn(Axis((0, *PIVOT), (-1, 0, 0)), TILT)),
     source="Fusion prototype's T420 model (measured by the user), Dec 2026: TO CHECK with the fit gauge",
 )
