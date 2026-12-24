@@ -252,8 +252,17 @@ def test_e480_hooks(case, rigid):
             assert hit is None or hit.volume < 1e-6, (n, up)
         lifted = (Pos(0, 0, 0.3) * hook) & case.body  # lifted: the pin meets the case over it
         assert lifted is not None and lifted.volume > 0.5, n
-        over = Pos(x + 1.5 + 0.2, y + long + 0.4, -0.05 - 0.6) * Box(0.3, 4.0, 1.1)  # the case over the pin, at its root: whole
+        face = x - 0.5 + HOOK.foot[0]  # the foot's face with the pin
+        over = Pos(face + 0.2, y + long + 0.4, -0.05 - 0.8) * Box(0.3, 4.0, 1.5)  # the case over the pin, at its root: whole
         assert (over & case.body).volume == pytest.approx(over.volume, rel=1e-3)
+        # the screwdriver's notch (user, Dec 24): the foot's whole width, free of hook and case, down to just over the pin
+        (nx, nz), (_, wide, _) = HOOK.notch, HOOK.foot
+        slot = Pos(face - nx / 2, y + long + 0.4, -0.05 - nz / 2) * Box(nx - 0.02, wide, nz - 0.02)
+        for body in (hook, case.body):
+            hit = slot & body
+            assert hit is None or hit.volume < 1e-6, n
+        assert pin.bounding_box().max.Z < -0.05 - nz - 0.1  # the pin's root whole
+        assert face - nx - (x - 0.5) >= 1.6 - 1e-9  # the foot beside it
     slide, turn = E480.removal
     ways = [[Pos(0, SLIDE * f, 0)] for f in (0, 0.5, 1)]
     for off in (-0.4, 0.0, 0.4):

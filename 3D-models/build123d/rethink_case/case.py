@@ -68,11 +68,10 @@ SHELL = 0.8  # mm of walls, top and bottom skins all round, for the filament est
 INFILL = 0.15  # inside the shell
 BAR_GAP = 0.1  # mm: around a bar in its pocket, and over it (under it none: it rests on the case)
 PETG = 1.27  # g/cm³
-SOCKET_UP = dict(preload90=0.2, gap_side=0.85)  # the case's sockets that open up (user, Dec 23, 2026: a bar's second pin and the top
-# panel's crushed one arm at the first push). A bar's first pin finds its socket's middle by itself; the second can't, the bar is held:
-# a pin 0.1 to the side bends one arm 0.1 further, and the table's slot (gap_side 0.6: 0.65 for a bend of 0.6) stops it there, so the
-# pin crushes it. 0.3 more to give, and the first push as on SnapShroom's plates 8 to 11 (preload90 0.2; M has 0.25, MF's 0.3 broke
-# 2 of 3). The pins are the released ones: bars printed before fit
+SOCKET_UP: dict[str, float] = {}  # values of their own for the case's sockets that open up. None: SnapShroom's table, release 1.0
+# (user, Dec 24, 2026). Dec 23 to 24 preload90=0.2, gap_side=0.85, against pins held off their socket's middle. SnapShroom's plates 14
+# and 15: neither the slot nor the pin's offset nor the preload changed how many arms broke (3 in 8 each time); the slicer's overhang
+# fan probably did (90 % instead of 50). And with 0.2 the pin held less at 90 (its plate 11)
 LOGO_COVER = 0.8  # mm of case over the logo's groove at least (4 layers of 0.2): its ceiling, a bridge
 
 
