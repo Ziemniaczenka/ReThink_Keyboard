@@ -152,9 +152,16 @@ DIMS = Dims(  # features/dims.py: what isn't here is as every case has it
 )
 LEG_TILT = FOLDING_LEG.tilt
 LEG_AXIS = 6.0  # the T420's 12: the folding legs forward, the rear strips behind them (user, Dec 22)
-LEGS = Legs(STRIP, FOLDING_LEG, front=(-119.0, 0.0, 119.0), rear=((-119.0, 14.0), (119.0, 14.0)),
-            folding=((-137.2, LEG_AXIS), (137.2, LEG_AXIS)))  # the rear strips along X again, as far back as the T420's, between
-# the USB-C's room (1.7 of floor under it, a strip's slot is 2.9 deep) and the case's side; their inner ends under the CB  # fmt: skip
+LEGS = Legs(
+    STRIP,
+    FOLDING_LEG,
+    front=(-119.0, 0.0, 119.0),
+    # the first two along X again, as far back as the T420's, between the USB-C's room (1.7 of floor under it, a strip's slot is 2.9
+    # deep) and the case's side; their inner ends under the CB. The last two along Y at the sides, as the T420's (user, Dec 25): their
+    # outer edges in line with the folding legs' (x 143.85), halfway between front and rear
+    rear=((-119.0, 14.0), (119.0, 14.0), (-140.85, -65.0, 90.0), (140.85, -65.0, 90.0)),
+    folding=((-137.2, LEG_AXIS), (137.2, LEG_AXIS)),
+)
 HOOKS = (1, 3, 4, 5, 6)  # the holes (HOOK_HOLES) with a hook in the case
 BAR_HOOKS = {2: "control board", 7: "battery", 9: "battery"}  # the holes with a hook held by a bar (user, Dec 23): 2 and 7 slide into
 # their bar from its front (7 is over the CB's cables: closed under it), 9 from below (in front of it is the adapter

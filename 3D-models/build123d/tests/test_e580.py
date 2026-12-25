@@ -1,13 +1,16 @@
 """The E580 (a stand-in keyboard, Dec 25, 2026) and the split of a case too long for the printer (split.py)."""
 
+from functools import cached_property
+from types import SimpleNamespace
+
 import pytest
-from build123d import Box, Part, Pos
+from build123d import Axis, Box, Part, Plane, Pos, Polyline, Spline, extrude, make_face
 
 from rethink_case.cases import e480_case as small
 from rethink_case.cases.e580_case import COUPON, MODEL, SEAM, e580_case, e580_split
 from rethink_case.keyboards.e480_keyboard import e480
 from rethink_case.keyboards.e580_keyboard import NUMPAD, SHIFT, WIDTH, e580
-from rethink_case.split import Key, Tongue
+from rethink_case.split import Key, Split
 
 BIG = 1000.0
 
@@ -39,27 +42,114 @@ def test_e580_layout():
     assert here["battery"] == pytest.approx((there["battery"][0] + SHIFT, *there["battery"][1:]))
 
 
+class Slab:
+    """What Split needs of a case, quickly: the E580's section at the seam (a curve through points of its palm rest's), 60 long."""
+
+    extent = (81.0, 141.0, -150.7, 21.0)
+    top = 4.5
+    FRONT = [(-149.7, -8.7), (-150.7, -7.7), (-150.7, -4.0), (-146.0, -0.24), (-142.0, 1.09), (-136.0, 2.31), (-130.0, 3.0), (-122.15, 3.3)]
+    REAR = [(20.0, 4.5), (21.0, 3.5), (21.0, -7.7), (20.0, -8.7)]
+    POCKET = [(-122.15, 3.3), (-122.15, 2.0), (-122.75, 2.0), (-122.75, 1.05), (-122.15, 1.05), (-122.15, -0.05), (1.95, -0.05), (1.95, 3.3), (-1.27, 3.58), (-0.35, 4.5)]
+
+    def _slab(self, points) -> Part:
+        """From the palm rest's end round to its start at the front, straight; then its curve."""
+        palm = self.FRONT[2:]
+        outline = [Spline(*palm), Polyline(palm[-1], *points, *self.REAR, *self.FRONT[:3])]
+        return Part(extrude(Plane((81, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0)) * make_face(outline), amount=60).wrapped)
+
+    @cached_property
+    def body(self) -> Part:
+        return self._slab(self.POCKET[1:])
+
+    @cached_property
+    def block(self) -> Part:
+        return self._slab([(-58.25, 3.3), (-58.25, 4.5)])
+
+    keyboard = SimpleNamespace(keepout=lambda: Pos(111, (1.95 - 122.6) / 2, 1.6) * Box(60, 1.95 + 122.6, 3.3))
+
+    def bottom_z(self, x, y) -> float:
+        return -8.7
+
+    def crop(self, x0, x1, y0, y1, printed=True) -> Part:
+        return Part((self.body & Pos((x0 + x1) / 2, (y0 + y1) / 2, 0) * Box(x1 - x0, y1 - y0, 100)).wrapped)
+
+
+@pytest.fixture(scope="module")
+def slab() -> Split:
+    return Split(Slab(), (SEAM,))
+
+
+def meets(a, b) -> float:
+    return 0.0 if (both := a & b) is None else both.volume
+
+
 def test_split_key():
-    """The key in its pocket: free, 0.05 at each shoulder: pulled further it holds."""
+    """The key in its pocket: free, 0.05 square to each shoulder: pulled further it holds."""
     key, x = Key(), 0.0
     part, pocket = key.part(), key.negative()
     assert part.is_valid and len(part.solids()) == 1 and difference(part & pocket, part) < 1e-6
     case = Pos(0, 0, -5) * Box(60, 40, 10) - pocket
     left, right = (Part((case & Pos(s * 50, 0, 0) * Box(100, 100, 100)).wrapped) for s in (-1, 1))
+    play = key.pull * 2**0.5
     for piece, s in ((left, -1), (right, 1)):
-        assert (free := (Pos(s * (key.pull - 0.01), 0, 0) * piece) & part) is None or free.volume < 1e-6
-        assert ((Pos(s * (key.pull + 0.1), 0, 0) * piece) & part).volume > 1.0
-    assert ((Pos(x, 0, 3.0) * part) & case) is None or ((Pos(x, 0, 3.0) * part) & case).volume < 1e-6  # out, straight up
+        assert meets(Pos(s * (play - 0.01), 0, 0) * piece, part) < 1e-6
+        assert meets(Pos(s * (play + 0.1), 0, 0) * piece, part) > 0.5
+    assert meets(Pos(x, 0, 3.0) * part, case) < 1e-6  # out, straight up
 
 
-def test_split_tongue():
-    """The tongue in its groove: 0.1 at right angles to its slopes, more at its top."""
-    t = Tongue()
-    ridge, groove = t.ridge(0.0, -10.0, 10.0), t.ridge(0.0, -10.0, 10.0, grown=True)
-    out = Part((ridge & Pos(-50, 0, 0) * Box(100, 100, 100)).wrapped)
-    assert difference(out & groove, out) < 1e-6
-    wall = Pos(-5, 0, t.z) * Box(10, 40, 12) - groove
-    assert out.distance_to(wall) == pytest.approx(t.gap, abs=0.01)
+def test_split_joint(slab):
+    """The pieces: one solid each, nothing in a room, the keys and dowels in their places."""
+    assert slab.problems() == []
+    assert len([k for k in slab.loose() if "key" in k]) == len(SEAM.keyed) == 9
+
+
+def test_split_slides_along_x_only(slab):
+    """The teeth: together and apart along X; held in Y, Z and on both diagonals (one lean only would slide along its slope)."""
+    left, right = slab.pieces
+    for out in (0.0, 0.5, 2.0, 5.0, 9.0):
+        assert meets(left, Pos(out, 0, 0) * right) < 1e-3
+    far = 0.3
+    for y, z in ((far, 0), (-far, 0), (0, far), (0, -far), (far, far), (far, -far), (-far, far), (-far, -far)):
+        assert meets(left, Pos(0, y, z) * right) > 5.0, (y, z)
+
+
+def test_split_no_light(slab):
+    """The shadow line: with the pieces 0.1 apart no straight line goes through the seam, up or along Y, where it's seen."""
+    left, right = slab.pieces
+    parts = [left, Pos(0.1, 0, 0) * right, *slab.loose().values()]
+
+    def blocked(at, way) -> bool:
+        return any(part.find_intersection_points(Axis(at, way)) for part in parts)
+
+    for k in range(12):
+        x = SEAM.x - 0.45 + 0.09 * k  # what's seen in the line
+        for y in [-149.0 + 1.5 * n for n in range(113)]:  # up through the case
+            assert blocked((x, y, -50.0), (0, 0, 1)), (x, y)
+
+
+def test_split_teeth_hidden_from_below(slab):
+    """User's sketch, Dec 25: up through the shadow line at the bottom only the right piece's shelf is seen, at one depth, no tooth; its
+    end is the stop: it touches the left piece, the teeth's ends don't."""
+    left, right = slab.pieces
+    front, rear = SEAM.shelves[-1]
+    for k in range(60):
+        y = front + 0.3 + (rear - front - 0.6) * k / 59
+        for x in (SEAM.x - 0.4, SEAM.x + 0.1, SEAM.x + 0.4):
+            up = Axis((x, y, -20.0), (0, 0, 1))
+            assert min(p.Z for p, _ in right.find_intersection_points(up)) == pytest.approx(-8.7 + SEAM.rim, abs=1e-4), (x, y)
+            assert min((p.Z for p, _ in left.find_intersection_points(up)), default=9.0) > -8.7 + SEAM.rim + SEAM.shelf
+    thin = Pos(SEAM.x, (front + rear) / 2, -8.7 + SEAM.rim + SEAM.shelf / 2) * Box(20.0, rear - front - 1.0, 0.2)
+    ends = [f for part in (left, right) for f in (part & thin).faces() if abs(f.center().X - SEAM.x + SEAM.deep) < 1e-4]
+    assert [f.area for f in ends] == pytest.approx([0.2 * (rear - front - 1.0)] * 2, rel=1e-3)  # both, all along the teeth
+
+
+def test_split_skin(slab):
+    """User, Dec 25: 1.2 of case at least over the joint (0.8 before): nothing of it nearer to the outside, but the shadow line itself."""
+    outer = slab._band(SEAM, 0.0, 1.2 - 1e-3, SEAM.x - 20.0, SEAM.x + 20.0)
+    for side in (-1, 1):
+        for name, cut in (slab.cuts(SEAM, side) | slab.negatives(SEAM, side)).items():
+            if name != "shadow line":
+                assert meets(cut, outer) < 1e-3, (side, name)
 
 
 @pytest.mark.slow
@@ -77,5 +167,6 @@ def test_e580_split():
     assert split.problems() == []
     main, numpad = split.pieces
     assert main.bounding_box().size.X < 300.0  # both nozzles reach it: the supports' PLA is on the second
-    for part in split.coupon(SEAM, *COUPON):
-        assert len(part.solids()) == 1 and part.is_valid
+    coupon = split.coupon(SEAM, *COUPON)
+    for name in ("left side", "right side"):
+        assert len(coupon[name].solids()) == 1 and coupon[name].is_valid

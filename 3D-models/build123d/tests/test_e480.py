@@ -466,11 +466,25 @@ def test_e480_under_the_usb_c(case):
 
 def test_e480_rear_strips(case):
     """Along X, between the USB-C and the sides, behind the folding legs (user, Dec 22)."""
-    strips = {n: s.bounding_box() for n, s in case.strips().items() if "rear" in n}
+    strips = {n: s.bounding_box() for n, s in case.strips().items() if n in ("strip, rear 1", "strip, rear 2")}
     assert len(strips) == 2
     for b in strips.values():
         assert b.size.X > 40.0 > 10.0 > b.size.Y and b.min.Y > max(x.bounding_box().max.Y for leg in case.folding_legs().values() for x in leg)
     assert case.leg_tilt() == pytest.approx(5.65, abs=0.1)
+
+
+def test_e480_side_strips(case):
+    """Two more, along Y at the sides, as the T420's (user, Dec 25): in line with the folding legs' outer edges, halfway between front and
+    rear, the strip's 0.4 of case over their rooms, 1.0 beside them."""
+    s, solid = case.spec.legs.strip, case.body + [case.legs_negatives[n] for n in ("strip, rear 3", "strip, rear 4")]
+    middle = (case.extent[2] + case.extent[3]) / 2
+    for name, side in (("strip, rear 3", -1), ("strip, rear 4", 1)):
+        b, leg = case.strips()[name].bounding_box(), case.legs_negatives["leg 1" if side < 0 else "leg 2"].bounding_box()
+        assert b.size.Y == pytest.approx(s.length + 2 * s.tab, abs=0.01) and b.size.X == pytest.approx(s.width, abs=0.01)
+        assert side * b.center().X + s.width / 2 == pytest.approx(143.85, abs=0.01) and abs(b.center().Y - middle) < 0.5
+        assert b.max.Y < leg.min.Y - 5.0
+        room = case.leg_frames[name].location * Pos(0, 0, s.needs / 2) * Box(s.length + 2 * s.tab + 2.4, s.width + 2.0, s.needs)
+        assert room.volume - (room & solid).volume < 0.01
 
 
 def test_e480_front_corners(case):

@@ -683,7 +683,7 @@ if __name__ == "__main__":
 # %% Molds
 # Molds: how many each casts, the silicone they need (in the console); the legs' mold with a leg in it, the strips' beside it
 LEGS_IN_MOLD = 6  # a case has 2
-STRIPS_IN_MOLD = 7  # a case has 5 (the T420's 7: cast it twice)
+STRIPS_IN_MOLD = 7  # a case has 7 (the T420's, the E480's; the E580's 8)
 if __name__ == "__main__":
     from rethink_case.bench import _show
 
