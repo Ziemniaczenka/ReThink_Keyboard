@@ -163,7 +163,9 @@ def load(kind: str, key: str, check_valid: bool) -> tuple[TopoDS_Shape, dict] | 
 
 
 def store(kind: str, key: str, shape: TopoDS_Shape, meta: dict) -> None:
-    """Writes the entry: first to temporary files, then renamed (the .json last: it marks the entry complete)."""
+    """Writes the entry: first to temporary files, then renamed (the .json last: it marks the entry complete).
+    Several processes may compute the same entry (tests in parallel, an empty cache): Windows refuses to replace a file another one
+    is reading. Then the entry is there already, or comes the next time: the result isn't lost over it."""
     if not enabled():
         return
     brep, notes = _files(kind, key)
@@ -172,8 +174,12 @@ def store(kind: str, key: str, shape: TopoDS_Shape, meta: dict) -> None:
     tmp_brep, tmp_notes = (f.with_name(f"{f.name}.{os.getpid()}.tmp") for f in (brep, notes))
     tmp_brep.write_bytes(shape_bytes(shape))
     tmp_notes.write_text(json.dumps(meta, indent=1), encoding="utf-8")
-    os.replace(tmp_brep, brep)
-    os.replace(tmp_notes, notes)
+    try:
+        os.replace(tmp_brep, brep)
+        os.replace(tmp_notes, notes)
+    except PermissionError:
+        tmp_brep.unlink(missing_ok=True)
+        tmp_notes.unlink(missing_ok=True)
 
 
 def cached(kind: str, key: str, compute: Callable[[], TopoDS_Shape], meta: dict, check_valid: bool) -> tuple[TopoDS_Shape, dict]:

@@ -18,6 +18,7 @@ executing==2.3.0
 ezdxf==1.4.5
 fonttools==4.69.1
 idna==3.20
+iniconfig==2.3.1
 imagesize==2.0.1
 ipykernel==7.4.0
 ipython==9.19.1
@@ -44,12 +45,14 @@ packaging==26.4
 parso==0.8.7
 pillow==13.0.0
 platformdirs==4.14.8
+pluggy==1.7.0
 prompt_toolkit==3.0.53
 psutil==7.2.2
 pure_eval==0.2.4
 pygltflib==1.16.5
 Pygments==2.21.0
 pyparsing==3.3.3
+pytest==9.2.0
 python-dateutil==4.0.0
 pyzmq==27.3.0
 questionary==2.1.1
@@ -57,8 +60,7 @@ requests==2.34.2
 scikit-learn==1.9.1
 scipy==1.18.1
 snapshroom @ git+https://github.com/Ziemniaczenka/SnapShroom@7e6aeb3d5ed026f88f24db021d665583b48de569   # = tag v1.0.0
-# solidsweep: local, not published yet (see requirements.txt)
--e ../../../../build123d/solidsweep
+solidsweep @ git+https://github.com/Ziemniaczenka/solidsweep@ca11b3b7c0c269761faad20885a5020180a06841   # = tag v0.2.0
 stack-data==0.6.3
 svgelements==1.9.6
 svgpathtools==1.8.0

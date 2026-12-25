@@ -54,6 +54,22 @@ def test_damaged_entry_is_computed_again(tmp_cache):
     assert json.loads(notes.read_text())["volume"] == pytest.approx(first.volume)
 
 
+def test_entry_in_use_by_another_process(tmp_cache, monkeypatch):
+    """Windows refuses to replace a file another process is reading: the result comes anyway, no temporary files stay."""
+
+    def refuse(src, dst):
+        raise PermissionError(5, "Access is denied", str(src))
+
+    with monkeypatch.context() as m:
+        m.setattr(cache.os, "replace", refuse)
+        first = cache.solid_sweep(plug(), (0, 15, 0))
+    assert first.volume > 0
+    assert not list((tmp_cache / "sweeps").iterdir())
+    cache.solid_sweep(plug(), (0, 15, 0))
+    cache.solid_sweep(plug(), (0, 15, 0))
+    assert cache.stats["misses"] == 2 and cache.stats["hits"] == 1
+
+
 def test_cache_off(tmp_cache, monkeypatch):
     monkeypatch.setenv("RETHINK_CACHE", "off")
     cache.solid_sweep(plug(), (0, 15, 0))
