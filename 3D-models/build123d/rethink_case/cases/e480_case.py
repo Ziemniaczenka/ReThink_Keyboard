@@ -12,14 +12,16 @@ features/under_plate.py. In the keyboard frame K (x from the middle, y from the 
                    40-pin cable (39.5 from the left edge). In: straight down, AB_SLIDE forward under two lips; its rear
                    edge under the battery's bar. The keyboard's cables fold (user, Dec 22: they can): they reach y -62
                    without a fold, its sockets are at about -93.5. CABLES_OVER of room for the fold over its parts, and room
-                   in front of its sockets to the plate's front edge (y -115.15; user, Dec 22)
+                   in front of its sockets, on under the palm rest (user, Dec 25: under_plate.cables_room())
     FFC cables     the AB's two (150 long) straight out of its sockets under the battery's bar, folded to the right there, the
                    6-pin in front of the 34-pin, then back under the control board's bar into its sockets (user, Dec 22;
                    ffc_paths()). In before that bar
     height         KEYS over the plate's underside; under it the battery sets it (the Stack-up cell)
-    hooks          eight of the ten holes in the keyboard's underside get a hook (user, Dec 23), parts of their own
+    cover          over the adapter board (user, Dec 25): the thin keyboard rests on it; a snap fit at each end, feet on the
+                   board's bare spots, open over its gold logo. The case works without it too
+    hooks          nine of the ten holes in the keyboard's underside get a hook (user, Dec 23), parts of their own
                    (features/hooks.py): five snapped into the case (HOOKS), three held by a bar (BAR_HOOKS): 2 by the control
-                   board's, 7 and 9 by the battery's. Under the other two (8, 10) is the adapter board
+                   board's, 7 and 9 by the battery's; 10 by the cover (COVER_HOOK). 8 is over the board's gold logo
 
 Cells: Setup → The layout → The case → Preview → Layout → Battery → Assembly → Stack-up → Check → Small features → Crops → Export.
 All but the first three run only when you run THIS file.
@@ -28,7 +30,7 @@ All but the first three run only when you run THIS file.
 # %% Setup
 import math
 import sys
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -75,10 +77,24 @@ AB_GAP = 3.7  # 0.8 more for the battery's bar's thicker skirt (user, Dec 23): f
 # runs side by side between that edge and the envelope
 
 
+@dataclass(frozen=True, eq=False)
+class Model:
+    """What differs between the flat keyboards' cases built as the E480's (user, Dec 25: the E580's; cases/e580_case.py)."""
+
+    name: str
+    keyboard: object  # -> the Keyboard
+    width: float  # its plate's
+    holes: dict  # its hook holes (HOOK_HOLES)
+    legs: Legs
+    logo: Logo
+    shift: float = 0.0  # the E480's x + shift: where the same thing is in this keyboard's K
+
+
 @lru_cache
-def layout() -> dict:
+def layout(model: Model | None = None) -> dict:
     """Where each part goes (Locations in K): from the rear forward, the CB's x last (its cables' length)."""
-    kb, ab, cb = e480(), adapter_board(), control_board()
+    kb, ab, cb = model.keyboard() if model else e480(), adapter_board(), control_board()
+    width = model.width if model else WIDTH
     battery = framework_battery()
     room = Pos(0, CB_Y, CB_TOP) * cb.keepout()
     # the battery: the hole's rear as far back as the T420's behind its CB; its height from the plate down
@@ -92,7 +108,7 @@ def layout() -> dict:
     b = ab.board.bounding_box()
     m40 = ab.datums["ffc2_matrix_40"].position
     ab_top = -KEYBOARD.floor - CABLE - CABLES_OVER - max(r.height for r in ab.regions() if r.side == "top")
-    ab_at = Pos(MATRIX_X - WIDTH / 2 - m40.X, round(way - AB_GAP - b.max.Y, 2), ab_top)
+    ab_at = Pos(MATRIX_X - width / 2 - m40.X, round(way - AB_GAP - b.max.Y, 2), ab_top)
     a, c = (ab_at * ab.datums["cb_34"]).position, cb.datums["ffc_34"].position  # the 34-pin's ends (c: in the CB's frame)
     folds = 2 * FOLD + 0.2  # two folds, and what the ramp takes
     reach = FFC_LENGTH - FFC_SPARE - 2 * INSERTED - folds - (CB_Y + c.Y - a.Y)  # along x
@@ -143,6 +159,8 @@ HOOKS = (1, 3, 4, 5, 6)  # the holes (HOOK_HOLES) with a hook in the case
 BAR_HOOKS = {2: "control board", 7: "battery", 9: "battery"}  # the holes with a hook held by a bar (user, Dec 23): 2 and 7 slide into
 # their bar from its front (7 is over the CB's cables: closed under it), 9 from below (in front of it is the adapter
 # board's room), the case under it
+COVER_HOOK = (10, (-71.0, -64.0))  # hole 10: a hook held by the adapter board's cover (user, Dec 25), its foot's y; 8 is over the board's logo
+AB_LOGO = (21.65, -7.63, 40.05, 2.68)  # the gold logo on the adapter board (its mask's openings in the KiCad file), from the board's middle
 CB_BAR_RIGHT = (98.5, 115.2, 106.4)  # the CB's bar's right end, forward to hook 2's foot: its left and right end, and the finger pit's left
 # end: 1.0 of case between it and the wall that keeps the hook in. 4.5 longer than its pin needs, for the pit
 WALLS = Walls(front=18.55, rear=1.65, floor=1.65, edge=1.0, corners=(2.0, 1.0, 0.5))  # the T420's (its floor 1.6: the 0.05 the
@@ -153,51 +171,64 @@ PROFILE = dict(front_corner=CORNER, palm=1.2, front=-4.2, steep=80.0, ease=10.0,
 LOGO_BOTTOM = Logo(-1.1, -67.2, 121.0, up=(1.0, 1.0, 0.0))  # the T420's
 
 
+MODEL = Model("ThinkPad E480 case", e480, WIDTH, HOOK_HOLES, LEGS, LOGO_BOTTOM)
+
+
 @lru_cache
 def e480_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = WALLS) -> Case:
     """The case at kb_angle, printed on its `on` (Frames.printed_on: the gaps follow the print)."""
-    lay = layout()
-    kb, ab, cb, battery = lay["kb"], lay["ab"], lay["cb"], replace(framework_battery(), headroom=DIMS.headroom)
+    return Case(case_spec(MODEL, kb_angle, on, walls))
+
+
+def case_spec(model: Model, kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = WALLS) -> CaseSpec:
+    """The case of a flat keyboard laid out as the E480's."""
+    lay, holes = layout(model), model.holes
+    dims = replace(DIMS, battery_place=lay["battery"])
+    bar_right = tuple(x + model.shift for x in CB_BAR_RIGHT)
+    kb, ab, cb, battery = lay["kb"], lay["ab"], lay["cb"], replace(framework_battery(), headroom=dims.headroom)
     up = tuple(Frames.printed_on(kb_angle, on).print_up)
     lip = _lip_front(kb)
     forward = math.ceil((lay["cb_at"] * cb.keepout()).bounding_box().max.Y - lip)  # its rear out from under the lip
-    home = battery_home(DIMS, kb, battery)
+    home = battery_home(dims, kb, battery)
     hx0, hy0, hx1, hy1, hz0, _ = home
     ahead = battery_ahead(kb, home)
-    hole = box("battery hole", hx0, hy0 - ahead, hx1, hy1, hz0, envelope_top(DIMS, home) + DIMS.hold[1])
-    lift = Slide((0, 0, DIMS.lift))
+    hole = box("battery hole", hx0, hy0 - ahead, hx1, hy1, hz0, envelope_top(dims, home) + dims.hold[1])
+    lift = Slide((0, 0, dims.lift))
     cb_bay = Bay("control board", cb, lay["cb_at"], (Slide((0, -forward, 0)), lift))
-    battery_bay = Bay("battery", battery, DIMS.battery_at, (Slide((0, -ahead, 0)), lift), hole)
+    battery_bay = Bay("battery", battery, dims.battery_at, (Slide((0, -ahead, 0)), lift), hole)
     ab_bay = Bay("adapter board", ab, lay["ab_at"], (Slide((0, under_plate.AB_SLIDE, 0)), lift))
     board, room = _placed(cb_bay, cb.board), _placed(cb_bay, cb.keepout(pockets=False))
-    battery_bar = under_plate.rear_bar(DIMS, kb, battery_bay, home, ab_bay)
+    battery_bar = under_plate.rear_bar(dims, kb, battery_bay, home, ab_bay)
     flat_bay = battery_bar.snaps[0][2]
     slab = cb_bay.keepout(up, pockets=False) & Box(400.0, 400.0, 0.1).moved(Location((0.0, 0.0, flat_bay - 0.2)))
     deep = (slab.bounding_box().min.X, slab.bounding_box().max.X)
     rear, bottom = room.max.Y + walls.rear, hz0 - walls.floor
-    x0, x1 = rear_panel_left(DIMS, cb_bay) - DIMS.panel_longer, room.max.X + 8.25  # both panels: the T420's length past the CB
-    z0, z1 = bottom + DIMS.rear_low, kb.spec.lip_top - DIMS.panel_edge
+    x0, x1 = rear_panel_left(dims, cb_bay) - dims.panel_longer, room.max.X + 8.25  # both panels: the T420's length past the CB
+    z0, z1 = bottom + dims.rear_low, kb.spec.lip_top - dims.panel_edge
     panels = (
-        control_board_top_panel(DIMS, kb, cb_bay, rear, x0, x1),
-        control_board_rear_panel(DIMS, kb, cb_bay, rear, z0, z1, x0, x1),
-        switch_slider(DIMS, kb, cb_bay, rear, (z0 + z1) / 2),
+        control_board_top_panel(dims, kb, cb_bay, rear, x0, x1),
+        control_board_rear_panel(dims, kb, cb_bay, rear, z0, z1, x0, x1),
+        switch_slider(dims, kb, cb_bay, rear, (z0 + z1) / 2),
     )
-    left = (room.min.X + DIMS.cb_pin_in_way, board.min.Y - BOARD.side - DIMS.pin_tab - 0.1)
+    left = (room.min.X + dims.cb_pin_in_way, board.min.Y - BOARD.side - dims.pin_tab - 0.1)
     long = HOOK_HOLE[1]
-    in_front = (CB_BAR_RIGHT[0], round(BAR_HOOK.front(HOOK_HOLES[2], long) - 0.05, 4), *CB_BAR_RIGHT[1:])
-    cb_bar = control_board_bar(DIMS, kb, cb_bay, left, flat_bay, deep, _ffc_way(cb_bay, "FP243A"), level=-KEYBOARD.floor, forward=in_front)
-    cb_bar = replace(cb_bar, cuts=(*cb_bar.cuts, *bar_room(HOOK_HOLES[2], long, in_front[1])))
+    in_front = (bar_right[0], round(BAR_HOOK.front(holes[2], long) - 0.05, 4), *bar_right[1:])
+    cb_bar = control_board_bar(dims, kb, cb_bay, left, flat_bay, deep, _ffc_way(cb_bay, "FP243A"), level=-KEYBOARD.floor, forward=in_front)
+    cb_bar = replace(cb_bar, cuts=(*cb_bar.cuts, *bar_room(holes[2], long, in_front[1])))
     bar_front = next(b for b in battery_bar.blocks if b.name.startswith("rib")).points[0][1]  # the plate's front edge
-    battery_bar = replace(battery_bar, cuts=(*battery_bar.cuts, *bar_room(HOOK_HOLES[7], long, bar_front), *bar_room(HOOK_HOLES[9], long)))
-    rest = bar_rest(HOOK_HOLES[9], long, flat_bay, hx0 - 0.15)
-    bars = (cb_bar, under_plate.battery_envelope_bar(DIMS, kb, battery_bay, home), battery_bar, *panels, *hooks({n: HOOK_HOLES[n] for n in HOOKS}, long),
-            *(bar_hook(n, bay, HOOK_HOLES[n], long) for n, bay in BAR_HOOKS.items()))
-    cuts = under_plate.channels(DIMS, kb, cb_bay, ab_bay, battery_bay, battery_bar, up, FRONT - KEYBOARD.side) + envelope_hold(DIMS, kb, home, up)
+    battery_bar = replace(battery_bar, cuts=(*battery_bar.cuts, *bar_room(holes[7], long, bar_front), *bar_room(holes[9], long)))
+    rest = bar_rest(holes[9], long, flat_bay, hx0 - 0.15)
+    n, foot = COVER_HOOK
+    hook = under_plate.cover_hook(n, ab_bay, kb, holes[n], long, foot)
+    cover = under_plate.board_cover(dims, kb, ab_bay, AB_LOGO, hook)
+    bars = (cb_bar, under_plate.battery_envelope_bar(dims, kb, battery_bay, home), battery_bar, *panels, *hooks({n: holes[n] for n in HOOKS}, long),
+            *(bar_hook(n, bay, holes[n], long) for n, bay in BAR_HOOKS.items()), cover, hook)
+    cuts = under_plate.channels(dims, kb, cb_bay, ab_bay, battery_bay, battery_bar, up, FRONT - KEYBOARD.side, bottom) + envelope_hold(dims, kb, home, up)
     profile = front_profile(kb, 1.0, steps=((0.0, 0.5), (0.5, 0.0), CORNER), **PROFILE) if PROFILE else None
     flat = tuple(Frames.printed_on(0.0, on).print_up)
     rear_lips = box("the control board's rear lips", room.min.X, board.max.Y - 4.0, room.max.X, room.max.Y, bottom, kb.spec.lip_top)  # small: not rounded
-    return Case(CaseSpec("ThinkPad E480 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, LEGS, profile,
-                         logo=LOGO_BOTTOM, pin_up=flat, sharp=(rear_lips,), fills=(*under_plate.lips(kb, ab_bay), rest)))  # fmt: skip
+    return CaseSpec(model.name, kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, model.legs, profile,
+                    logo=model.logo, pin_up=flat, sharp=(rear_lips,), fills=(*under_plate.lips(kb, ab_bay), rest))  # fmt: skip
 
 
 def envelope_for(cell: Battery):

@@ -91,11 +91,13 @@ TRACKPOINT_RIGHT = WIDTH - 142.0
 TRACKPOINT_DEPTH = 1.0
 CABLE = 0.5  # the cables under the plate (where they're over the TrackPoint, its 1.0 has them)
 MARGIN = 1.0  # round the cables' measured outlines (as the T420's), not past the plate's edges
+EDGE_BARE = 2.0  # the plate's front edge left of the island: bare metal and thin film (the photo), no room for cables under it: it rests
+# on the case's ledge there (user, Dec 25, 2026; features/under_plate.py: cables_room()). The cables' room ends where the ledge does
 CABLES = (  # x0, x1, y0, y1 as measured
     ("the strip down the middle", WIDTH - 116.0, WIDTH - 102.0, -110.0, -4.0),  # a sticker, under 0.1 thick, no cable (user, Dec 23):
     # the control board's bar goes up to the plate under it (features/bars.py); the case keeps its room
     ("across to the TrackPoint", TRACKPOINT_RIGHT, WIDTH - 82.0, -104.0, -89.0),
-    ("to the left edge", 13.0, TRACKPOINT_RIGHT - TRACKPOINT[1][0] - MARGIN, FRONT, -77.0),  # a bounding box (user); to the
+    ("to the left edge", 13.0, TRACKPOINT_RIGHT - TRACKPOINT[1][0] - MARGIN, FRONT + EDGE_BARE + MARGIN, -77.0),  # a bounding box (user); to the
     # TrackPoint's side, its margin not past it (user, Dec 23: a ledge 0.5 wide beside the adapter board's room, x -42.1, y -74.05)
 )
 # The hook holes: x, y in K of each opening's middle and its front end, numbered as on the user's photo (reference/e480/

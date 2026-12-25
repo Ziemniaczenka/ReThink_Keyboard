@@ -401,15 +401,55 @@ def test_folded_cable_length():
 
 
 def test_e480_keyboard_cables_room(case):
-    """In front of the adapter board's sockets the room goes on to the keyboard's plate's front edge (user, Dec 22)."""
+    """In front of the adapter board's sockets the room for the keyboard's cables (user, Dec 22; Dec 25: 2.0 of case under it, a ledge
+    under the plate's front edge, 2.0 from its room's front, and under it on under the palm rest, its ceiling at 45°)."""
     ab = next(b for b in case.spec.bays if b.name == "adapter board")
     front = (ab.at * ab.part.board).bounding_box().min.Y
     for k in ("ffc2_matrix_40", "ffc2_pointer"):
         x = (ab.at * ab.part.datums[k]).position.X
-        room = Pos(x, (front - 115.1) / 2, -1.8) * Box(8.0, front + 115.1, 3.0)
+        room = Pos(x, (front - 113.3) / 2, -3.35) * Box(8.0, front + 112.7, 6.5)
         common = room & case.body
         assert (common.volume if common else 0) < 1e-6
-    assert inside(case.body, (x, -115.3, -1.8))
+        assert lowest(case.body, x, -105.0, -9.0, 0.0) == pytest.approx(-8.7) and inside(case.body, (x, -105.0, -6.75)) and outside(case.body, (x, -105.0, -6.65))
+        assert inside(case.body, (x, -113.3, -0.1), (x, -113.3, -1.0))  # the ledge: 1.0 thick at its edge
+        for d in (0.5, 2.0, 4.0, 5.5):  # its underside at 45°
+            y, z = -113.15 - d, -1.05 - d
+            assert inside(case.body, (x, y, z + 0.05)) and outside(case.body, (x, y, z - 0.05))
+        assert inside(case.body, (x, -118.9, -6.6))
+
+
+def test_e480_board_cover(case, rigid):
+    """The adapter board's cover (user, Dec 25): level with the case, the plate rests on it; on the board's bare spots (0.1 over them),
+    clear of every part, open over the gold logo, a pin at each end. Hook 10 under it, on the board; the keyboard goes in over it."""
+    from rethink_case.cases.e480_case import AB_LOGO
+
+    ab = next(b for b in case.spec.bays if b.name == "adapter board")
+    b = (ab.at * ab.part.board).bounding_box()
+    cover, hook = case.bars["adapter board: cover"], case.bars["keyboard: cover hook 10"]
+    assert cover.is_valid and hook.is_valid and len(cover.solids()) == len(hook.solids()) == 1 and len(case.snaps["adapter board: cover"]) == 2
+    assert cover.bounding_box().max.Z == pytest.approx(-KEYBOARD.floor)
+    plate = case._bar(next(s for s in case.spec.bars if s.key == "adapter board: cover"), pins=False)
+    assert plate.bounding_box().min.Z == pytest.approx(b.max.Z + 0.1)
+    raised = Pos(0, 0, 0.12) * ab.shape()  # the parts at least 0.12 under it; the board under its feet not
+    hit = plate & (raised & Pos(b.center().X, b.center().Y, b.max.Z + 5.2) * Box(200, 200, 10.0))
+    assert hit is None or hit.volume < 1e-6
+    c = b.center()
+    x0, y0, x1, y1 = AB_LOGO
+    logo = Pos(c.X + (x0 + x1) / 2, c.Y + (y0 + y1) / 2, 0) * Box(x1 - x0 + 1.0, y1 - y0 + 1.0, 20)  # 0.5 all round: the cover's inside corner there is rounded
+    hit = plate & logo
+    assert hit is None or hit.volume < 1e-6
+    (x, y), long, sheet = HOOK_HOLES[10], HOOK_HOLE[1], HOOK_HOLE[3]
+    assert inside(hook, (x, y + long + 0.9, sheet + 0.5)) and outside(hook, (x, y + long + 0.9, sheet))
+    for d, holds in (((0, 0, 0.3), cover), ((0, 0, -0.3), ab.at * ab.part.board), ((0, -0.3, 0), cover), ((0, 0.3, 0), cover), ((0.3, 0, 0), cover)):
+        assert not hook & holds or (hook & holds).volume < 1e-6
+        assert ((Pos(*d) * hook) & holds).volume > 0.05, d
+    slide, turn = E480.removal
+    parts = {"cover": cover, "hook": hook}
+    for off in (-0.4, 0.0, 0.4):
+        for f in (0, 0.5, 1):
+            assert not overlaps({"keyboard": Pos(0, off + SLIDE * f, 0) * rigid.body()}, parts)
+    for angle in (0.5, 1.0, 2.0, TILT):
+        assert not overlaps({"keyboard": (Pos(*slide.vector) * rigid.body()).rotate(turn.axis, angle)}, parts)
 
 
 def test_e480_under_the_usb_c(case):

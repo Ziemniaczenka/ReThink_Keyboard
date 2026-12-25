@@ -9,11 +9,18 @@ the battery under the plate itself. What differs from the T420's (bars.py, batte
     channels()  the CB's cables' run: under the bar (user, Dec 22: they climbed onto it, a sharp bend right behind the
                 AB's sockets), from the AB's rear sockets to the right, one floor from the AB's room to the CB's, under
                 the CB's bar into its sockets (their path: ffc.py); the flat bay and the battery cable's channel as the
-                T420's; the room in front of the AB where the keyboard's own cables fold into its sockets, to the
-                plate's front edge (user, Dec 22)
+                T420's
+    cables_room()  the room in front of the AB where the keyboard's own cables fold into its sockets (user, Dec 22; Dec 25:
+                deeper, CABLES_FLOOR of case under it, 5.1 till then, and on under the palm rest): laid straight they end 24 in
+                front of the plate, so folded back into the sockets their crease is at about y -116, just past the plate's
+                front edge. The plate's edge rests on a ledge (LEDGE); under it the ceiling goes down at 45°, no support
+    board_cover()  a lid over the AB (user, Dec 25), level with the case, so that the plate rests on it: from behind the
+                keyboard's cables to the FFC sockets, open over the board's gold logo, on feet where the board is bare, a pin
+                at each end. A part of its own: the case works without it too
+    cover_hook()  the hook for hole 10, held between the cover and the board
 """
 
-from build123d import Box, Cylinder, Location, Pos
+from build123d import Box, Cylinder, Location, Plane, Polyline, Pos, extrude, make_face
 
 from rethink_case.case import BAR_GAP, BarSpec
 from rethink_case.clearance import BOARD
@@ -21,7 +28,8 @@ from rethink_case.features.battery import battery_envelope, cable_exit_y
 from rethink_case.features.channels import picoblade_room
 from rethink_case.features.common import _extruded, _ffc_way, _finger, _open_over, _placed, _rear_strip, _with_hooks
 from rethink_case.features.dims import Dims
-from rethink_case.keyboard import Prism, box, rounded
+from rethink_case.features.hooks import BarHook
+from rethink_case.keyboard import Prism, box, filleted, rounded
 from rethink_case.moves import Slide
 
 AB_SLIDE = 1.3  # the AB's last move in: forward, from behind its lips (LIP and 0.15)
@@ -32,6 +40,15 @@ BAR_UNDER = 0.0  # the bar's top this far under the keyboard's plate's room: as 
 PICOBLADE_OVER = 0.5  # more over the CB's battery plug's room, and over the cable's channel to it: 0.75 over the connector, as the
 # T420's 0.7 (user, Dec 23: it was 0.25)
 SKIRT_SHORT = 10.0  # the skirt ends this far left of the hole's right end: the 503450's cable leaves its envelope's front there
+CABLES_FLOOR = 2.0  # of case under the keyboard's cables' room (user, Dec 25: "2 instead of 5")
+LEDGE = (2.0, 1.0)  # the ledge under the plate's front edge there: back from the plate's room's front (user), thick at its edge; from
+# there its underside goes down at 45° under the palm rest
+LIP_WALL = 3.0  # the case in front of the AB's left lip stays this long: the lip hangs on it. In front of that the room is as wide
+# as the board's on the left (the 40-pin cable lies up to 19 left of its socket's middle there, by the photo)
+COVER = (1.8, 1.2)  # the AB's cover: thick, and over the sockets at its left end (2.1 high)
+COVER_FEET = 0.1  # its feet over the board
+COVER_X = -83.75  # the board's middle in the E480's K (the feet's places are given there; on another keyboard they move with the board)
+COVER_PINS = (6.0, 6.8)  # its pins' axes beside the board's room, left and right
 FFC_WIDTH = {"6": 3.5, "34": 17.5}  # the CB's cables (0.5 pitch, one more than the pins)
 FFC_APART = 0.5  # between their runs, and from the AB's rear edge
 FFC_OVER = 0.7  # the bar's cutout over the middle of the cables where they leave the AB's sockets
@@ -138,17 +155,99 @@ def ab_front(kb, ab, front: float) -> tuple[tuple[str, Prism], ...]:
     b, s = _placed(ab, ab.part.board), _placed(ab, ab.part.keepout(pockets=False))
     g = (ab.at * ab.part.pockets()["FFC guide"]).bounding_box()
     lip, back, over = b.min.Y + LIP, b.min.Y + AB_CORNER, b.max.Z + BOARD.ceiling
+    edge = front + LEDGE[0]
     return (
         ("the adapter board's front corners", box("the adapter board's front corners", s.min.X, b.min.Y - BOARD.side, s.max.X, back, s.min.Z, over)),
         ("behind the lips", box("behind the lips", s.min.X, lip, s.max.X, back, over - 0.1, plate + into)),
-        ("the keyboard's cables' turns", box("the keyboard's cables' turns", x0, front, x1, lip + 0.1, b.max.Z, plate + into)),
+        ("the keyboard's cables' turns", box("the keyboard's cables' turns", x0, edge, x1, lip + 0.1, b.max.Z, plate + into)),
         ("the FFC guide", box("the FFC guide", g.min.X, g.min.Y, x1, g.max.Y + AB_SLIDE, g.min.Z, b.max.Z + 0.1)),
     )
 
 
-def channels(dims: Dims, kb, cb, ab, battery, bar: BarSpec, up, front: float) -> tuple[tuple[str, Prism], ...]:
+def cables_room(kb, ab, front: float, bottom: float) -> tuple[tuple[str, object], ...]:
+    """The keyboard's cables' room's deep part (see the module docstring), in K. front: y of the plate's room's front; bottom: z of
+    the case's underside."""
+    (_, x1), (plate, _) = ab_opening(ab), _rear_strip(kb)
+    b, s = _placed(ab, ab.part.board), _placed(ab, ab.part.keepout(pockets=False))
+    x0, _ = ab_opening(ab)
+    floor, edge, under = bottom + CABLES_FLOOR, front + LEDGE[0], plate - LEDGE[1]
+    board, wall = b.min.Y - BOARD.side, b.min.Y - BOARD.side - 0.5 - LIP_WALL
+    line = Polyline((edge + 0.1, floor), (edge + 0.1, under), (edge, under), (edge - (under - floor), floor), close=True)
+    slope = extrude(Plane((s.min.X, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0)) * make_face(line), amount=x1 - s.min.X)
+    return (
+        ("the keyboard's cables", box("the keyboard's cables", s.min.X, edge, x1, wall, floor, plate + 0.1)),
+        ("the keyboard's cables: to the sockets", box("the keyboard's cables: to the sockets", x0, wall - 0.1, x1, board, floor, plate + 0.1)),
+        ("the keyboard's cables: under the palm rest", slope),
+    )
+
+
+def board_cover(dims: Dims, kb, ab, logo: tuple[float, float, float, float], hook: BarSpec | None = None) -> BarSpec:
+    """The AB's cover (see the module docstring). logo: x0, y0, x1, y1 of the board's gold logo in the board's own frame (its
+    middle 0): the cover is open round it, to the front. hook: hole 10's (cover_hook()): its pocket in the cover's underside.
+    Prints on its top, no supports."""
+    b, s = _placed(ab, ab.part.board), _placed(ab, ab.part.keepout(pockets=False))
+    plate, _ = _rear_strip(kb)
+    cables = next(e for e in kb.spec.extras if e.name.endswith("to the left edge"))  # over the keyboard's cables' room, on its whole way in
+    front = max(y for _, y in cables.points) + sum(m.vector[1] for m in kb.spec.removal if isinstance(m, Slide)) + 0.25
+    rear = min(_placed(ab, c.shape).min.Y for c in ab.part.components if c.label.startswith("FH34SRJ-34S")) - 1.2  # the FFC sockets stay free
+    c = b.center()
+    lx0, ly1 = c.X + logo[0] - 1.0, c.Y + logo[3] + 1.2
+    dx = c.X - COVER_X  # the feet's places are the E480's
+    left, right, base = s.min.X + 0.3, s.max.X - 0.3, plate - COVER[0]
+    pl, pr, half = s.min.X - COVER_PINS[0], s.max.X + COVER_PINS[1], dims.pin_tab
+    ty0, ty1 = -67.0, -53.0  # the left tab: between the sockets beside it
+    ry0, ry1 = ly1, ly1 + 13.6
+    r = dims.bar_round
+    outline = (((left, front), r), ((lx0, front), r), ((lx0, ly1), r), ((pr + half, ry0), r), ((pr + half, ry1), r), ((right, ry1), 0.0), ((right, rear), r),
+               ((left, rear), r), ((left, ty1), 0.0), ((pl - half, ty1), r), ((pl - half, ty0), r), ((left, ty0), 0.0))  # fmt: skip
+    foot = b.max.Z + COVER_FEET
+    feet = tuple(box(f"foot {k}", x0, y0, x1, y1, foot, base + 0.1) for k, (x0, y0, x1, y1) in enumerate(  # where the board is bare
+        ((dx - 116.0, front + 0.5, dx - 107.0, -69.0), (dx - 96.0, front + 0.5, dx - 86.0, -68.0), (dx - 70.0, front + 0.5, lx0 - 0.6, -62.0),
+         (dx - 100.0, -58.0, dx - 97.0, rear - 0.5), (dx - 73.0, -57.0, dx - 60.0, -52.0), (dx - 49.0, -64.5, dx - 44.0, -58.0)), 1))  # fmt: skip
+    cuts = [box("over the sockets at the left", s.min.X, front - 1.0, dx - 116.7, rear + 1.0, base - 5.0, plate - COVER[1])]
+    m = _placed(ab, next(p.shape for p in ab.part.components if p.label == "SOLID"))  # the mezzanine connector: the only one named so
+    cuts.append(box("over the mezzanine connector", m.min.X - 1.2, m.min.Y - 1.2, m.max.X + 1.2, rear + 1.0, base - 5.0, plate - COVER[1] - 0.2))
+    if hook is not None:
+        f, neck = hook.blocks[0], hook.blocks[1]
+        (fx0, fy0), (fx1, fy1) = (min(f.points), max(f.points))
+        nx0, nx1 = min(x for x, _ in neck.points), max(x for x, _ in neck.points)
+        feet += (box("round the hook's foot", fx0 - 2.0, front + 0.5, fx1 + 2.0, fy1 + 2.0, foot, base + 0.1),)
+        cuts += [box("the hook's foot", fx0 - BAR_GAP, fy0 - BAR_GAP, fx1 + 0.15, fy1 + BAR_GAP, base - 5.0, f.z1 + 0.05),
+                 box("the hook's neck", nx0 - 0.15, front - 1.0, nx1 + 0.15, fy0 + 0.1, base - 5.0, f.z1 + 0.05)]  # fmt: skip
+    return BarSpec(
+        ab.name,
+        name="adapter board: cover",
+        blocks=(filleted("plate", [p for p, _ in outline], base, plate, [q for _, q in outline]), *feet),
+        cuts=tuple(cuts),
+        snaps=((pl, (ty0 + ty1) / 2, base), (pr, (ry0 + ry1) / 2, base)),
+        over=(_open_over(dims, "over its left tab", pl - half, ty0, left, ty1, plate, plate), _open_over(dims, "over its right tab", right, ry0, pr + half, ry1, plate, plate)),
+        snap=dims.bar_snap,
+        arms=(0.0, 1.0, 0.0),
+        socket="case",
+        print_up=(0.0, 0.0, -1.0),
+    )
+
+
+def cover_hook(n: int, ab, kb, place: tuple[float, float], opening: float, foot_y: tuple[float, float], hook: BarHook = BarHook()) -> BarSpec:
+    """The hook for hole n in front of the cover (hole 10 is under the keyboard's cables' film, no room for the cover): a foot in the
+    cover's underside, on the board (foot_y: from, to), a neck forward from it under the film, then stem and arm as the others'. The neck is
+    half as wide as the foot: the foot can't slide out to the front."""
+    right, rear, top = place[0] + hook.thick / 2, place[1] + opening - hook.clear, _rear_strip(kb)[0] - hook.lip - hook.play
+    board, z, front = _placed(ab, ab.part.board).max.Z, hook.floor + hook.arm, rear - hook.stem
+    foot = box("foot", right - hook.bar_foot[0], foot_y[0], right, foot_y[1], board + 0.15, top)
+    return BarSpec(
+        ab.name,
+        name=f"keyboard: cover hook {n}",
+        blocks=(foot, box("neck", right - 2.0, front, right, foot_y[0] + 0.1, board + 0.6, top), box("stem", right - hook.thick, front, right, rear, top - 0.1, z),
+                box("arm", right - hook.thick, rear - 0.1, right, rear + hook.reach, hook.floor, z)),
+        pocket=(foot,),  # inside the board's room: nothing more
+        print_up=(-1.0, 0.0, 0.0),
+    )  # fmt: skip
+
+
+def channels(dims: Dims, kb, cb, ab, battery, bar: BarSpec, up, front: float, bottom: float) -> tuple[tuple[str, Prism], ...]:
     """The cuts (see the module docstring), in K. front: y of the keyboard's plate's room's front: the keyboard's cables'
-    room goes that far."""
+    room goes that far (and on under the palm rest). bottom: z of the case's underside."""
     plate, _ = _rear_strip(kb)
     into = plate + 0.1  # 0.1 into the keyboard's room: no faces on each other
     c1 = _ffc_way(cb, "FP243A")[1]
@@ -175,4 +274,5 @@ def channels(dims: Dims, kb, cb, ab, battery, bar: BarSpec, up, front: float) ->
     r = dims.cable_edge
     edge = _extruded(box("edge", hx1 - 0.1, c.min.Y, hx1 + r, rear, low - r, low)) - Pos(hx1 + r, (c.min.Y + rear) / 2, low - r) * Cylinder(r, rear - c.min.Y + 2.0, rotation=(90, 0, 0))
     picoblade = picoblade_room(cb, up, p.min.Y + at.Y, high)
-    return (("flat bay", flat), ("FFC cables' run", ffc), ("battery cable", cable), ("PicoBlade", picoblade), ("battery cable: its floor's edge", edge), ("the adapter board's rear edge", behind), *ab_front(kb, ab, front))
+    return (("flat bay", flat), ("FFC cables' run", ffc), ("battery cable", cable), ("PicoBlade", picoblade), ("battery cable: its floor's edge", edge), ("the adapter board's rear edge", behind), *ab_front(kb, ab, front),
+            *cables_room(kb, ab, front, bottom))

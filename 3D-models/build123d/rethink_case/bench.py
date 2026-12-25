@@ -301,12 +301,13 @@ def assembly_movie(dims: Dims, case: Case, label: str):
     slide = dims.rear_tongue[0] + dims.tongue_slot  # as far as its tongue goes under the case
     hooks = [b.key for b in case.spec.bars if b.bay == "keyboard"]  # the E480's (features/hooks.py)
     in_bar = {f"{bay}: bar": [b.key for b in case.spec.bars if b.bay == bay and b.key.startswith("keyboard: bar hook")] for bay in bays}  # held by a bar
+    cover = [b.key for b in case.spec.bars if b.key == "adapter board: cover" or b.key.startswith("keyboard: cover hook")]  # the E480's (features/under_plate.py)
     movie.add(
         bar("control board: switch slider"),
         bar("control board: rear panel", pivot=(x0, case.extent[3] - dims.rear_panel, hs), axis="z"),
         bar("control board: top panel", pivot=(x0, top_panel.center().Y, case.top - dims.top_panel + dims.top_tongue[1]), axis="y"),
         *(bar(name) for name in ("control board: bar", "battery: envelope", "battery: bar", "adapter board: bar") if name in case.bars),
-        *(bar(name) for name in (*hooks, *(k for held in in_bar.values() for k in held))),
+        *(bar(name) for name in (*hooks, *(k for held in in_bar.values() for k in held), *cover)),
     )
     kb = case.keyboard
     back, turn = kb.spec.removal  # its way out: back, then the front up about an axis along X
@@ -339,6 +340,8 @@ def assembly_movie(dims: Dims, case: Case, label: str):
     else:  # one bar for both (features/under_plate.py), its hooks for the keyboard already in it
         movie.step("the adapter board: down, forward under its lips", {"adapter board": way_in(bays["adapter board"].removal)})
         movie.step("the battery's and the adapter board's bar", {name: down for name in ("battery: bar", *in_bar["battery: bar"])})
+    if cover:
+        movie.step("the adapter board's cover, its hook for the keyboard in its underside", {name: down for name in cover})
     if hooks:
         from rethink_case.features.hooks import HOOK
 
