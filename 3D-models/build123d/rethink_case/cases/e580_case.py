@@ -39,12 +39,12 @@ LEGS = Legs(STRIP, FOLDING_LEG, front=(-119.0 + _L, _L, 70.0, 119.0 + _R), rear=
 MODEL = small.Model("ThinkPad E580 case (stand-in)", e580, WIDTH, HOOK_HOLES, LEGS, replace(small.LOGO_BOTTOM, x=small.LOGO_BOTTOM.x + _L), _L)
 SEAM = Seam(
     x=111.0,  # the main piece 296.8 wide with its teeth: inside what both nozzles reach (300), with the PLA under the supports
-    dowels=(("dowel", 13.5, -2.4), ("dowel", -128.4, -2.53)),  # y, z: the front one 1.29 under the palm rest (user, Dec 25: 1.2 at least), a layer
-    # over the notch for the lip, its walls clear of the slot for the plate's front edge (y -122.75)
-    # nine under the keyboard, the rear one's end 5 from the rear dowel (its key clear of the lip over the plate), the front one's
-    # 2 from the front dowel's socket; one in front of that dowel: the palm rest's edge level
-    teeth=(*chevron(-119.8, 0.2, middle=14.0, n=9), Tooth(1, -145.0, -138.0, (-LEAN, -LEAN), top=None, key=False)),
-    no_lip=((-133.2, -122.8, 1),),  # over the front dowel's socket: the palm rest is too low there; the lip under it closes the line
+    dowels=(("dowel", 13.5, -2.3), ("dowel", -128.4, -2.9)),  # y, z: the rear one a layer over the lip's notch at the bottom; the front one
+    # 0.37 lower than before, so the lip goes over it too (user, Dec 25: no exception there), 2.3 of palm rest over its socket; its walls
+    # clear of the slot for the plate's front edge (y -122.75)
+    # nine under the keyboard, all inside its pocket (y -122.15..1.95) up to their tops; one in front of the front dowel: the palm rest's
+    # edge level
+    teeth=(*chevron(-119.4, -0.8, middle=14.0, n=9), Tooth(1, -145.0, -138.0, (-LEAN, -LEAN), top=None, key=False)),
 )
 SEAMS = (SEAM,)
 COUPON = (-39.45, 23.0)  # y: the rear dowel, three teeth with their keys, the shadow line round the rear: the joint to print first
@@ -128,7 +128,7 @@ if __name__ == "__main__":
             part.label = name
         types = slicer_parts(split.case)
         kinds = {name: types["supports" if name == "supports" else "case"] for name in parts}
-        export(Compound(label="E580 joint coupon", children=list(parts.values())), TESTS / "E580" / "E580_joint_coupon_3", formats=("step", "3mf"), parts=kinds)
+        export(Compound(label="E580 joint coupon", children=list(parts.values())), TESTS / "E580" / "E580_joint_coupon_4", formats=("step", "3mf"), parts=kinds)
     if EXPORT_PIECES:
         for k, name in enumerate(PIECES):
             export(split.printed(k, f"E580 {name} piece"), RELEASE / "E580" / f"E580_{name}", formats=("step", "3mf"), parts=slicer_parts(split.case))

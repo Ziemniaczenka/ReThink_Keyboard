@@ -1,13 +1,13 @@
-"""A case too long for the printer, in pieces that join along X (Dec 25, 2026; user: "propose how to split the kb in parts"; the third
+"""A case too long for the printer, in pieces that join along X (Dec 25, 2026; user: "propose how to split the kb in parts"; the fourth
 version of the joint, the user's: chevron teeth, bow ties on them, a shelf that hides them from below; nothing of it printed). The finished
 case (Case.body) is cut at each Seam's x and the joint worked into both faces. In K:
 
     teeth     chevrons: seen from above square teeth `deep` into each other on both sides of the seam; seen from the side their flanks
               stand at 60 degrees, in front of the middle leaning one way, behind it the other: the pieces slide together along X and go
-              nowhere in Y or Z (leaning one way only they'd slide along the slope)
+              nowhere in Y or Z (leaning one way only they'd slide along the slope). Their ends touch the other piece: the stop
     shelf     (user's sketch, Dec 25) under all the teeth, on the right piece, whose teeth stand on it: from the shadow line only the
-              shelf is seen, no tooth. Its end against the left piece is the stop, hidden: 0 there, `tip` at the teeth's ends. Under it
-              the left piece's skin, as far as the shadow line. Supports under the shelf and under the left piece's teeth
+              shelf is seen, no tooth. Its end in one plane with the teeth's, touching too; the left piece's teeth lie on it. Under it
+              the left piece's skin, as far as the shadow line. Supports under the shelf and in the left piece's slot for it
     keys      bow ties (seen from above, 45 degree shoulders), one over the end of each tooth, dropped into both pieces from above,
               under the keyboard, which keeps them in: they carry the pull when the keyboard is lifted by one end. Their play along X is
               the shoulders' gap x 1.41
@@ -16,7 +16,12 @@ case (Case.body) is cut at each Seam's x and the joint worked into both faces. I
               they show (rear strip, palm rest). "plain": the table's L. No pins on the pieces: a pin sticking out sideways would print in
               the air. Printed lying; plugged in with the flat side up
     reveal    a shadow line all round the outside, the bottom too, not under the keyboard: a small step doesn't show in it. Behind it no
-              light comes through (user, Dec 25): a lip on the right piece reaches under the left one's skin; under the teeth the shelf
+              light comes through (user, Dec 25): a lip on the right piece, as thick as the shelf (at the bottom the two are one),
+              reaches under the left one's skin. It goes over the front dowel too: there the main piece's socket is open to the lip's
+              notch and the lip is its ceiling (user, Dec 25)
+    gaps      (user, Dec 25: only the shadow line doesn't touch, one level everywhere) 0 at all ends along X and between the shelf and
+              what lies on it; `gap` at the teeth's flanks, `lip_gap` between the lip and the skin, and under the lip on top, which
+              hangs free while it prints
     skin      1.2 of case at least between the outside and the joint (user, Dec 25: over it the palm rest was 0.8)
 
 pieces: the split's Parts, from the left. problems(): what doesn't work (a joint in a room, a piece too big for the printer).
@@ -129,17 +134,14 @@ class Seam:
     x: float
     dowels: tuple[tuple[str, float, float], ...]  # "dowel" or "plain", y, z of its axis
     teeth: tuple[Tooth, ...]
-    no_lip: tuple[tuple[float, float, int], ...] = ()  # y from, to; +1 on top, -1 at the bottom: a dowel's socket is there
     key: Key = Key()
     deep: float = 4.0  # the teeth, on each side of the seam: 8 into each other
-    gap: float = 0.1  # square to the teeth's flanks
-    tip: float = 0.3  # at their ends
-    reveal: float = 1.0  # the shadow line: wide (half in each piece); as deep as the skin, in the right piece to the lip
+    gap: float = 0.1  # square to the teeth's flanks: half off the tooth, half off its slot, so each flank is one plane across the seam
+    reveal: float = 0.5  # the shadow line: wide (half in each piece; user, Dec 25: 1.0 before); as deep as the skin, in the right piece to the lip
     skin: float = 1.2  # the case outside the joint
-    shallow: float = 0.8  # the shadow line's depth on top at no_lip: there it ends on the seam, over the socket
-    lip: tuple[float, float] = (1.5, 0.6)  # past the seam, thick (beside the dowels: their sockets leave no more)
-    shelf: float = 1.0  # the lip under the teeth, as far as they go: thick
-    lip_gap: float = 0.2  # over and under both, and at the lip's end: a layer
+    lip: float = 1.5  # past the seam
+    shelf: float = 1.0  # the lip under the teeth, as far as they go: thick, the lip too
+    lip_gap: float = 0.2  # between them and the skin; under the lip, but at the bottom: a layer
 
     @property
     def rim(self) -> float:
@@ -148,20 +150,18 @@ class Seam:
 
     @property
     def over_shelf(self) -> float:
-        """How far the left piece's teeth stay over the outside at the bottom."""
-        return self.rim + self.shelf + self.lip_gap
+        """The shelf's top over the outside at the bottom: the left piece's teeth lie on it."""
+        return self.rim + self.shelf
 
-    @property
-    def shelves(self) -> list[tuple[float, float]]:
-        """The shelf's y from, to: under each row of teeth."""
+    def shelves(self, z: float, grow: float = 0.0) -> list[tuple[float, float]]:
+        """The shelf's y from, to: under each row of teeth, its ends where their flanks (`grow` out) meet its top (z)."""
         rows: list[list[Tooth]] = []
         for t in sorted(self.teeth, key=lambda t: t.front):
             if rows and abs(rows[-1][-1].rear - t.front) < 1e-6:
                 rows[-1].append(t)
             else:
                 rows.append([t])
-        zs = (Tooth.MID - 3.0, Tooth.MID - 1.7)  # its underside, the teeth's over it
-        return [(min(r[0].y(z)[0] for z in zs), max(r[-1].y(z)[1] for z in zs)) for r in rows]
+        return [(r[0].y(z, grow)[0], r[-1].y(z, grow)[1]) for r in rows]
 
     def tip_x(self, tooth: Tooth) -> float:
         return self.x - tooth.side * self.deep
@@ -215,32 +215,36 @@ class Split:
         """From d0 to d1 under the outside."""
         return Part((self._inside(seam, d0, x0, x1) - self._inside(seam, d1, x0 - 1.0, x1 + 1.0)).wrapped)
 
+    def _shelf_z(self, seam: Seam) -> float:
+        """The shelf's top."""
+        return self.case.bottom_z(seam.x, 0.0) + seam.over_shelf
+
     def tooth(self, seam: Seam, tooth: Tooth, slot: bool = False) -> Part:
-        """The tooth, its foot 0.5 into its piece; slot: what it needs in the other one. The left piece's end over the shelf."""
-        root, end = seam.x + tooth.side * (0.0 if slot else 0.5), seam.tip_x(tooth) - tooth.side * (seam.tip if slot else 0.0)
+        """The tooth, its foot 0.5 into its piece; slot: what it needs in the other one, its end where the tooth's is."""
+        root, end = seam.x + tooth.side * (0.0 if slot else 0.5), seam.tip_x(tooth)
         x0, x1 = min(root, end), max(root, end)
-        prism = tooth.prism(x0, x1, seam.gap if slot else 0.0, 0.15 if slot else 0.0)
-        depth = seam.rim if tooth.side > 0 else seam.over_shelf
-        found = _and(prism, self._inside(seam, depth - (seam.lip_gap if slot else 0.0), x0 - 1.0, x1 + 1.0))
-        if slot and tooth.side > 0:  # down to the shelf's notch: beside the shelf the left piece stands to its end, the stop
-            found = _and(found, Pos(seam.x, 0, self.case.bottom_z(seam.x, 0.0) + seam.over_shelf - 0.05) * Box(BIG, BIG, 100.0, align=UP_FROM_BASE))
+        prism = tooth.prism(x0, x1, seam.gap / 2 if slot else -seam.gap / 2, 0.15 if slot else 0.0)
+        depth = seam.over_shelf if tooth.side < 0 else seam.skin if slot else seam.rim
+        found = _and(prism, self._inside(seam, depth, x0 - 1.0, x1 + 1.0))
+        if tooth.side > 0:  # it stands on the shelf
+            found = _and(found, Pos(seam.x, 0, self._shelf_z(seam)) * Box(BIG, BIG, 100.0, align=UP_FROM_BASE))
         return found
 
     def lip(self, seam: Seam, notch: bool = False) -> Part:
         """The right piece's lip under the shadow line and the shelf under the teeth, 0.5 into it; notch: what they need in the left
-        one (nothing at the shelf's end: the stop). No lip over the keyboard's plate (1.2 of case there) and at seam.no_lip."""
-        (out, thick), g = seam.lip, seam.lip_gap if notch else 0.0
-        x0, x1 = seam.x - out - g, seam.x + (0.0 if notch else 0.5)
-        ring = self._band(seam, seam.rim - g, seam.rim + thick + g, x0, x1)
+        one (nothing at their ends and over the shelf: they touch). No lip over the keyboard's plate (1.2 of case there)."""
+        g = seam.lip_gap if notch else 0.0
+        x0, x1 = seam.x - seam.lip, seam.x + (0.0 if notch else 0.5)
+        core = self._inside(seam, seam.over_shelf + g, x0 - 1.0, x1 + 1.0)
+        ring = self._inside(seam, seam.rim - g, x0, x1) - core
+        if notch:  # the core down to the shelf's top
+            ring = ring - Pos(0, 0, -g) * core
         kb = self.case.keyboard.keepout().bounding_box()
-        cuts = []
-        for y0, y1, up in ((kb.min.Y - 0.6, kb.max.Y + 0.6, 1), *seam.no_lip):
-            y0, y1 = y0 + g, y1 - g
-            cuts.append(Pos(seam.x, (y0 + y1) / 2, Tooth.MID + up * 50.0) * Box(20.0, y1 - y0, 100.0))
-        ring = _minus(ring, cuts)
-        under = self._band(seam, seam.rim - g, seam.rim + seam.shelf + g, seam.x - seam.deep, x1)
-        low = self.case.bottom_z(seam.x, 0.0) + seam.over_shelf + 0.5  # the band at the bottom only
-        shelves = [_and(under, Pos(seam.x, (y0 + y1) / 2, low - 50.0) * Box(20.0, y1 - y0 + 2 * g, 100.0)) for y0, y1 in seam.shelves]
+        y0, y1 = kb.min.Y - 0.6 + g, kb.max.Y + 0.6 - g
+        ring = _minus(ring, [Pos(seam.x, (y0 + y1) / 2, Tooth.MID + 50.0) * Box(20.0, y1 - y0, 100.0)])
+        top = self._shelf_z(seam)
+        under = _and(self._inside(seam, seam.rim - g, seam.x - seam.deep, x1), Pos(seam.x, 0, top - 50.0) * Box(BIG, BIG, 100.0))
+        shelves = [_and(under, Pos(seam.x, (y0 + y1) / 2, 0) * Box(20.0, y1 - y0, 100.0)) for y0, y1 in seam.shelves(top, seam.gap / 2 if notch else -seam.gap / 2)]
         return Part((ring + shelves).wrapped)
 
     def negatives(self, seam: Seam, side: int) -> dict[str, Part]:
@@ -261,10 +265,7 @@ class Split:
             out["notch"] = self.lip(seam, notch=True)
         wide = seam.reveal / 2
         xs = (seam.x, seam.x + wide) if side > 0 else (seam.x - wide, seam.x)
-        line = self._band(seam, 0.0, seam.rim if side > 0 else seam.skin, *xs)
-        for y0, y1, up in seam.no_lip:
-            line = _minus(line, [_and(self._band(seam, seam.shallow, seam.skin + 0.5, *xs), Pos(seam.x, (y0 + y1) / 2, Tooth.MID + up * 50.0) * Box(20.0, y1 - y0, 100.0))])
-        out["shadow line"] = line
+        out["shadow line"] = self._band(seam, 0.0, seam.rim if side > 0 else seam.skin, *xs)
         return out
 
     def adds(self, seam: Seam, side: int) -> dict[str, Part]:
@@ -272,8 +273,8 @@ class Split:
         return out | ({"lip": self.lip(seam)} if side > 0 else {})
 
     def helpers(self, seam: Seam, side: int) -> Part | None:
-        """Support enforcers for the joint: under the lip and the shelf (`rim` over the bed), under the left piece's teeth (between
-        them and its skin, and past that from the bed), and in a slot under the palm rest's skin. The lip on top and the skin over
+        """Support enforcers for the joint: under the lip and the shelf (`rim` over the bed), under the left piece's teeth and what
+        else lies on them (between it and its skin, past that from the bed), and in a slot under the palm rest's skin. The lip on top and the skin over
         its notch (1.5 and 1.2 out) go without."""
         from rethink_case.printing import INTO
 
@@ -285,6 +286,7 @@ class Split:
         else:
             under = _and(self._band(seam, 0.0, seam.over_shelf + INTO, seam.x - seam.deep, seam.x + reach), low)
             slabs += [_and(under, t.prism(seam.x - 5.0, seam.x + reach + 1.0, 0.3)) for t in seam.teeth if t.side < 0]
+            slabs.append(_and(under, Pos(seam.x - seam.lip / 2, 0, 0) * Box(seam.lip, BIG, 100.0)))
             high = Pos(seam.x, 0, Tooth.MID + 50.0) * Box(BIG, BIG, 100.0)
             skin = _and(self._band(seam, seam.skin - INTO, seam.skin + 1.0, seam.x - reach, seam.x), high)
             slabs += [_and(skin, t.prism(seam.x - reach - 1.0, seam.x + 1.0)) for t in seam.teeth if t.side > 0 and t.top is None]
@@ -320,8 +322,9 @@ class Split:
 
     def problems(self, printer: tuple[float, float] = (325.0, 320.0), wall: float = 0.8, thin: float = 0.2) -> list[str]:
         """What's wrong: a joint's part or its walls in a room (`wall` of case round a socket), a key's pocket too near its tooth's
-        flanks, a dowel's socket nearer than `thin` (a layer) to the notch, the shadow line or a slot, or than the skin to the outside, an
-        invalid piece, one too big for the printer, pieces or keys that meet."""
+        flanks, a dowel's socket nearer than `thin` (a layer) to the shadow line, a slot or the notch, or than the skin to the outside
+        (it may open into the notch: the lip closes it), a dowel at the lip, an invalid piece, one too big for the printer, pieces or
+        keys that meet."""
         from snapshroom import SnapSocket
 
         found = []
@@ -333,7 +336,7 @@ class Split:
             for k, tooth in seam.keyed:  # up to the case's level under the plate; 1 of case round it and under it
                 x, y = seam.key_at(tooth)
                 need[f"key {k}"] = Part((Pos(x - b.pry[0] / 2, y, b.top - 0.05) * Box(2 * b.half + b.pry[0] + 2.0, b.head_w + 2.0, b.height + b.floor + 1.0, align=(Align.CENTER, Align.CENTER, Align.MAX))).wrapped)
-                left = min(s * (tooth.y(z)[i] - y) - b.head_w / 2 - b.side for z in (b.top, b.top - b.height - b.floor) for i, s in ((0, -1), (1, 1)))
+                left = min(s * (tooth.y(z, -seam.gap / 2)[i] - y) - b.head_w / 2 - b.side for z in (b.top, b.top - b.height - b.floor) for i, s in ((0, -1), (1, 1)))
                 if left < wall:
                     found.append(f"seam {n}: key {k}: only {left:.2f} of its tooth beside it")
             outer = self._band(seam, 0.0, seam.skin, seam.x - 20.0, seam.x + 20.0)
@@ -345,8 +348,12 @@ class Split:
                     if _and(socket, outer) is not None:
                         found.append(f"seam {n}: {kind} {k}, {side:+d}: less than {seam.skin:g} of case over or under its socket")
                     for name, cut in away.items():
-                        if (near := socket.distance_to(cut)) < thin:
+                        if (near := socket.distance_to(cut)) < thin and not (name == "notch" and _and(socket, cut) is not None):
                             found.append(f"seam {n}, {'left' if side < 0 else 'right'} piece: {kind} {k}: {near:.2f} from the {name}")
+            lip = self.lip(seam)
+            for name, pin in self.loose().items():
+                if name.startswith(f"seam {n}: ") and "key" not in name and (near := pin.distance_to(lip)) < thin:
+                    found.append(f"{name}: {near:.2f} from the lip")
             for name, tool in need.items():
                 inside = case & tool
                 short = tool.volume - (inside.volume if inside is not None else 0.0)

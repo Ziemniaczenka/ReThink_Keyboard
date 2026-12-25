@@ -4,7 +4,8 @@ corners, side notch and hook) moves right; what reaches across it (the plate, th
 of the arrows' keys is the numpad's. In the keyboard frame K (x from the middle of this plate, so the E480's things are at SHIFT).
 
 To measure (what the E580's own file needs; the E480's list: reference/ReThink_E480.txt):
-    the plate      its width in all, its front edge under the numpad (as far forward as the arrows'?), its corners
+    the plate      its width in all, its front edge under the numpad (user, Dec 25: right of the arrows it steps back, nearer the main part's
+                   than the arrows'; here as far forward as theirs, so the seam gets more palm rest than this one has), its corners
     tabs, ledge    their places on the longer front edge (here none is added under the numpad)
     side notches   from the rear, both sides
     underneath     hook holes (more under the numpad?), the cables: where the 40-pin's leaves, from the left edge

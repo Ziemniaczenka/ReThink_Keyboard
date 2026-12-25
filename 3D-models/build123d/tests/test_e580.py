@@ -122,25 +122,55 @@ def test_split_no_light(slab):
         return any(part.find_intersection_points(Axis(at, way)) for part in parts)
 
     for k in range(12):
-        x = SEAM.x - 0.45 + 0.09 * k  # what's seen in the line
+        x = SEAM.x + SEAM.reveal * (0.9 * k / 11 - 0.45)  # what's seen in the line
         for y in [-149.0 + 1.5 * n for n in range(113)]:  # up through the case
             assert blocked((x, y, -50.0), (0, 0, 1)), (x, y)
 
 
 def test_split_teeth_hidden_from_below(slab):
-    """User's sketch, Dec 25: up through the shadow line at the bottom only the right piece's shelf is seen, at one depth, no tooth; its
-    end is the stop: it touches the left piece, the teeth's ends don't."""
+    """User's sketch, Dec 25: up through the shadow line at the bottom only the right piece's shelf is seen, at one depth, no tooth."""
     left, right = slab.pieces
-    front, rear = SEAM.shelves[-1]
+    front, rear = SEAM.shelves(-8.7 + SEAM.over_shelf)[-1]
     for k in range(60):
         y = front + 0.3 + (rear - front - 0.6) * k / 59
-        for x in (SEAM.x - 0.4, SEAM.x + 0.1, SEAM.x + 0.4):
+        for x in (SEAM.x - 0.2, SEAM.x + 0.1, SEAM.x + 0.2):
             up = Axis((x, y, -20.0), (0, 0, 1))
             assert min(p.Z for p, _ in right.find_intersection_points(up)) == pytest.approx(-8.7 + SEAM.rim, abs=1e-4), (x, y)
-            assert min((p.Z for p, _ in left.find_intersection_points(up)), default=9.0) > -8.7 + SEAM.rim + SEAM.shelf
-    thin = Pos(SEAM.x, (front + rear) / 2, -8.7 + SEAM.rim + SEAM.shelf / 2) * Box(20.0, rear - front - 1.0, 0.2)
-    ends = [f for part in (left, right) for f in (part & thin).faces() if abs(f.center().X - SEAM.x + SEAM.deep) < 1e-4]
-    assert [f.area for f in ends] == pytest.approx([0.2 * (rear - front - 1.0)] * 2, rel=1e-3)  # both, all along the teeth
+            assert min((p.Z for p, _ in left.find_intersection_points(up)), default=9.0) > -8.7 + SEAM.over_shelf - 1e-4
+
+
+def test_split_flush(slab):
+    """User, Dec 25: the teeth touch: at their ends, the shelf's too, in one plane on each side, and where they lie on the shelf; only the
+    shadow line doesn't."""
+    left, right = slab.pieces
+    back = Pos(0.01, 0, 0) * left  # 0.01 into the right piece: over all the teeth's ends and the shelf's
+    assert meets(back, right) > 0.01 * 400
+    assert meets(left, right) < 1e-3
+    assert meets(Pos(0, 0, -0.01) * left, right) > 0.01 * 200  # the left teeth on the shelf
+    outer = slab._band(SEAM, 0.0, SEAM.skin, SEAM.x - SEAM.reveal / 2, SEAM.x + SEAM.reveal / 2)
+    assert meets(outer, left) + meets(outer, right) < 1e-3
+
+
+def test_split_one_level(slab):
+    """User, Dec 25: no two levels 0.1 or so apart, on the teeth or beside the shadow line: no strip that narrow between two edges but
+    in the dowels' sockets (SnapShroom's) and where the palm rest's curve is cut (two short pieces of it)."""
+    for piece in slab.pieces:
+        for f in piece.faces():
+            c, narrow = f.center(), 2 * f.area / sum(e.length for e in f.edges())
+            if abs(c.X - SEAM.x) > SEAM.deep + 0.5 or any(abs(c.Y - y) < 4.9 for _, y, _ in SEAM.dowels) or not f.geom_type.name == "PLANE":
+                continue
+            assert narrow > SEAM.gap + 0.05, (c, narrow)
+
+
+def test_split_lip_over_the_dowels(slab):
+    """User, Dec 25: no exception at the front dowel: the lip goes over and under both, the pins clear of it."""
+    lip = slab.lip(SEAM)
+    for name, pin in slab.loose().items():
+        if "key" not in name:
+            assert pin.distance_to(lip) > 0.2, name
+    for _, y, z in SEAM.dowels:
+        for way in (1, -1):
+            assert lip.find_intersection_points(Axis((SEAM.x - 1.0, y, z), (0, 0, way))), (y, way)
 
 
 def test_split_skin(slab):
