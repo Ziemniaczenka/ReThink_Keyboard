@@ -1,14 +1,12 @@
 # build123d CAD
 
-The 3D-printed parts are written in Python with [build123d](https://github.com/gumyr/build123d). Every dimension is a parameter: change a number, rerun the file, and it exports a new STEP file.
-
-The exported parts go into [3D-models/release](../3D-models/release/): a folder per keyboard (`T420/`, `E480/`: the case and the parts that go on it), `universal/` for the parts every ReThink uses (the FFC guide, the folding leg) and `tools/` for the molds that cast the silicone parts. While the cases are prereleases, the keyboards' folders are not kept in git: run the case's file to export them. You only need the steps below to change a part.
+The 3D-printed parts are written in Python with [build123d](https://github.com/gumyr/build123d). 
+The exported parts go into [3D-models/release](../3D-models/release/): a folder per keyboard (`T420/`, `E480/`: the case and the parts that go on it), `universal/` for the parts shared between ReThink keyboards (FFC guide,  folding leg) and `tools/` for helpers, currently only the molds for casting silicone parts.
 
 ## Files
 
 | Path | What |
 | --- | --- |
-| `3D-models/build123d/` | Python sources: split into folders, one file per part |
 | `3D-models/build123d/ReThink_adapter/ffc_guide.py` | FFC cable guide, snaps onto the adapter board |
 | `3D-models/build123d/cad_tools.py` | helpers shared by the part files (export) |
 | `3D-models/build123d/templates/component.py` | template for a new part file: copy it and replace the TODOs |
@@ -89,11 +87,11 @@ A part file is split into cells by `# %%` lines:
 1. Change the **default values** of the class parameters, for example `width: float = 24.5`. The defaults are the released part: the Export cell builds it with them.
 2. Run the whole file and check that the Check cell prints `collisions: none`.
 3. With `EXPORT = True` in the Export cell, the files in `3D-models/release/universal/` are updated. A file is rewritten only when its geometry changed, so git shows only real changes. Set `EXPORT = False` while experimenting.
-4. Commit the `.py` file together with the exported files.
+4. Commit the `.py` file (for the FFC guide together with its exported files).
 
 ## Printing
 
-Only STEP files are committed. They hold the exact geometry, and PrusaSlicer (2.5+), Bambu Studio and OrcaSlicer import them directly and turn them into a mesh. In Bambu Studio and OrcaSlicer, enable the STEP mesh settings dialog in the preferences to choose how fine that mesh is.
+The cases' STEP and 3MF files aren't in git: they will be attached to the [releases](https://github.com/Ziemniaczenka/ReThink_keyboard/releases). Only the FFC guide, small and finished, is committed.
 
 Parts in two materials (the CB's panels: translucent caps on their windows) are exported with the second material as a body of its own. In Bambu Studio or OrcaSlicer, split the object into parts and give those bodies the second filament.
 
