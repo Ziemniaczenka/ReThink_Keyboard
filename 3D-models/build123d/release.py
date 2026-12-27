@@ -2,7 +2,7 @@
 
     ReThink_T420_<version>.zip      the T420's case and the parts that go on it (STEP, 3MF)
     ReThink_E480_<version>.zip      the E480's, with its hooks and the adapter board's cover
-    ReThink_common_<version>.zip    what every case needs: the folding leg, the FFC guide, the silicone's molds
+    ReThink_common_<version>.zip    what every case needs: the folding leg, the FFC guide, the silicone's molds, the socket tool
     ReThink_adapter_<version>.zip   the adapter board: Gerbers, BOMs, schematic (KiCad's exports, copied from circuit/)
 
 They go into 3D-models/release/zips/<version> (not in git). The parts are built into an empty folder of their own, never
@@ -67,6 +67,7 @@ FILES: dict[str, dict[str, tuple[tuple[str, ...], str]]] = {
         "folding_leg": (CAD, "print 2 for a case"),
         "folding_leg_cap_mold_x6": (CAD, "mold: the folding legs' silicone caps, 6 at once (a case needs 2)"),
         "strip_mold_x7": (CAD, "mold: the silicone strips under the case, 7 at once (a case needs 7)"),
+        "socket_tool": (CAD, "opens the snap fit sockets before the first pin: end 1 in and out, then end 2"),
         "ffc_guide": (("step", "stl"), "guides the 12-pin cable into the adapter board: only for keyboards on FFC2"),
     },
     "adapter": {
@@ -126,10 +127,12 @@ def build_common(to: Path) -> None:
     from cad_tools import export
     from ReThink_adapter.ffc_guide import FfcGuide
     from rethink_case.legs import FOLDING_LEG, LEGS_IN_MOLD, STRIP, STRIPS_IN_MOLD, _export
+    from rethink_case.socket_tool import SocketTool
 
     _export(FOLDING_LEG.printed(), to, "folding_leg")
     _export(FOLDING_LEG.mold_printed(LEGS_IN_MOLD), to, f"folding_leg_cap_mold_x{LEGS_IN_MOLD}")
     _export(STRIP.mold(STRIPS_IN_MOLD), to, f"strip_mold_x{STRIPS_IN_MOLD}")
+    _export(SocketTool(), to, "socket_tool")
     export(FfcGuide(), to / "ffc_guide")
 
 

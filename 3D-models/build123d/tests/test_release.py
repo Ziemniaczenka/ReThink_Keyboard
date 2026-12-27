@@ -41,6 +41,24 @@ def test_the_adapters_files_are_in_the_repo(tmp_path):
     release.check("adapter", tmp_path)
 
 
+def test_the_socket_tool_opens_the_cases_sockets():
+    """End 1 bends each arm half as far as the pin's head does, end 2 is the pin; both go in as deep as a pin."""
+    from build123d import Box, Edge, Location, Part, Pos
+    from snapshroom import SnapPin, SnapSocket
+
+    from rethink_case.socket_tool import SocketTool
+
+    tool, pin, block = SocketTool(), SnapPin("M"), Part(SnapSocket("M", 90).wrapped)
+    assert tool.is_valid and len(tool.solids()) == 1
+    assert min(v.Z for v in tool.tessellate(0.01)[0]) == pytest.approx(0, abs=1e-6)  # flat on the bed (the box of a cut round body is too big)
+    p = pin.p
+    teeth = p.neck_d / 2 + p.tooth_gap - p.preload90
+    for end, reach in ((1, (teeth + p.head_r) / 2), (2, p.head_r)):
+        head = tool.seated(end, Location()) & Pos(0, 0, 3.9) * Box(20, 20, 5)  # from the neck on: its foot is wider
+        assert max(v.X for v in head.tessellate(0.005)[0]) == pytest.approx(reach, abs=0.01)
+        assert len((tool.seated(end, Location()) & block).solids()) == 2  # only the two teeth are in its way
+
+
 def test_how_many_hooks_and_what_the_molds_cast():
     from rethink_case.cases.e480_case import BAR_HOOKS, HOOKS
     from rethink_case.legs import LEGS_IN_MOLD, STRIPS_IN_MOLD
