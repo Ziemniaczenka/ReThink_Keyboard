@@ -240,7 +240,7 @@ def export_case(cases: dict, out, label: str, on: str, envelopes: dict | None = 
         remove(f"{stem}_fuzzy_skin", f"{stem}_supports")  # files of their own before Dec 14
         for spec in c.spec.bars:  # with windows or supports: one object, its parts typed (user, Dec 15)
             stem = f"{label}_{re.sub(r' [0-9]+$', '', spec.key).replace(': ', '_').replace(' ', '_')}"  # "hook 1", "hook 3": all alike, one file
-            typed = bool(spec.windows or spec.supports or spec.bridges)
+            typed = bool(spec.windows or spec.supports)
             shape = printed_bar(c, spec.key, f"{label} {spec.key}") if typed else c.bars_printed()[spec.key][0]
             pieces.setdefault(stem, {})[angle] = shape
             kinds[stem] = SLICER_PARTS if typed else None

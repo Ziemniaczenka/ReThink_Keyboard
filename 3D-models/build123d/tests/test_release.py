@@ -61,8 +61,9 @@ def test_the_socket_tool_opens_the_cases_sockets():
 
 def test_how_many_hooks_and_what_the_molds_cast():
     from rethink_case.cases.e480_case import BAR_HOOKS, HOOKS
-    from rethink_case.legs import LEGS_IN_MOLD, STRIPS_IN_MOLD
+    from rethink_case.legs import LEGS_IN_MOLDS, STRIPS_IN_MOLD
 
     assert f"print {len(HOOKS)}:" in release.E480_ONLY["keyboard_hook"]
     assert f"print {len(BAR_HOOKS)}:" in release.E480_ONLY["keyboard_bar_hook"]
-    assert {f"folding_leg_cap_mold_x{LEGS_IN_MOLD}", f"strip_mold_x{STRIPS_IN_MOLD}"} <= set(release.FILES["common"])
+    molds = {f"folding_leg_cap_mold_x{legs}" for legs in LEGS_IN_MOLDS} | {f"strip_mold_x{STRIPS_IN_MOLD}"}
+    assert molds == {name for name in release.FILES["common"] if "mold" in name}

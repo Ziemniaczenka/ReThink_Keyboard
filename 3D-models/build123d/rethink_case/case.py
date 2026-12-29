@@ -192,8 +192,8 @@ class BarSpec:
     outside: tuple = ()  # pieces of it outside the case's outline (a handle standing proud): kept, not cut to it
     supports: tuple = ()  # support enforcers for its print (in K): under what hangs in the air as it prints (a
     # panel's tongue; user, Dec 15), exported with it (printing.printed_bar)
-    bridges: tuple = ()  # narrow bridges in it (in K): a modifier's, so that they slice as bridges, not as overhang walls
-    # (the top panel's button's; user, Dec 23, 2026)
+    edges: tuple = ()  # holes for it in the case whose edges have to print clean: the ceiling round each supported all
+    # round (printing.EDGE; user, Dec 29, 2026: the button's plunger)
 
     @property
     def key(self) -> str:

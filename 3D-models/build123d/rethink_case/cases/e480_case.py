@@ -9,7 +9,7 @@ features/under_plate.py. In the keyboard frame K (x from the middle, y from the 
                    plate: as high as its bar lets it (CB_TOP): the bar's top just under the keyboard's cables there. As far
                    right as its FFC cables reach (FFC_SPARE left over)
     adapter board  under the plate on the left, in front of the battery's way in; its 40-pin socket under the keyboard's
-                   40-pin cable (39.5 from the left edge). In: straight down, AB_SLIDE forward under two lips; its rear
+                   40-pin cable (39.5 from the left edge). In: straight down, AB_SLIDE forward under two lips at its corners; its rear
                    edge under the battery's bar. The keyboard's cables fold (user, Dec 22: they can): they reach y -62
                    without a fold, its sockets are at about -93.5. CABLES_OVER of room for the fold over its parts, and room
                    in front of its sockets, on under the palm rest (user, Dec 25: under_plate.cables_room())
@@ -168,14 +168,14 @@ BAR_HOOKS = {2: "control board", 7: "battery", 9: "battery"}  # the holes with a
 # board's room), the case under it
 COVER_HOOK = (10, (-71.0, -64.0))  # hole 10: a hook held by the adapter board's cover (user, Dec 25), its foot's y; 8 is over the board's logo
 AB_LOGO = (21.65, -7.63, 40.05, 2.68)  # the gold logo on the adapter board (its mask's openings in the KiCad file), from the board's middle
-CB_BAR_RIGHT = (98.5, 115.2, 106.4)  # the CB's bar's right end, forward to hook 2's foot: its left and right end, and the finger pit's left
-# end: 1.0 of case between it and the wall that keeps the hook in. 4.5 longer than its pin needs, for the pit
-WALLS = Walls(front=18.55, rear=1.65, floor=1.65, edge=1.0, corners=(2.0, 1.0, 0.5))  # the T420's (its floor 1.6: the 0.05 the
+CB_BAR_RIGHT = (98.5, 115.2)  # the CB's bar's right end, forward to hook 2's foot: its left and right end. 4.5 longer than its pin needs, for
+# the pit under that end
+WALLS = Walls(front=18.05, rear=1.65, floor=1.65, edge=1.0, corners=(2.0, 1.0, 0.5))  # the T420's (its floor 1.6: the 0.05 the
 # battery went up, so the case is 13.2 high as before, whole layers); the convex corners inside rounded
-# where that comes out clean (corners.py; user, Dec 23)
+# where that comes out clean (corners.py; user, Dec 23). The front 0.5 less with the island's room 0.5 longer (Dec 28): the outside as before
 PROFILE = dict(front_corner=CORNER, palm=1.2, front=-4.2, steep=80.0, ease=10.0, chamfer=1.0, round=0.5, edge=1.0)  # the T420's but: the palm
 # rest 1.2 under the top (0.3 over the plate's top): 1.3 of lip over the tabs' room; the front edge as thick as the T420's
-LOGO_BOTTOM = Logo(-1.1, -67.2, 121.0, up=(1.0, 1.0, 0.0))  # the T420's
+LOGO_BOTTOM = Logo(-1.1, -67.2, 121.0, up=(1.0, 1.0, 0.0), depth=0.2)  # the T420's
 
 
 MODEL = Model("ThinkPad E480 case", e480, WIDTH, HOOK_HOLES, LEGS, LOGO_BOTTOM)
@@ -235,7 +235,7 @@ def case_spec(model: Model, kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, wa
     flat = tuple(Frames.printed_on(0.0, on).print_up)
     rear_lips = box("the control board's rear lips", room.min.X, board.max.Y - 4.0, room.max.X, room.max.Y, bottom, kb.spec.lip_top)  # small: not rounded
     return CaseSpec(model.name, kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, model.legs, profile,
-                    logo=model.logo, pin_up=flat, sharp=(rear_lips,), fills=(*under_plate.lips(kb, ab_bay), rest))  # fmt: skip
+                    logo=model.logo, pin_up=flat, sharp=(rear_lips,), fills=(*under_plate.corner_lips(kb, ab_bay), rest))  # fmt: skip
 
 
 def envelope_for(cell: Battery):

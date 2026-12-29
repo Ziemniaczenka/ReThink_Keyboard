@@ -18,18 +18,18 @@ def control_board_top_panel(dims: Dims, kb, bay, rear: float, x0: float, x1: flo
     long as the rear panel). The status LEDs' windows: one block under the panel, a tunnel in it down to each
     LED (walls between them: no light from one to the next), through a big hole in the case; each tunnel's top a
     translucent cap (a second material). The button over the tact switch: a square with round corners (user,
-    Dec 11: bigger, fillets) in a slot, hung on 4 bridges at 45° from its corners (user, Dec 10: 90° apart,
-    about 1 wide), at the panel's underside in pockets under its top skin: not on the bed (it prints on its top
+    Dec 11: bigger, fillets) in a slot, hung on 4 bridges from its corners, dims.button_spread from X (user, Dec 10: about 1 wide;
+    Dec 28: a wider X), at the panel's underside in pockets under its top skin: not on the bed (it prints on its top
     face) and they don't show. Its
     plunger goes down through a small hole to the switch; the button and its bridges start dims.button_stop over the panel's
     underside (a recess in it), so the case's flat top under the panel stops it before it presses the switch too
     hard (user, Dec 15: the case's lower level moved into the panel). One M snap at its right end, about the middle
     of its depth (user, Dec 10), level with the button; a tongue at its left end goes under the case's top. It goes on after the CB and
     the rear panel: tilted dims.top_tilt_in, the tongue first, then the right end pressed down: the holes for the tunnels
-    and the plunger take the turn, dims.tunnel_hole round them. The logo (dims.logo_panel) grooved into its top, left of the windows.
+    and the plunger take the turn, dims.tunnel_hole and dims.plunger_hole round them. The logo (dims.logo_panel) grooved into its top, left of the windows.
     Its pocket dims.top_land behind the rear strip's room (user, Dec 13: the lip between the keyboard's opening and the
     pocket stood on 0.1 of case)."""
-    from build123d import Axis, Kind, RectangleRounded, extrude, offset
+    from build123d import Kind, RectangleRounded, extrude, offset
 
     top, part = kb.spec.lip_top, bay.part
     z0 = top - dims.top_panel
@@ -57,20 +57,26 @@ def control_board_top_panel(dims: Dims, kb, bay, rear: float, x0: float, x1: flo
         return Pos(0, 0, za) * extrude(face, amount=zb - za)
 
     ring = prism(around, z0 - 1.0, top + 1.0) - prism(button, z0 - 2.0, top + 2.0)
-    pockets, bridges, ends = [], [], []
-    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):  # from the middle of each corner's arc, out at 45°
-        mx, my, d = bx + sx * mid, by + sy * mid, (sx / math.sqrt(2), sy / math.sqrt(2))
+    pockets, bridges, legs = [], [], []
+    a = math.radians(dims.button_spread)
+
+    def inside(edge: float, wide: float, least: float) -> float:
+        """How far in from a corner's arc's middle a bar `wide` starts: its corner 0.05 inside a square's side `edge` from the
+        middle (user, Dec 29, 2026: 0.04 past it, the pockets and the bridges left faces 0.04 wide there)."""
+        return max(least, (mid + wide / 2 * math.cos(a) - edge + 0.05) / math.sin(a))
+
+    into_slot, into_button = inside(h + slot, width + 2 * slot, slot), inside(h, width, 0.5)
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):  # from the middle of each corner's arc, out at dims.button_spread from X
+        mx, my, d = bx + sx * mid, by + sy * mid, (sx * math.cos(a), sy * math.sin(a))
         end = (mx + d[0] * (slot + length), my + d[1] * (slot + length))
-        ends.append(end)
-        pockets.append(_along((mx, my), end, width + 2 * slot, z0 - 1.0, top - dims.button_skin))
-        bridges.append(_along((mx - d[0] * 0.5, my - d[1] * 0.5), (end[0] + d[0] * 0.3, end[1] + d[1] * 0.3), width, zb, zb + thick))
-    # each bridge's first layer as printed (the panel prints on its top), 0.8 past both its ends: BarSpec.bridges
-    first = [_along((mx - d * sx, my - d * sy), (ex + d * sx, ey + d * sy), width + slot, zb + thick - 0.2, zb + thick)
-             for d in (0.8 / math.sqrt(2),) for (sx, sy), (ex, ey) in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ends) for mx, my in ((bx + sx * mid, by + sy * mid),)]
+        start = (mx - d[0] * into_slot, my - d[1] * into_slot)  # inside the slot's outline: no thin wall between the two
+        legs.append((start, end))
+        pockets.append(_along(start, end, width + 2 * slot, z0 - 1.0, top - dims.button_skin) - prism(button, z0 - 2.0, top + 2.0))  # the button whole
+        bridges.append(_along((mx - d[0] * into_button, my - d[1] * into_button), (end[0] + d[0] * 0.3, end[1] + d[1] * 0.3), width, zb, zb + thick))
     # the button's travel: a recess in the panel's underside under it and its bridges, dims.button_stop deep (user, Dec 15: was a
     # lower level in the case; the case's flat top under the panel stops it)
     under = prism(around, z0 - 1.0, zb)
-    travel = under + [_along((bx + sx * mid, by + sy * mid), e, width + 2 * slot, z0 - 1.0, zb) for (sx, sy), e in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ends)]
+    travel = under + [_along(start, end, width + 2 * slot, z0 - 1.0, zb) for start, end in legs]
     # the pin: its socket beside the CB's room, in front of the rear panel's, about level with the button (Dec 13:
     # the panel's middle, 0.7 further back, clipped the button's lower level then; Dec 15: 0.5 forward, clear of the
     # rear panel's socket, its face 0.7 nearer now)
@@ -79,12 +85,11 @@ def control_board_top_panel(dims: Dims, kb, bay, rear: float, x0: float, x1: flo
     # the holes: dims.tunnel_hole round the tunnels' block and the plunger, turned about the tongue up to dims.top_tilt_in, the right end
     # up. The tunnels': a box round every angle (user, Dec 19: 5 turned copies left steps under 0.1 at the pocket's
     # floor, x 122.4..124, y 6.5..12.7; a hull of every angle slivered on the CB room's ceiling); square seen from
-    # above, over the pocket's floor in the pocket. The plunger's: the copies at 0, 1.5 .. dims.top_tilt_in (a box round it ate
-    # the button's stop beside it: its foot swings 0.12 right, under the stop's level)
-    pivot = Axis((x0, 0, z0 + tt), (0, 1, 0))  # the tongue's top at the pocket's left end: it turns there
-    plunger_hole = _extruded(box("plunger's hole", *_grown(plunger, dims.tunnel_hole)))
+    # above, over the pocket's floor in the pocket. The plunger's: a plain box, dims.plunger_hole round it (user, Dec 29, 2026; copies
+    # turned by 1.5 to 6 left faces 0.05 wide): it is out of the hole at 2 degrees, its foot 0.07 to the right by then
+    plunger_hole = box("plunger's hole", *_grown(plunger, dims.plunger_hole))
     holes = [_extruded(box("tunnels' hole", *_turned_bounds(_grown(tunnels, dims.tunnel_hole), (x0, z0 + tt), dims.top_tilt_in))),
-             plunger_hole + [plunger_hole.rotate(pivot, -a) for a in (1.5, 3.0, 4.5, dims.top_tilt_in)]]
+             _extruded(plunger_hole)]
     # the peg (dims.peg; user, Dec 20): down from the underside near the tongue; its hole round every angle it tilts in
     ps, pg, pa = dims.peg
     pl, under = dims.top_peg
@@ -124,7 +129,7 @@ def control_board_top_panel(dims: Dims, kb, bay, rear: float, x0: float, x1: flo
         ),
         # it prints on its top face: the tongue, past the plate's end, hangs over the bed (user, Dec 15: enforcers)
         supports=(box("under the tongue", x0 - tl, yc - 2.5, x0, yc + 2.5, z0 + tt - INTO, top),),
-        bridges=tuple(first),
+        edges=(plunger_hole,),  # sagging, they held the button down (user, Dec 29, 2026)
         # the notch to lift it by: beside its right end (the snap's), in the middle of its depth (user, Dec 16; was in
         # front of the socket), below its underside
         pry=(box("notch", x1 - 0.05, yc - dims.pry[0] / 2, x1 + dims.pry[1], yc + dims.pry[0] / 2, z0 - dims.pry[2], top + 0.1),),

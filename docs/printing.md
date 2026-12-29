@@ -1,8 +1,13 @@
 # Printing the parts
 
+What else you need: [Parts](parts.md). Putting it together: [Assembly](assembly.md).
+
 Download the zips from [releases](https://github.com/Ziemniaczenka/ReThink_keyboard/releases): the one for your keyboard and `common`. The README in each zip lists the parts and how many to print.
 
 Tested on a Bambu Lab H2D: 0.4 mm nozzle, 0.2 mm layers, PETG.
+
+> [!NOTE]
+> Alpha: both cases were printed once in full and work. The files have fixes from those prints that are not printed yet.
 
 - **3MF**: for the slicer. Made for Bambu Studio and OrcaSlicer, parts are already turned for printing.
 - **STEP**: exact geometry, for CAD.
@@ -19,7 +24,7 @@ The 3MF is one object with up to four parts:
 | `logo bridges` | modifier: direction of the bridges over the logo |
 
 1. Open the 3MF. If the slicer imported geometry only, turn fuzzy skin on again for the `fuzzy skin` part.
-2. Turn supports on with a **manual** type. Automatic supports also go into the snap fit sockets and are hard to remove.
+2. Turn supports on with a **manual** type. Automatic supports also go into the snap fit sockets and are hard to remove. Support style: **Snug**, the default joins supports that stand apart.
 3. Check the preview: supports should stand only under the enforcers. If one is in a socket, paint a support blocker over it.
 
 ## Control Board panels
@@ -37,8 +42,28 @@ The wide side of the tool goes along the slots of the socket. If it touches a wa
 
 They hold the bars of the battery, Control Board and adapter board (T420), the top panel and the adapter board cover (E480).
 
+## Folding legs
+
+Supports on, **manual** type: the 3MF has enforcers under the foot and under the two pegs.
+
 ## Silicone parts
 
-The strips under the case and the caps of the folding legs are cast in silicone. Print the molds from `common`. One casting makes 7 strips (one case) and 6 caps (three cases).
+The strips under the case and the caps of the folding legs are cast in silicone. Print the molds from `common`: `strip_mold_x7` for the strips of one case, and `folding_leg_cap_mold_x2` (one case) or `_x6` (three cases) for the caps.
 
-<!-- to write: which silicone, how to cast, assembly order, screws and inserts -->
+Recommended: two-part casting silicone, hardness **Shore 50A**.
+
+| | Volume | Weight |
+| --- | --- | --- |
+| 1 strip | 0.96 ml | 1.2 g |
+| 1 folding leg cap | 0.30 ml | 0.4 g |
+| One case: 7 strips, 2 caps | 7.3 ml | 8.8 g |
+| 7 strips, 6 caps | 8.5 ml | 10.2 g |
+
+Mix about 30 % more, some stays in the cup: 9.5 ml (11.5 g) for one case, 11 ml (13 g) with the mold for 6 caps. Weights are for 1.2 g/ml; silicones differ (about 1.1 to 1.25), see the datasheet of yours.
+
+1. Try a drop on a piece of the same PETG first. Some platinum-cure silicones stay sticky on it.
+2. Put release agent on the molds, not on the foot of the legs: the cap has to hold there.
+3. Press each leg into the cap mold, its outer face up, until it clicks. The foot points into the cavity.
+4. Strips: pour slowly from one end of each cavity, up to the brim. Caps: fill the slot in the foot first, then round it.
+5. Draw a blade over the top of the mold and let it cure.
+6. Pull the strips out. Push each leg out through the hole under it.

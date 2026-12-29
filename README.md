@@ -27,8 +27,8 @@
 ## Status
 
 - [x] **Adapter Board**:    V1.0 designed, parts arrived, first board assembled and tested.
-- [ ] **Firmware**:         keys working on T60, T420, L420, T480 and E580; TrackPoint on T420, T480 and E580; backlight on E580; battery life WIP.
-- [ ] **Case**:             WIP, made by a parametric generator in build123d. T420: printed once in full, the fixes from that print are in the files but not printed yet. E480: designed, not printed yet. E580: an early proposal, don't print it.
+- [x] **Firmware**:         first release: [rethink-zmk-config](https://github.com/Ziemniaczenka/rethink-zmk-config/releases) for T420 and E480. Keys working on T60, T420, L420, T480, E480 and E580.
+- [x] **Case**:             T420 and E480: alpha. Each was printed once in full and works, the fixes from both prints are in the files but not printed yet. E580: an early proposal, don't print it.
 
 ## Reference pinouts
 
@@ -46,10 +46,13 @@ Parametric case generator built in [build123d](https://github.com/gumyr/build123
 - Silicone nonslip strips and folding legs with overmolded caps.
 - Testing on BambuLab H2D, using multimaterial supports, 2nd material for translucent windows for LEDs.
 
-**Files to print:** STEP and 3MF files will be attached to the [releases](https://github.com/Ziemniaczenka/ReThink_keyboard/releases).  Until then, treat every case as a prerelease, you can build them yourself.
+**Files to print:** STEP and 3MF files are attached to the [releases](https://github.com/Ziemniaczenka/ReThink_keyboard/releases).
 
 Files:
-- [build123d CAD](docs/build123d.md): setup, workflow, files, printing
+- [Parts](docs/parts.md): what to buy for each keyboard
+- [Assembly](docs/assembly.md): step by step, with pictures
+- [Printing the parts](docs/printing.md): slicer settings, supports, snap fits, silicone
+- [build123d CAD](docs/build123d.md): setup, workflow, files
 - `3D-models/build123d/rethink_case/`: the generator
 - [3D-models/release/universal](3D-models/release/universal/): exported STEP and STL files of the FFC guide
 
@@ -70,7 +73,7 @@ Variants:
 | Full (Default) | Mezz, FFC1, FFC2 |     ✅     |               3V3 or 5V               |
 | Mezz_no_BL     | Mezz             |     ❌     |               3V3 or 5V               |
 | FFC1           | FFC1             |     ❌     |               3V3 or 5V               |
-| FFC2           | FFC2             |     ✅     | 3V3 or 5V (to be changed to 3V3 only) |
+| FFC2           | FFC2             |     ✅     |                  3V3                  |
 
 Solder jumpers change the defaults if needed:
 - Pointing Stick supply 5V or 3V3, separately for Mezzanine/FFC1 and FFC2 (with level shifter bypass).
@@ -98,7 +101,7 @@ Defaults, jumper positions and the matching firmware options are in [IO expander
 ## Battery
 
 - Connector: PicoBlade 3-pin (1.25 mm pitch) with NTC thermistor. It plugs into the Control Board from the side.
-- Size: up to 85 × 35 × 6.5 mm (length × width × thickness) in the T420 prototype case. For the new cases: TBD.
+- Size: up to 85 × 35 × 6.5 mm (length × width × thickness) in both cases.
 - Known good: INC503450 1000 mAh (50 × 34 × 5 mm), see Known Issues. Framework's battery (78.4 × 21.2 × 6.5 mm) also fits.
 - Pouch cells grow with age: the cases leave 0.6 mm above the cell.
 
@@ -116,14 +119,14 @@ Defaults, jumper positions and the matching firmware options are in [IO expander
 | Keyboards                                                                                               | Connector | Backlight <br> (optional) | Pointing Stick supply <br> (**default**) | Board support (tested) | Firmware config | Case |
 | ------------------------------------------------------------------------------------------------------- | --------- | ------------------------- | ---------------------------------------- | ---------------------- | --------------- | ---- |
 | T60, T61, T400, R60, R61, R400, R500, W500, W700                                                        | Mezzanine | ❌                         | 5V                                       | ✅                      | rethink_t60     |      |
-| T410, T420, T510, T520, W510, W520, X220                                                                | Mezzanine | ❌                         | 5V                                       | ✅                      | rethink_t420    | WIP  |
+| T410, T420, T510, T520, W510, W520, X220                                                                | Mezzanine | ❌                         | 5V                                       | ✅                      | rethink_t420    | alpha |
 | T430, T530, W530, X230                                                                                  | Mezzanine | ✅                         | 5V                                       | ✅                      | rethink_t430    |      |
 | L410, L412, L420, L421, L510, L512,<br>L520, SL300, SL410, SL510                                        | FFC1      | ❌                         | 5V                                       | ✅                      | rethink_l420    |      |
 | T470, T480, A475, A485                                                                                  | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_t480    |      |
 | T570, T580, P51s, P52s                                                                                  | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
 | L14g1, L14g2                                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
 | L15g1, L15g2                                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
-| E480, E485, E490, E495, L380, L390, L480, L490, T480s,<br>T490, T14g1, T14g2, P43, P43s, P14sG1, P14sG2 | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
+| E480, E485, E490, E495, L380, L390, L480, L490, T480s,<br>T490, T14g1, T14g2, P43, P43s, P14sG1, P14sG2 | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_e480    | alpha (E480) |
 | E580, E585, E590, E595, L580, L590,<br>T590, P52, P53, P53s, P72, P73                                   | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_e580    |      |
 | T15g1, T15g2, P15sG1, P15sG2                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
 | P15g1, P15g2, P17g1, P17g2                                                                              | FFC2      | ✅                         | 3V3                                      |                        |                 |      |

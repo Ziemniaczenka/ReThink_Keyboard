@@ -114,6 +114,14 @@ def test_e480_lips(gauge):
     assert inside(gauge, (LEFT + 30, -115.4, 2.5)) and outside(gauge, (LEFT + 30, -115.4, 1.4))  # the ledge's slot
 
 
+def test_e480_room_in_front_of_the_island(gauge, kb):
+    """User, Dec 28, 2026: screwed flat, the island reaches further forward: 0.5 more room, the inserts where they were."""
+    for x in (LEFT + 82.0, 0.0, LEFT + 177.0):
+        for z in (1.1, 2.0, 3.5):
+            assert outside(gauge, (x, -132.6, z)) and inside(gauge, (x, -132.7, z))
+    assert [p.position.Y for p in kb.insert_places()] == pytest.approx([-124.5, -124.5])
+
+
 def test_e480_front_right(gauge):
     """User, Dec 22: the second tab from the right 60 from the right edge; the corner beside the arrows a fillet (R2), not
     a chamfer; the ledge at the arrows' left end runs out into the plate's round."""
@@ -357,8 +365,9 @@ def test_e480_small_spots_gone(case):
 
 
 def test_e480_adapter_board_lips(case):
-    """The lips hold the adapter board's front edge where it lies, and let it up AB_SLIDE further back."""
-    from rethink_case.features.under_plate import AB_SLIDE
+    """The lips hold the adapter board's front corners where it lies, and let it up AB_SLIDE further back; their undersides at 45°
+    (user, Dec 28, 2026: level ones sagged onto the board), nothing over the board's edge between them."""
+    from rethink_case.features.under_plate import AB_SLIDE, LIP_WIDE
 
     ab = next(b for b in case.spec.bays if b.name == "adapter board")
     b = (ab.at * ab.part.board).bounding_box()
@@ -368,10 +377,47 @@ def test_e480_adapter_board_lips(case):
     for lip in case.spec.fills[:2]:  # after them the rest under hook 9
         k = lip.bounding_box()
         x = (max(k.min.X, b.min.X) + min(k.max.X, b.max.X)) / 2
-        assert inside(case.body, (x, b.min.Y + 0.8, k.min.Z + 0.5)) and k.max.Y < b.min.Y + AB_SLIDE
+        assert k.max.Y < b.min.Y + AB_SLIDE and k.size.X < LIP_WIDE + 0.2
+        for y in (0.1, 0.8):  # from 0.15 in front of the board, 0.1 over it, up at 45°
+            z = b.max.Z + 0.1 + 0.15 + y
+            assert inside(case.body, (x, b.min.Y + y, z + 0.1)) and outside(case.body, (x, b.min.Y + y, z - 0.1))
         for up in (0.0, 2.0, 4.0):  # slid back, then lifted past it (3 high: up to the keyboard's room)
             common = Pos(0, AB_SLIDE, up) * board & body
             assert (common.volume if common else 0) < 1e-3
+
+
+def test_e480_battery_bar_clear_of_the_mezzanine_connector(case):
+    """User, Dec 28, 2026: the bar's left hook reached over the connector's end, 0.65 behind it."""
+    ab = next(b for b in case.spec.bays if b.name == "adapter board")
+    m = (ab.at * next(p.shape for p in ab.part.components if p.label == "SOLID")).bounding_box()
+    c = m.center()
+    near = Pos(c.X, c.Y, 0) * Box(m.size.X + 2 * 1.4, m.size.Y + 2 * 2.0, 40.0)
+    common = case.bars["battery: bar"] & near
+    assert (common.volume if common else 0) < 1e-6
+    b = (ab.at * ab.part.board).bounding_box()
+    assert inside(case.bars["battery: bar"], (m.max.X + 5.0, b.max.Y - 1.0, b.max.Z + 0.5))  # it still holds the board beside it
+
+
+def test_e480_pits_to_lift_the_bars(case):
+    """User, Dec 28, 2026: a finger's room beside the pins of the adapter board's cover (both), the battery's bar and the control
+    board's (right): 2 under the part, 3 deep, 9 free beside it, clear of the pins' sockets."""
+    from rethink_case.cases.e480_case import DIMS
+
+    under, deep, free = DIMS.big_pit
+    assert under >= 2.0 and deep >= 3.0 and free >= 9.0
+    specs = {b.key: b for b in case.spec.bars}
+    for key, name, pin, (dx, dy) in (("adapter board: cover", "left finger", 0, (0, -1)), ("adapter board: cover", "right finger", 1, (0, -1)),
+                                     ("battery: bar", "right finger", 1, (1, 0)), ("control board: bar", "right finger", 1, (1, 0))):  # fmt: skip
+        part, pit, (px, py, base) = case.bars[key], next(p for p in specs[key].pry if p.name == name), specs[key].snaps[pin]
+        near = (part & Pos(px + dx * 6, py + dy * 6, 0) * Box(5.0 + 11 * abs(dx), 5.0 + 11 * abs(dy), 40.0)).bounding_box()  # the tab beside the pin
+        edge = near.max.X if dx else near.min.Y
+        for out, held in ((-under + 0.2, True), (0.5, False), (free - 0.3, False)):
+            x, y = (edge + out, py) if dx else (px, edge - out)
+            assert outside(case.body, (x, y, base - 0.2), (x, y, base - deep + 0.1)) and inside(case.body, (x, y, base - deep - 0.3)), (key, name, out)
+            assert part.is_inside(Vector(x, y, base + 0.5)) == held, (key, name, out)
+        for w in (-4.0, 4.0):  # a fingertip wide
+            x, y = (edge + free / 2, sum(q[1] for q in pit.points) / len(pit.points) + w) if dx else (sum(q[0] for q in pit.points) / len(pit.points) + w, edge - free / 2)
+            assert outside(case.body, (x, y, base - 0.5)), (key, name, w)
 
 
 def test_e480_cables(case):
@@ -498,14 +544,14 @@ def test_e480_front_corners(case):
 
 def test_e480_adapter_board_front_plain(case):
     """Round the adapter board's front edge only level faces and walls along X or Y (user, Dec 23: they followed its parts'
-    outline), but for the corners' rounds."""
+    outline), but for the corners' rounds and the two lips' undersides at 45° (user, Dec 28, 2026)."""
     from rethink_case.features.under_plate import AB_CORNER
 
     ab = next(b for b in case.spec.bays if b.name == "adapter board")
     b = (ab.at * ab.part.board).bounding_box()
     window = Pos(b.center().X, b.min.Y + AB_CORNER / 2 - 1.5, -3.0) * Box(b.size.X + 0.2, AB_CORNER, 4.7)
     walls = [f for f in (case.cut & window).faces() if f.geom_type != GeomType.PLANE or max(abs(v) for v in tuple(f.normal_at())) < 1 - 1e-6]
-    assert not walls
+    assert len(walls) == 2 and all(tuple(f.normal_at()) == pytest.approx((0.0, 0.5**0.5, -(0.5**0.5)), abs=1e-6) for f in walls)
 
 
 def test_e480_battery_cable_way(case):

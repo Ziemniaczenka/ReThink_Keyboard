@@ -17,6 +17,10 @@ shopping/
 [Tt]humbs.db
 .DS_Store
 
+# Python
+__pycache__/
+*.py[cod]
+
 # Other
 *.code-workspace
 

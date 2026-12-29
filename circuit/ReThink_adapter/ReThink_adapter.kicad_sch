@@ -19194,6 +19194,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "R8")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)
@@ -20362,6 +20366,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "R25")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)
@@ -24170,6 +24178,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "C8")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)
@@ -24798,6 +24810,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "C4")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)
@@ -25731,6 +25747,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "U3")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)
@@ -27516,6 +27536,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "C7")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)
@@ -28310,6 +28334,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "R5")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)
@@ -28468,6 +28496,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "R9")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)
@@ -31131,6 +31163,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "C5")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)
@@ -38885,6 +38921,10 @@
 				(path "/6cef7f30-4344-4878-be02-7aa54a02ef81"
 					(reference "U2")
 					(unit 1)
+					(variant
+						(name "FFC2")
+						(dnp yes)
+					)
 				)
 			)
 		)

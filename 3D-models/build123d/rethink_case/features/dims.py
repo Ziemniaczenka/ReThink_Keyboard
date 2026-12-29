@@ -93,6 +93,8 @@ class Dims:
     finger: float = 10.0  # the cutouts to lift a bar by (user, Dec 10: a finger, open up to the keyboard)
     finger_round: float = 0.5  # their corners, seen from above (user, Dec 11: smaller: a big one left slivers where it met the bar)
     finger_under: float = 1.0  # how far they go under the bar (user, Dec 11: more than `finger_round`, the walls cross the bar's edge straight)
+    big_pit: tuple[float, float, float] = (2.0, 3.0, 9.0)  # the E480's pits beside its bars' pins (user, Dec 28, 2026: better holes to take the bars out by): how
+    # far under the bar, how deep under its underside, how much free in front of it
     min_block: float = 3.0  # case left standing between two cuts narrower than this goes (user, Dec 18: small blocks in the CB's way)
 
     # --- Channels, drains
@@ -116,16 +118,21 @@ class Dims:
     panel_round: float = 2.0  # their corners, rounded
     led_window: tuple[float, float, float] = (3.0, 0.8, 1.2)  # the status LEDs' windows: rounded square's side, the translucent cap's thickness, the
     # tunnels' block's walls round them
-    tunnel_hole: float = 0.4  # round the top panel's tunnels' block and plunger in their holes (user, Dec 10: more room to tilt in)
+    tunnel_hole: float = 0.4  # round the top panel's tunnels' block in its hole (user, Dec 10: more room to tilt in)
+    plunger_hole: float = 0.6  # round the button's plunger in its hole (user, Dec 29, 2026: bigger, it should move easily; 0.4 till then)
     button: tuple[float, float, float] = (6.0, 0.4, 1.0)  # the CB's button: its square's side (user, Dec 11: bigger), the slot round it, its
     # corners' fillets (user, Dec 11: not chamfers; the bridges meet the arcs' middles)
-    button_bridge: tuple[float, float, float] = (1.2, 0.4, 3.8)  # its 4 bridges, at 45° from its corners (90° apart; user, Dec 10: about 1 wide, 1 to 3
-    # layers; Dec 15: 1.2, prints more repeatably): width, thickness (at the button's underside: not on the bed), length
+    button_bridge: tuple[float, float, float] = (1.2, 0.4, 4.8)  # its 4 bridges, from its corners (user, Dec 10: about 1 wide, 1 to 3
+    # layers; Dec 15: 1.2, prints more repeatably): width, thickness (at the button's underside: not on the bed), length (3.8 till
+    # Dec 28, 2026)
+    button_spread: float = 25.0  # degrees of the bridges from X (user, Dec 28, 2026: a wider X, ><; 45 till then left 0.34 of panel between
+    # their pockets and its edge, now 0.9)
     button_skin: float = 0.6  # the panel's top skin over the bridges' pockets: they don't show
     plunger: tuple[float, float] = (2.0, 0.2)  # the button's plunger: its square's side, its gap over the switch (user, Dec 23, 2026: pressing
-    # the panel in front of the button clicked it; 0.1 till then. The bridges 0.3 longer for it, as strained as before)
-    button_stop: float = 0.6  # the button's travel to the case under it: the switch clicks at 0.45 (0.2 to it, then its own 0.25). 0.5 till
-    # Dec 23, 2026: the bridges lay 1.1 over the bed (the panel prints on its top), between two layers. The
+    # the panel in front of the button clicked it, at 0.1). Printed (E480, Dec 28) it pressed all the time: 0.4 for a day, with 0.8 of travel;
+    # back (user, Dec 29: the movement was fine, the hole was the problem: `plunger_hole`, BarSpec.edges)
+    button_stop: float = 0.6  # the button's travel to the case under it: the switch clicks at 0.45 (0.2 to it, then its own 0.25). In
+    # steps of a layer: the bridges lie on one (the panel prints on its top; 0.5 till Dec 23, 2026: between two). The
     # button and its bridges start this far over the panel's underside, in a recess of the panel: the case under the
     # panel is the stop, flat (user, Dec 15: the lower level in the case moved into the panel; the stop over the CB's
     # ceiling as thick as it can be)

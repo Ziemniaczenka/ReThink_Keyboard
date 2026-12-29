@@ -101,6 +101,8 @@ Dual keyed FFC connectors:
 
 ## Pinout (12-pin)
 
+The adapter supplies the pointing stick with 3.3 V, which works for all models tried so far. Its FFC2 variant has only 3.3 V, on the Full variant 5 V can be chosen with [JP7, JP8 and JP9](io_expander.md#jumpers-and-assembly-options).
+
 |  Pin  |    T480     |    T580     |     L14     |                              Type                              | Adapter Board |
 | :---: | :---------: | :---------: | :---------: | :------------------------------------------------------------: | :-----------: |
 | **1** |  **VCC5B**  |  **VCC5B**  |  **VCC3B**  | VCC_TP, 10nF to GND  <br/> option of 3V3 and 5V, diff defaults |    TP2_PWR    |

@@ -250,7 +250,7 @@ class FoldingLeg:
     peg: float = 3.0  # the pegs' diameter (user, Dec 17: 2.5 to 3)
     peg_in: float = 2.0  # a peg's end this far into the wall (user, Dec 21: slightly longer; 1.6 before)
     chamfer: float = 0.0  # a peg's end chamfered this much (user, Dec 21: none; 0.2 before)
-    peg_flat: float = 0.6  # a peg's bottom as it prints cut flat this much (user, Dec 17: room for the wave overhang)
+    peg_flat: float = 0.6  # a peg's bottom as it prints cut flat this much (user, Dec 17: room for the wave overhang; since Dec 28, 2026 a support)
     spring: float = 1.0  # the click's wall across x, thick along y (user, Dec 17: H1's 1.0 the best)
     spring_slot: float = 0.8  # the slots each side of it (more than the ride)
     spring_web: float = 1.0  # where the wall joins the middle (one end) and the shoe (the other)
@@ -451,15 +451,18 @@ class FoldingLeg:
         return (self._cap_outline() + self._tuck()) - self._tenon()
 
     def printed(self, cap: bool = False) -> dict[str, Part]:
-        """As it prints: flat, its outer face (the underside's, folded) on the bed: "part" (PETG) and "supports" (an
-        enforcer under the tenon, not into the tuck: that bridges), or with `cap` the cap printed with it ("cap": TPU on
+        """As it prints: flat, its outer face (the underside's, folded) on the bed: "part" (PETG) and "supports" (the
+        enforcers under the tenon, not into the tuck: that bridges, and under the pegs: user, Dec 28, 2026, no wave overhangs any more), or with `cap` the cap printed with it ("cap": TPU on
         the second filament, user Dec 17: until the silicone comes)."""
         lift = Pos(0, self.length / 2, self.thick / 2)
         if cap:
             return {"part": lift * self.body(), "cap": lift * self.cap_part()}
         z0 = -self.thick / 2 + self.cap_out
         under = _box(-self.head, self.head, -self.length, self.shoulder - 0.4, -self.thick / 2, z0 + 0.5)
-        return {"part": lift * self.body(), "supports": lift * (under - self._sole(self.cap).location * Box(100, 100, 100, align=_MIN))}
+        under -= self._sole(self.cap).location * Box(100, 100, 100, align=_MIN)
+        r, x0, x1 = self.peg / 2, self.width / 2, self.wall + self.peg_in
+        pegs = [_box(*sorted((s * x0, s * x1)), -r, r, -self.thick / 2, -r + self.peg_flat + 0.5) for s in (1, -1)]
+        return {"part": lift * self.body(), "supports": lift * Part.fuse(under, *pegs)}
 
     MOLD_GAP = 0.1  # the bed the leg lies in, each side
     MOLD_PEG = 0.05  # the pegs' slots, each side along the leg: they set how far in it lies
@@ -682,15 +685,16 @@ if __name__ == "__main__":
 
 # %% Molds
 # Molds: how many each casts, the silicone they need (in the console); the legs' mold with a leg in it, the strips' beside it
-LEGS_IN_MOLD = 6  # a case has 2
+LEGS_IN_MOLDS = (2, 6)  # one mold each (user, Dec 29, 2026: both): a case has 2
 STRIPS_IN_MOLD = 7  # a case has 7 (the T420's, the E480's; the E580's 8)
 if __name__ == "__main__":
     from rethink_case.bench import _show
 
-    leg_mold, strip_mold = FOLDING_LEG.mold(LEGS_IN_MOLD), STRIP.mold(STRIPS_IN_MOLD)
+    leg_mold, strip_mold = FOLDING_LEG.mold(LEGS_IN_MOLDS[-1]), STRIP.mold(STRIPS_IN_MOLD)
     body, cap = FOLDING_LEG.body(), FOLDING_LEG.cap_part()
-    print("silicone for both molds:")
-    silicone({"folding legs' caps": (LEGS_IN_MOLD, cap.volume), "strips": (STRIPS_IN_MOLD, STRIP.part().volume)})
+    for legs in LEGS_IN_MOLDS:
+        print(f"silicone for the strips' mold and the one for {legs} caps:")
+        silicone({"folding legs' caps": (legs, cap.volume), "strips": (STRIPS_IN_MOLD, STRIP.part().volume)})
     first = Pos(leg_mold.bounding_box().min.X + 4.5 + FOLDING_LEG.width / 2, 0, 0) * FOLDING_LEG.in_mold()  # 4.5: mold(side)
     _show([
         (leg_mold, "legs' mold", "khaki", 1),
@@ -708,7 +712,8 @@ if __name__ == "__main__":
     EXPORT = True
     if EXPORT:
         _export(FOLDING_LEG.printed(), RELEASE / "universal", "folding_leg")  # with the support under its tenon
-        _export(FOLDING_LEG.mold_printed(LEGS_IN_MOLD), RELEASE / "tools", f"folding_leg_cap_mold_x{LEGS_IN_MOLD}")
+        for legs in LEGS_IN_MOLDS:
+            _export(FOLDING_LEG.mold_printed(legs), RELEASE / "tools", f"folding_leg_cap_mold_x{legs}")
         _export(STRIP.mold(STRIPS_IN_MOLD), RELEASE / "tools", f"strip_mold_x{STRIPS_IN_MOLD}")
         _export(coupon(STRIP, FOLDING_LEG, hole_walls=COUPON_HOLE_WALLS), TESTS / "legs", "legs_coupon")
         # until the silicone comes (user, Dec 17): the leg with its cap in TPU on the second filament, the strip in TPU

@@ -68,6 +68,8 @@ SMALL = 3.5  # mm: a support narrower than this is made wider, as far as its cei
 THIN_FLOOR = 0.5  # mm: no support stands on a floor thinner than this (user, Dec 23, 2026: the one layer over the strip under the USB-C
 # got no interface and came off with the support); the ceiling there bridges between its neighbours
 CRUMB = 3.0  # mm²: what the split leaves smaller than this goes: it hangs from its neighbours
+EDGE = 1.6  # mm: the ceiling round a hole of BarSpec.edges supported this far from it, over any floor (user, Dec 29, 2026: the 4.6 between
+# two floors' enforcers fell on the hole of the button's plunger, three of its edges hung free)
 INTO = 0.5  # mm: the enforcers this far into the case. A slicer cuts each layer at its middle and supports what hangs in
 # a layer only where an enforcer is in that same cut: the first layer of a ceiling is cut up to a layer's height over
 # it (user, Dec 14: 0.1 left out the level ceilings at 0.2 layers, not at 0.16). More than the thickest layer
@@ -77,8 +79,6 @@ SLICER_PARTS = {  # printed()'s and printed_bar()'s bodies -> (type, settings) i
     "fuzzy skin": ("modifier_part", {"fuzzy_skin": "external"}),  # the outer walls
     "supports": ("support_enforcer", {}),
     "logo bridges": ("modifier_part", {}),  # the layer over the logo's grooves: its bridge_angle from slicer_parts()
-    "bridges": ("modifier_part", {"wall_loops": "0"}),  # a part's narrow bridges (BarSpec.bridges): lines along them, sliced as bridges.
-    # With walls they are overhang walls, without the bridges' flow and speed (user, Dec 23, 2026: the button's four printed badly)
     "part": ("normal_part", {"extruder": "1"}),  # a bar or panel
     "windows": ("normal_part", {"extruder": "2"}),  # its translucent caps: the second filament
     "cap": ("normal_part", {"extruder": "2"}),  # a folding leg's cap printed in TPU: the second filament (legs.py)
@@ -424,10 +424,26 @@ def supports(case, crop: tuple[float, float, float, float] | None = None, band: 
     owned = [(p, c.face) for c in found for p in (_banded(c) if band else c.loose)]
     pieces = _by_level([p for p, _ in owned], body, up, [c for _, c in owned])
     slabs = [Pos(*(up * INTO)) * extrude(p, amount=1.0 + INTO, dir=tuple(-up)) for p in pieces]
+    slabs += _round_holes(case, found, up)
     if not slabs:
         return None
     joined = slabs[0] + slabs[1:] if len(slabs) > 1 else slabs[0]
     return Part((joined & _over_bed(case, body)).clean().wrapped)
+
+
+def _round_holes(case, found: list[Ceiling], up: Vector) -> list[Part]:
+    """The enforcers round the holes whose edges have to print clean (BarSpec.edges): each hole's ceiling, EDGE round it."""
+    from rethink_case.case import _solid
+
+    slabs = []
+    for hole in (_solid(h) for bar in case.spec.bars for h in bar.edges):
+        b = hole.bounding_box()
+        near = Pos(b.center().X, b.center().Y, 0) * Box(b.size.X + 2 * EDGE, b.size.Y + 2 * EDGE, 200.0)
+        for c in found:
+            if _meet(c.face.bounding_box(), near.bounding_box()) and b.min.Z - INTO < c.face.center().Z < b.max.Z:
+                around = Pos(*(up * INTO)) * extrude(c.face, amount=1.0 + INTO, dir=tuple(-up)) & near
+                slabs += [s for s in around.solids() if s.volume > 0.1] if around is not None else []
+    return slabs
 
 
 def fuzzy_skin(case, depth: float = FUZZ, crop: tuple[float, float, float, float] | None = None) -> Part | None:
@@ -507,7 +523,8 @@ def logo_bridges(case, crop: tuple[float, float, float, float] | None = None) ->
         return None
     b, depth = cut.bounding_box(), case.spec.logo.depth
     z = case.bottom_z(case.spec.logo.x, case.spec.logo.y) + depth
-    return Pos(b.center().X, b.center().Y, z) * Box(b.size.X + 2.0, b.size.Y + 2.0, 0.6)
+    # from just under the grooves' ceiling: over the bed at any depth
+    return Pos(b.center().X, b.center().Y, z - 0.05) * Box(b.size.X + 2.0, b.size.Y + 2.0, 0.35, align=(Align.CENTER, Align.CENTER, Align.MIN))
 
 
 def slicer_parts(case) -> dict:
@@ -536,17 +553,15 @@ def printed(case, label: str = "case", crop: tuple[float, float, float, float] |
 
 def printed_bar(case, key: str, label: str) -> Compound:
     """A bar or panel as it prints (case.bar_place), with its windows (a second filament) and its support enforcers
-    (BarSpec.supports) and bridges' modifiers (BarSpec.bridges) in their places: one Compound, its children "part", "windows",
-    "supports", "bridges" (those it has),
+    (BarSpec.supports) in their places: one Compound, its children "part", "windows", "supports" (those it has),
     exported with parts=SLICER_PARTS as one object (user, Dec 15: the windows placed by hand before)."""
     bar = next(b for b in case.spec.bars if b.key == key)
     place = case.bar_place(key)
     from rethink_case.case import _solid, _union
 
     enforcers = _union([_solid(s) for s in bar.supports]) if bar.supports else None
-    bridges = _union([_solid(s) for s in bar.bridges]) if bar.bridges else None
     bodies = []
-    for name, shape in {"part": case.bars[key], "windows": case.windows.get(key), "supports": enforcers, "bridges": bridges}.items():
+    for name, shape in {"part": case.bars[key], "windows": case.windows.get(key), "supports": enforcers}.items():
         if shape is not None:
             shape = place * shape
             shape.label = name

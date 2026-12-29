@@ -19,7 +19,7 @@ from pathlib import Path
 from build123d import Compound, Edge, Face, GeomType, Part, Plane, Pos, Vector, Wire, extrude, import_svg
 
 LOGO = Path(__file__).parent / "assets" / "ReThink_logo.svg"
-DEPTH = 0.4  # two layers of 0.2: the first one leaves it out, the next bridges it
+DEPTH = 0.4  # two layers of 0.2 (the top panel's; the cases' undersides 0.2: LOGO_BOTTOM)
 
 
 @lru_cache

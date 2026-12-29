@@ -203,7 +203,7 @@ def test_t420_adapter_boards_way(case):
     board = (ab.at * ab.part.board).bounding_box()
     for x in (b.min.X + 0.5, b.max.X - 0.5):  # held in z at the very end of its slide only: two lips over its front edge (user, Dec 23, 2026)
         assert not any(case.body.is_inside(Vector(x, y, top + 0.8)) for y in (-139.5, -137.0, -120.5)), x
-        assert case.body.is_inside(Vector(x, board.min.Y + 0.6, top + 0.8)), x
+        assert case.body.is_inside(Vector(x, board.min.Y + 0.6, top + 1.1)), x  # over the lips' 45° underside
 
 
 def test_t420_screw_holes_go_through(case):
@@ -522,10 +522,16 @@ def test_t420_top_panel(case):
     assert not panel.is_inside(Vector(switch.X + 2.0, by, z0 + DIMS.button_stop / 2))  # the travel: in the panel
     assert panel.is_inside(Vector(switch.X + 2.0, by, z0 + DIMS.button_stop + 0.2))  # the button
     # the stop: the case's flat top under the panel, right up to the plunger's hole (user, Dec 15: no round there)
-    for dx in (2.5, DIMS.plunger[0] / 2 + DIMS.tunnel_hole + 0.05):
+    for dx in (2.5, DIMS.plunger[0] / 2 + DIMS.plunger_hole + 0.05):
         assert case.body.is_inside(Vector(switch.X + dx, switch.Y, z0 - 0.02)), dx
     assert panel.bounding_box().max.Z == pytest.approx(top, abs=1e-3)
-    assert DIMS.button_skin < DIMS.top_panel
+    # the bridges' pockets (user, Dec 28, 2026): 0.8 or more of panel to its edges, 0.4 of air under the skin; the switch clicks before the stop
+    layer = panel & Pos(switch.X, by, z0 + DIMS.button_stop + DIMS.button_bridge[1] / 2) * Box(24.0, 40.0, 0.01)
+    face = max((f for f in layer.faces() if f.normal_at().Z > 0.99), key=lambda f: f.area)
+    outer = face.outer_wire()
+    assert len(layer.solids()) == 1 and min(outer.distance_to(w) for w in face.inner_wires()) > 0.8
+    assert DIMS.top_panel - DIMS.button_stop - DIMS.button_bridge[1] - DIMS.button_skin == pytest.approx(0.4)
+    assert DIMS.plunger[1] + 0.25 < DIMS.button_stop - 0.1
     h = DIMS.button[0] / 2  # bigger, its corners round (user, Dec 11)
     assert DIMS.button[0] >= 6.0
     assert panel.is_inside(Vector(switch.X + h - 0.2, by, top - 0.1)) and not panel.is_inside(Vector(switch.X + h + 0.2, by, top - 0.1))
@@ -533,7 +539,11 @@ def test_t420_top_panel(case):
     led = (cb.at * cb.part.datums["led_1"]).position
     w, _, wall = DIMS.led_window  # the hole round the tunnels' block: DIMS.tunnel_hole wider all round (user, Dec 10: more room)
     assert not case.body.is_inside(Vector(led.X - w / 2 - wall - DIMS.tunnel_hole + 0.05, led.Y, z0 - 0.3))
-    assert not case.body.is_inside(Vector(switch.X + DIMS.plunger[0] / 2 + DIMS.tunnel_hole - 0.05, switch.Y, z0 - 0.3))  # the plunger's
+    reach = DIMS.plunger[0] / 2 + DIMS.plunger_hole - 0.05  # the plunger's, bigger all round (user, Dec 29, 2026)
+    assert not any(case.body.is_inside(Vector(switch.X + dx, switch.Y + dy, z0 - 0.3)) for dx, dy in ((reach, 0), (-reach, 0), (0, reach), (0, -reach)))
+    # no faces narrower than 0.2 at the button and its bridges (user, Dec 29, 2026: eight, 0.04 wide)
+    narrow = [f for f in panel.faces() if 2 * f.area / sum(e.length for e in f.edges()) < 0.2 and (f.center() - Vector(switch.X, by, z0)).length < 9.0]
+    assert not narrow, [tuple(f.center()) for f in narrow]
     from rethink_case.features.common import _block
     from rethink_case.clearance import KEYBOARD
 
@@ -1233,13 +1243,15 @@ def test_t420_adapter_board_ceiling(case):
 
 def test_t420_adapter_board_lips(case):
     """User, Dec 23, 2026: the lips over the AB's front edge one with the front wall and the floor in front of the board: they
-    ended 0.65 short of the wall, nothing under that gap."""
+    ended 0.65 short of the wall, nothing under that gap. Dec 28: their undersides at 45°, as the E480's."""
     ab = next(b for b in case.spec.bays if b.name == "adapter board")
     b = (ab.at * ab.part.board).bounding_box()
     for x in (6.0, 12.0, 77.0, 82.0) if case.body.is_inside(Vector(12.0, b.min.Y + 0.5, -1.5)) else (6.0, 77.0, 82.0):
         for y in (b.min.Y - 1.2, b.min.Y - 0.9, b.min.Y - 0.5, b.min.Y - 0.2):
             assert all(case.body.is_inside(Vector(x, y, z)) for z in (-4.0, -3.05, -2.95, -2.0, -0.2)), (x, y)
-        assert case.body.is_inside(Vector(x, b.min.Y + 0.9, -2.0)) and not case.body.is_inside(Vector(x, b.min.Y + 0.9, -3.0)), x
+        for y in (0.1, 0.8):  # from 0.15 in front of the board, 0.1 over it, up at 45°
+            z = b.max.Z + 0.1 + 0.15 + y
+            assert case.body.is_inside(Vector(x, b.min.Y + y, z + 0.1)) and not case.body.is_inside(Vector(x, b.min.Y + y, z - 0.1)), (x, y)
 
 
 def test_t420_front_lip(case):
@@ -1312,7 +1324,7 @@ def test_t420_one_ceiling(case):
 
 
 def test_t420_logos(case):
-    """User, Dec 11: the logo grooved LOGO depth into the underside and into the CB's top panel's top (both print on
+    """User, Dec 11: the logo grooved its depth into the underside and into the CB's top panel's top (both print on
     the bed: a "stealth" logo, its ceiling a bridge), the case or the panel all over it. Dec 13: the underside's
     as big as the prototype's (its groove: 2084 mm2), the panel's bigger; the letters smooth (splines, not the
     short straight pieces of a polygon)."""
@@ -1328,8 +1340,8 @@ def test_t420_logos(case):
 
     n = tuple(-case.bottom.z_dir)
     z = case.bottom_z(LOGO_BOTTOM.x, LOGO_BOTTOM.y)
-    groove, under = layer(LOGO_BOTTOM, 0.1, 0.3, z, n), layer(LOGO_BOTTOM, 0.5, 0.7, z, n)
-    assert groove.volume > 0.2 * 2000.0 and (groove & case.body).volume < 1e-3  # the groove: no case
+    groove, under = layer(LOGO_BOTTOM, 0.05, 0.15, z, n), layer(LOGO_BOTTOM, 0.25, 0.45, z, n)  # one layer deep (user, Dec 28, 2026)
+    assert groove.volume > 0.1 * 2000.0 and (groove & case.body).volume < 1e-3  # the groove: no case
     assert (under & case.body).volume == pytest.approx(under.volume, rel=1e-4)  # the case under all of it
     assert not case.notes
     panel = case.bars["control board: top panel"]
@@ -1532,6 +1544,21 @@ def test_printed_in_one_piece(case, crop):
     assert case.body.label != "case"
 
 
+def test_the_plungers_hole_supported_all_round(case):
+    """User, Dec 29, 2026: the hole's sagging edges held the button down. Its ceiling supported on all four sides."""
+    from rethink_case.printing import EDGE, INTO, ceilings, supports
+
+    cb = next(b for b in case.spec.bays if b.name == "control board")
+    p = (cb.at * cb.part.datums["button"]).position
+    crop = (p.X - 14.0, p.X + 12.0, p.Y - 16.0, p.Y + 9.0)
+    r = DIMS.plunger[0] / 2 + DIMS.plunger_hole
+    z = next(c.face.center().Z for c in ceilings(case, crop) if c.face.is_inside(Vector(p.X + r + 0.3, p.Y, c.face.center().Z), 1e-3))
+    enforcers = supports(case, crop)
+    for d in (r + 0.05, r + EDGE - 0.05):
+        for dx, dy in ((d, 0), (-d, 0), (0, d), (0, -d), (d, d), (-d, d), (d, -d), (-d, -d)):
+            assert all(enforcers.is_inside(Vector(p.X + dx, p.Y + dy, z + dz)) for dz in (-0.5, INTO - 0.05)), (dx, dy)
+
+
 def test_supports_only_a_band_of_a_wide_ceiling(case):
     """User, Dec 15 (the CB crop printed: many supports, hard to remove; bridges print well, the overhang's outer wall
     droops): under the CB's ceiling the enforcers are a BAND along its free edges, its middle left to the bridge; a
@@ -1566,15 +1593,9 @@ def test_panels_print_in_one_piece(case):
 
     for key in ("control board: top panel", "control board: rear panel"):
         whole = printed_bar(case, key, key)
-        extra = ["bridges"] if key.endswith("top panel") else []  # its button's (user, Dec 23, 2026)
-        assert whole.is_valid and [c.label for c in whole.children] == ["part", "windows", "supports", *extra], key
+        assert whole.is_valid and [c.label for c in whole.children] == ["part", "windows", "supports"], key
         assert SLICER_PARTS["windows"][1]["extruder"] != SLICER_PARTS["part"][1]["extruder"]
-        part, windows, enforcers = whole.children[:3]
-        for strip in (whole.children[3].solids() if extra else []):  # on whole layers: the bridges' first
-            s = strip.bounding_box()
-            assert (s.min.Z, s.max.Z) == pytest.approx((1.0, 1.2), abs=1e-6)
-            air = Pos(0, 0, -0.2) * strip & part  # nothing under it but at its ends
-            assert 0.1 * strip.volume < air.volume < 0.7 * strip.volume and (strip & part).volume > 0.5 * strip.volume
+        part, windows, enforcers = whole.children
         printed, _ = case.bars_printed()[key]
         assert (part.center() - printed.center()).length < 1e-5 and part.bounding_box().min.Z == pytest.approx(0, abs=1e-6), key
         assert enforcers.bounding_box().min.Z == pytest.approx(0, abs=1e-6), key  # from the bed

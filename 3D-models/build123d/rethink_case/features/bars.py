@@ -6,7 +6,7 @@ from build123d import Axis, Pos
 
 from rethink_case.case import BAR_GAP, BarSpec
 from rethink_case.clearance import BOARD, KEYBOARD
-from rethink_case.features.common import _block, _ffc_way, _finger, _open_over, _placed, _rear_strip, _with_hooks
+from rethink_case.features.common import _block, _ffc_way, _finger, _open_over, _pit, _placed, _rear_strip, _with_hooks
 from rethink_case.features.dims import Dims
 from rethink_case.keyboard import Prism, box, filleted, rounded
 from rethink_case.moves import Move, Slide, Turn
@@ -54,7 +54,7 @@ def _bounds(ab, at) -> float:
 
 
 def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: float, deep: tuple[float, float], tunnel: tuple[float, float],
-                      level: float | None = None, forward: tuple[float, float, float, float] | None = None) -> BarSpec:
+                      level: float | None = None, forward: tuple[float, float, float] | None = None) -> BarSpec:
     """In front of the CB (user, Dec 10: a flat rectangle of dims.bar, printed on its top face, dims.cb_bar_depth deep): its
     underside BAR_GAP over the board's top, a rib along the board's front edge (dims.stop_rib wide, as deep as the board,
     deeper where the board's room is: it can't slide out), a keel under the plate in front of it (dims.keel: stiffer),
@@ -69,9 +69,9 @@ def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: fl
     bridges them. The case open over it up to the keyboard's rear strip; it lifts from the empty way in front of
     it (the finger room), and past the board's right end from a pit in front of it (user, Dec 11).
     level (z): its plate goes on up to there, as high as the case under a flat keyboard, which rests on it (user, Dec 23: the
-    E480's), under the strip down its middle too: a sticker, under 0.1 thick (user, Dec 23). forward (x0, y, x1, xf):
+    E480's), under the strip down its middle too: a sticker, under 0.1 thick (user, Dec 23). forward (x0, y, x1):
     its right end from x0 to x1 reaches forward to y, all of it down to the way's floor, its right pin there too (for a
-    hook held in it: features/hooks.py, bar_hook()); the pit in front of it starts at xf."""
+    hook held in it: features/hooks.py, bar_hook()); its pit to the right of that end, not in front (user, Dec 28, 2026: bigger; the case in front keeps the hook in)."""
     b, room = _placed(bay, bay.part.board), _placed(bay, bay.part.keepout(pockets=False))
     base = b.max.Z + BAR_GAP
     top = base + (dims.cb_bar or dims.bar)
@@ -109,10 +109,11 @@ def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: fl
     )
     plate_top = top if level is None else level
     right_z, right_end, right_over = base, (), ()
-    pit = (room.max.X - dims.finger_under, front)
+    pit = rounded("right finger", room.max.X - dims.finger_under, front - 5.0, x1 - dims.bar_round - 0.5, front + dims.finger_under, base - 1.5, strip + 0.1, dims.finger_round)
     if forward:
-        fx, fy, _, xf = forward
-        right_z, pit, r = floor_at((d1 + rx1) / 2), (xf, fy), dims.bar_round
+        fx, fy, _ = forward
+        right_z, r, (under_bar, _, free) = floor_at((d1 + rx1) / 2), dims.bar_round, dims.big_pit
+        pit = _pit(dims, "right finger", x1 - under_bar, fy - 1.1, x1 + free, back - r - 0.5, right_z, strip)
         right_end = (filleted("keel: its right end", ((fx, fy), (x1, fy), (x1, back), (fx, back)), right_z, plate_top, (r, r, r, 0.0)),)
         right_over = (_open_over(dims, "over its right end", fx, fy, x1, back, plate_top, strip),)
     return BarSpec(
@@ -140,7 +141,7 @@ def control_board_bar(dims: Dims, kb, bay, left: tuple[float, float], post_z: fl
         # Dec 11: no finger room there): a pit, from under its underside up into the keyboard's room. dims.finger_under under
         # the bar, its left end as far into the CB's way, its right end short of the bar's round corner: its walls
         # cross the bar's edge and the way's straight (user, Dec 11: no slivers from the corners' rounds)
-        pry=(rounded("right finger", pit[0], pit[1] - 5.0, x1 - dims.bar_round - 0.5, pit[1] + dims.finger_under, right_z - 1.5, strip + 0.1, dims.finger_round),),
+        pry=(pit,),
         over=(_open_over(dims, "over the bar", x0, front, x1, back, plate_top, strip), *right_over),
         snap=dims.bar_snap,
         socket="case",

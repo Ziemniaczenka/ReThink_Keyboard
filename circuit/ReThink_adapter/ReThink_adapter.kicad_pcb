@@ -3760,6 +3760,10 @@
 			)
 			(uuid "d571ebee-9e9f-4713-a86f-86c6f6ea9263")
 		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
+		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Package_SON.3dshapes/WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm.step"
 			(offset
@@ -6152,6 +6156,10 @@
 				(prefer_zone_connections yes)
 			)
 			(uuid "f4056f57-ac2f-4028-9058-f17de7308fba")
+		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
 		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0603_1608Metric.step"
@@ -11991,6 +11999,10 @@
 			)
 			(uuid "b936b5a9-fc34-4910-a8d1-0969f1789080")
 		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
+		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Resistor_SMD.3dshapes/R_0402_1005Metric.step"
 			(offset
@@ -14072,6 +14084,10 @@
 				(prefer_zone_connections yes)
 			)
 			(uuid "2b117596-e272-4876-9d6a-3e5c21bdd5ea")
+		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
 		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Resistor_SMD.3dshapes/R_0402_1005Metric.step"
@@ -20911,6 +20927,10 @@
 			)
 			(uuid "23a3d9a8-3afc-456f-a669-28adc30c85f9")
 		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
+		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.step"
 			(offset
@@ -23389,6 +23409,10 @@
 			)
 			(uuid "9922d0b8-371e-4dd0-a793-31afd8c6fe50")
 		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
+		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.step"
 			(offset
@@ -25235,6 +25259,10 @@
 				(prefer_zone_connections yes)
 			)
 			(uuid "e034d1d6-d63b-4c90-bd37-108711271de4")
+		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
 		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Package_SO.3dshapes/VSSOP-8_2.3x2mm_P0.5mm.step"
@@ -27242,6 +27270,10 @@
 			)
 			(uuid "a44e59d1-cf5f-40f6-9fc2-8334b7bed104")
 		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
+		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Resistor_SMD.3dshapes/R_0402_1005Metric.step"
 			(offset
@@ -29051,6 +29083,10 @@
 				(prefer_zone_connections yes)
 			)
 			(uuid "05480dea-91b2-4f93-8525-5c8cee645c0d")
+		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
 		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Resistor_SMD.3dshapes/R_0402_1005Metric.step"
@@ -30931,6 +30967,10 @@
 				(prefer_zone_connections yes)
 			)
 			(uuid "8fecdadb-2aec-4057-a2a2-3235f37ee0f5")
+		)
+		(variant
+			(name "FFC2")
+			(dnp yes)
 		)
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0603_1608Metric.step"

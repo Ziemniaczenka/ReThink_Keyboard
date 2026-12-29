@@ -24,7 +24,8 @@ keyboard frame K (keyboard.py): x from the plate's left edge here, moved to the 
                 recess Ø5.6 0.6 deep (its underside at 1.6). The screws (M2, captive) come down from the top through
                 the buttons into a heat-set insert flush with the top of the case's boss in each recess. The island is
                 thin and springy: it rides up 0.55 over the bosses on the way in and drops over them (the user,
-                Dec 21): its underside is a flex block (room where it sits only, not swept)
+                Dec 21): its underside is a flex block (room where it sits only, not swept). Flat under its screws it
+                reaches further forward: ISLAND_PLAY more room in front of it
     underneath  the TrackPoint (two steps, 1.0 deep, the cables over it in that): 32 wide from 60 to 86 from the
                 rear, 45 wide from 86 to the island (user, Dec 22: 86 is right), both with their right edge 142 from the plate's right edge;
                 the cables (0.5, MARGIN round them): a strip 102..116 from the right edge (4..110 from the rear),
@@ -71,6 +72,8 @@ ISLAND_X = (79.5, 179.5)  # the TrackPoint buttons' island
 ARROWS_X = 233.5  # the arrows' part of the plate starts here
 FRONT = -115.0  # the plate's front edge: left part and middle
 ISLAND_FRONT = -132.0
+ISLAND_PLAY = 0.5  # more room in front of the island (user, Dec 28, 2026, the first full print: screwed down flat it reaches further forward
+# and pushed the keyboard 0.5 back, a gap in front of the keys). The inserts stay where they are
 ARROWS_FRONT = -122.0
 PLATE = 3.0  # its thickness
 KEYS = 4.5  # the keys' top: 1.5 over the plate; the case's top round it too (user, Dec 21)
@@ -228,10 +231,10 @@ def _cables() -> tuple[Prism, ...]:
 
 
 def _open_over_keys() -> Prism:
-    """The plate's outline with the island, from the keys' rear forward: nothing of the case over it."""
+    """The plate's outline with the island and its play, from the keys' rear forward: nothing of the case over it."""
     (x0, x1), r = ISLAND_X, _round()
     pts = (((0, -KEYS_REAR), 0), ((WIDTH, -KEYS_REAR), 0), ((WIDTH, ARROWS_FRONT), r), ((ARROWS_X, ARROWS_FRONT), r), ((ARROWS_X, FRONT), _round(reflex=True)),
-           ((x1, FRONT), 0), ((x1, ISLAND_FRONT), 0), ((x0, ISLAND_FRONT), 0), ((x0, FRONT), 0), ((0, FRONT), r))  # fmt: skip
+           ((x1, FRONT), 0), ((x1, ISLAND_FRONT - ISLAND_PLAY), 0), ((x0, ISLAND_FRONT - ISLAND_PLAY), 0), ((x0, FRONT), 0), ((0, FRONT), r))  # fmt: skip
     return filleted("open over the keys", _x([p for p, _ in pts]), PLATE, OPEN, tuple(r for _, r in pts))
 
 
@@ -254,7 +257,7 @@ E480 = KeyboardSpec(
     flex=(_island_underside(),),
     lip_top=KEYS,
     extras=_cables(),
-    room=(_open_over_keys(),),
+    room=(_open_over_keys(), _box("in front of the island", ISLAND_X[0], ISLAND_FRONT - ISLAND_PLAY, ISLAND_X[1], ISLAND_FRONT + 0.5, ISLAND_UNDER, PLATE)),
     inserts=tuple((x - WIDTH / 2, y, RECESS[1] - KEYBOARD.floor) for x, y in SCREWS),  # the bosses' tops: under the recesses
     insert=M2_INSERT_4,
     notches=(*_notches(), *_rear_corners(), *_hook_holes()),

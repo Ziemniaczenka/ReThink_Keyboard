@@ -3,9 +3,11 @@ the battery under the plate itself. What differs from the T420's (bars.py, batte
 
     rear_bar()  one bar for the battery and the adapter board (AB): the AB's rear edge is just in front of the battery's
                 way in, so the bar over that way hooks over the AB's rear edge too (the T420 has a bar for each)
-    lips()      the case's lips over the AB's front edge, at its two ends (the cables go in between them): the AB goes in
-                straight down and slides AB_SLIDE forward under them; the bar then keeps it there. Plain blocks, and
-                ab_front()'s rooms round them plain boxes (user, Dec 23: they followed the parts' outline)
+    corner_lips()  the case's lips over the AB's front corners (the cables go in between them): the AB goes in
+                straight down and slides AB_SLIDE forward under them; the bar then keeps it there. Their undersides at 45°
+                (user, Dec 28, 2026: level, 0.1 over the board and up to 22 wide they sagged, the board didn't go in without
+                sanding). ab_front()'s rooms round them plain boxes (user, Dec 23: they followed the parts' outline)
+    lips()      the T420's: their undersides at 45° too, on into its front wall
     channels()  the CB's cables' run: under the bar (user, Dec 22: they climbed onto it, a sharp bend right behind the
                 AB's sockets), from the AB's rear sockets to the right, one floor from the AB's room to the CB's, under
                 the CB's bar into its sockets (their path: ffc.py); the flat bay and the battery cable's channel as the
@@ -26,7 +28,7 @@ from rethink_case.case import BAR_GAP, BarSpec
 from rethink_case.clearance import BOARD
 from rethink_case.features.battery import battery_envelope, cable_exit_y
 from rethink_case.features.channels import picoblade_room
-from rethink_case.features.common import _extruded, _ffc_way, _finger, _open_over, _placed, _rear_strip, _with_hooks
+from rethink_case.features.common import _extruded, _ffc_way, _finger, _open_over, _pit, _placed, _rear_strip, _with_hooks
 from rethink_case.features.dims import Dims
 from rethink_case.features.hooks import BarHook
 from rethink_case.keyboard import Prism, box, filleted, rounded
@@ -34,11 +36,14 @@ from rethink_case.moves import Slide
 
 AB_SLIDE = 1.3  # the AB's last move in: forward, from behind its lips (LIP and 0.15)
 LIP = 1.0  # the lips: this far over the board's front edge
+LIP_WIDE = 7.0  # the corner lips: along the board's front edge, from its ends (the left one's room: up to the 40-pin socket's cable)
+HOOK_CLEAR = 1.5  # the battery's bar's left hook this far from the mezzanine connector (user, Dec 28, 2026: it reached 2.7 over its end, 0.65 behind it)
 AB_CORNER = 7.0  # its front corners' rooms: this far back from its front edge (its corners are round, about 4)
 BAR_UNDER = 0.0  # the bar's top this far under the keyboard's plate's room: as high as the case round it, the plate rests on
 # it too (user, Dec 23: only its edges were held, it could bend down in the middle; 0.3 till then): 3.4 thick
 PICOBLADE_OVER = 0.5  # more over the CB's battery plug's room, and over the cable's channel to it: 0.75 over the connector, as the
 # T420's 0.7 (user, Dec 23: it was 0.25)
+TAB_LONGER = 3.0  # the bar's right pin's tab this much longer to the right than its socket needs: the pit under it (user, Dec 28, 2026)
 SKIRT_SHORT = 10.0  # the skirt ends this far left of the hole's right end: the 503450's cable leaves its envelope's front there
 CABLES_FLOOR = 2.0  # of case under the keyboard's cables' room (user, Dec 25: "2 instead of 5")
 LEDGE = (2.0, 1.0)  # the ledge under the plate's front edge there: back from the plate's room's front (user), thick at its edge; from
@@ -48,6 +53,7 @@ LIP_WALL = 3.0  # the case in front of the AB's left lip stays this long: the li
 COVER = (1.8, 1.2)  # the AB's cover: thick, and over the sockets at its left end (2.1 high)
 COVER_FEET = 0.1  # its feet over the board
 COVER_X = -83.75  # the board's middle in the E480's K (the feet's places are given there; on another keyboard they move with the board)
+PIT_WALL = 1.6  # between the pits in front of the cover's tabs and the AB's room: four lines, and 0.6 of its end stays flat between its two rounds
 COVER_PINS = (6.0, 6.8)  # its pins' axes beside the board's room, left and right
 FFC_WIDTH = {"6": 3.5, "34": 17.5}  # the CB's cables (0.5 pitch, one more than the pins)
 FFC_APART = 0.5  # between their runs, and from the AB's rear edge
@@ -75,7 +81,8 @@ def rear_bar(dims: Dims, kb, battery, home: tuple[float, ...], ab) -> BarSpec:
     the way they run under its underside. A skirt along the envelope down to the hole's floor (the envelope can't slide
     out), short of the hole's right end (the 503450's cable). Its +X+Y corner cut away as the T420's (dims.battery_bar_corner;
     user, Dec 23): a cable that leaves its envelope's front comes up there into the flat bay. An M pin at each end: the left one beside the hole, the
-    right one on a tab in front of the cables; a finger cutout beside each."""
+    right one on a tab in front of the cables; a finger cutout beside the left one, a big pit under the tab's right end (user, Dec 28, 2026:
+    it was under the bar's front edge, 6 left of the pin)."""
     x0, y0, x1, _, z0, _ = home
     b = _placed(ab, ab.part.board)
     c0, c1 = _ffc_way(ab, "FH34SRJ")
@@ -86,18 +93,18 @@ def rear_bar(dims: Dims, kb, battery, home: tuple[float, ...], ab) -> BarSpec:
     lx, mid = left + reach + 7.0 / 2 + 0.65, (front + back) / 2
     side = dims.pin_tab + 0.75
     rx, ry = right - side, front - BAR_GAP - dims.socket_clear - dims.socket_half  # its socket in front of the cables' run
-    tab = (rx - side, ry - side)
+    tab, tab_right, (under_bar, _, free) = (rx - side, ry - side), right + TAB_LONGER, dims.big_pit
     tip = b.max.Y - dims.hook_lip
     d = front - tip
-    hooks = ((left + dims.bar_round + d + 0.3, c0 - d - 1.5, tip), (c1 + d + 1.5, b.max.X - d - 1.5, tip))
-    floor = _placed(ab, ab.part.keepout(pockets=False)).min.Z  # the cables' run's (channels())
+    mezzanine = _placed(ab, next(p.shape for p in ab.part.components if p.label == "SOLID")).max.X  # the only one named so
+    hooks = ((max(left + dims.bar_round + d + 0.3, mezzanine + HOOK_CLEAR + d), c0 - d - 1.5, tip), (c1 + d + 1.5, b.max.X - d - 1.5, tip))
     cable = (ab.at * ab.part.datums["cb_34"]).position.Z
     return BarSpec(
         battery.name,
         name="battery: bar",
         blocks=(
             _with_hooks(dims, "plate", left, front, right, back, base, top, hooks, "front", corner_cut=dims.battery_bar_corner),
-            rounded("tab", *tab, right, front + 3.0, base, top, dims.bar_round),
+            rounded("tab", *tab, tab_right, front + 3.0, base, top, dims.bar_round),
             box("rib: left of the cables", left + dims.bar_round, front, c0 - 1.0, front + dims.stop_rib, b.min.Z, base + 0.01),
             box("skirt", x0 + BAR_GAP, back - dims.skirt, x1 - SKIRT_SHORT, back, z0, base + 0.01),
         ),
@@ -105,11 +112,12 @@ def rear_bar(dims: Dims, kb, battery, home: tuple[float, ...], ab) -> BarSpec:
         snaps=((lx, mid, base), (rx, ry, base)),
         over=(
             _open_over(dims, "over the bar", left, front, right, back, top, plate),
-            _open_over(dims, "over its tab", *tab, right, front + 3.0, top, plate),
+            _open_over(dims, "over its tab", *tab, tab_right, front + 3.0, top, plate),
         ),
         pry=(
             _finger(dims, "left finger", left + reach - dims.finger / 2, mid, base - 1.5, plate),
-            _finger(dims, "right finger", tab[0] - dims.bar_round - 0.5 - dims.finger / 2, front + reach - dims.finger / 2, floor, plate),
+            # past the tab's front corner, 1 into the cables' run behind it: no thin wall between the two
+            _pit(dims, "right finger", tab_right - under_bar, tab[1] - 1.5, tab_right + free, front + reach, base, plate),
         ),
         snap=dims.bar_snap,
         arms=(1.0, 0.0, 0.0),
@@ -125,38 +133,65 @@ def ab_opening(ab) -> tuple[float, float]:
     return socket - 1.5, guide + 1.0
 
 
-def lips(kb, ab, right: float = 0.0, up=None, front: float | None = None) -> tuple:
-    """The lips over the AB's front edge, in K: two plain blocks (solids), left and right of ab_opening(), from BOARD's gap
-    over the board up to the keyboard's room (its floor steps down over the right one), into the front wall by 0.5 and the
-    side walls by 0.1. right: the right one starts that much further right.
-    front: y of the front wall over the board's level where it isn't at the board's own room's front (the T420's, 1.15 further: the FFC
-    guide's room): each lip goes on into it, down to the case under it (user, Dec 23, 2026: 0.65 of gap between them, no floor).
-    up: how the case prints: where the board's room is bigger for it (printed on its rear), they end at it."""
+def lip_spans(ab) -> tuple[tuple[float, float], tuple[float, float]]:
+    """x0, x1 of each corner lip's part over the board's room, in K: LIP_WIDE, but not into ab_opening()."""
+    b, (x0, x1) = _placed(ab, ab.part.board), ab_opening(ab)
+    left, right = b.min.X - BOARD.side, b.max.X + BOARD.side
+    return (left, min(left + LIP_WIDE, x0)), (max(right - LIP_WIDE, x1), right)
+
+
+def _under_lip(ab, x0: float, x1: float):
+    """The room under a corner lip from x0 to x1: from the front wall, BOARD's gap over the board, up at 45° to the lip's edge (0.05 into the room below it)."""
+    b = _placed(ab, ab.part.board)
+    wall, edge, z = b.min.Y - BOARD.side, b.min.Y + LIP, b.max.Z + BOARD.ceiling
+    line = Polyline((wall, z - 0.05), (edge + 0.1, z - 0.05), (edge + 0.1, z + edge + 0.1 - wall), (wall, z), close=True)
+    return extrude(Plane((x0, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0)) * make_face(line), amount=x1 - x0)
+
+
+def corner_lips(kb, ab) -> tuple:
+    """The lips over the AB's front corners (see the module docstring), in K: from the 45° room under them up to the keyboard's room,
+    into the front wall by 0.5 and the side walls by 0.1."""
+    b, room, found = _placed(ab, ab.part.board), kb.keepout(), []
+    for (x0, x1), (o0, o1) in zip(lip_spans(ab), ((0.1, 0.0), (0.0, 0.1))):
+        block = _extruded(box("lip over the adapter board", x0 - o0, b.min.Y - BOARD.side - 0.5, x1 + o1, b.min.Y + LIP, b.max.Z + BOARD.ceiling, 1.0))
+        found.append(block - room - _under_lip(ab, x0 - 1.0, x1 + 1.0))
+    return tuple(found)
+
+
+def lips(kb, ab, right: float, up, front: float) -> tuple:
+    """The T420's lips over the AB's front edge, in K: two plain blocks (solids), left and right of ab_opening(), from the board's room up
+    to the keyboard's, into the front wall by 0.5 and the side walls by 0.1. right: the right one starts that much further right.
+    front: y of the front wall over the board's level (1.15 in front of the board's own room: the FFC guide's room): each lip goes on into it, down to the case under it (user, Dec 23, 2026: 0.65 of gap between them, no floor).
+    up: how the case prints: where the board's room is bigger for it (printed on its rear), they end at it.
+    Their undersides at 45° as the corner lips' (user, Dec 28, 2026)."""
     b, (x0, x1) = _placed(ab, ab.part.board), ab_opening(ab)
     x1 += right
-    y0, y1, z0, out = b.min.Y - BOARD.side - 0.5, b.min.Y + LIP, b.max.Z + BOARD.ceiling, BOARD.side + 0.1
-    room = kb.keepout()
-    found = [_extruded(box("lip over the adapter board", xa, y0, xb, y1, z0, 1.0)) - room for xa, xb in ((b.min.X - out, x0), (x1, b.max.X + out))]
-    if front is not None:  # all of it but the board's room: at the board's front corners the case goes straight up to the lip
-        own = ab.keepout(up if up is not None else (0, 0, 1))
-        found = [_extruded(box("lip and front wall", xa, front - 0.5, xb, y1, b.max.Z - 0.6, 1.0)) - room - own for xa, xb in ((b.min.X - out, x0), (x1, b.max.X + out))]
-    if up is not None:
-        own = ab.keepout(up)
-        found = [lip - own if (c := lip & own) is not None and c.volume > 1e-6 else lip for lip in found]
-    return tuple(found)
+    out, room, own = BOARD.side + 0.1, kb.keepout(), ab.keepout(up)  # all but the board's room: at its front corners the case goes straight up to the lip
+    return tuple(_extruded(box("lip and front wall", xa, front - 0.5, xb, b.min.Y + LIP, b.max.Z - 0.6, 1.0)) - room - own - _under_lip(ab, xa - 1.0, xb + 1.0)
+                 for xa, xb in ((b.min.X - out, x0), (x1, b.max.X + out)))  # fmt: skip
+
+
+def under_lips(ab, right: float) -> tuple:
+    """The cuts under the T420's lips(), from side wall to side wall: the cut over the board stops 0.5 short of them."""
+    b, (x0, x1) = _placed(ab, ab.part.board), ab_opening(ab)
+    return (("under the left lip", _under_lip(ab, b.min.X - BOARD.side, x0)), ("under the right lip", _under_lip(ab, x1 + right, b.max.X + BOARD.side)))
 
 
 def ab_front(kb, ab, front: float) -> tuple[tuple[str, Prism], ...]:
     """The rooms round the AB's front edge, in K: plain boxes instead of what its parts' outline leaves there (user, Dec 23).
-    The board's front corners square; over them, behind the lips, one straight edge from side wall to side wall; between the
-    lips the keyboard's cables' room, to `front` (y); under it the FFC guide's room: its right wall, the cables' room's and
-    the right lip's end in one plane."""
+    The board's front corners square; over them, behind the lips, one straight edge from side wall to side wall; under the lips
+    45° (corner_lips()); between the left one and the FFC guide the keyboard's cables' room, to `front` (y); right of the guide open
+    up to the right lip; under the cables the FFC guide's room: its right wall and the cables' room's in one plane."""
     (x0, x1), (plate, _), into = ab_opening(ab), _rear_strip(kb), 0.1
     b, s = _placed(ab, ab.part.board), _placed(ab, ab.part.keepout(pockets=False))
     g = (ab.at * ab.part.pockets()["FFC guide"]).bounding_box()
     lip, back, over = b.min.Y + LIP, b.min.Y + AB_CORNER, b.max.Z + BOARD.ceiling
     edge = front + LEDGE[0]
+    (l0, l1), (r0, r1) = lip_spans(ab)
     return (
+        ("under the left lip", _under_lip(ab, l0, l1)),
+        ("under the right lip", _under_lip(ab, r0, r1)),
+        ("right of the FFC guide", box("right of the FFC guide", x1 - 0.1, b.min.Y - BOARD.side, r0, lip + 0.1, b.max.Z, plate + into)),
         ("the adapter board's front corners", box("the adapter board's front corners", s.min.X, b.min.Y - BOARD.side, s.max.X, back, s.min.Z, over)),
         ("behind the lips", box("behind the lips", s.min.X, lip, s.max.X, back, over - 0.1, plate + into)),
         ("the keyboard's cables' turns", box("the keyboard's cables' turns", x0, edge, x1, lip + 0.1, b.max.Z, plate + into)),
@@ -201,6 +236,9 @@ def board_cover(dims: Dims, kb, ab, logo: tuple[float, float, float, float], hoo
     outline = (((left, front), r), ((lx0, front), r), ((lx0, ly1), r), ((pr + half, ry0), r), ((pr + half, ry1), r), ((right, ry1), 0.0), ((right, rear), r),
                ((left, rear), r), ((left, ty1), 0.0), ((pl - half, ty1), r), ((pl - half, ty0), r), ((left, ty0), 0.0))  # fmt: skip
     foot = b.max.Z + COVER_FEET
+    under_bar, _, free = dims.big_pit  # a pit in front of each tab (user, Dec 28, 2026), PIT_WALL of case to the board's room
+    pry = (_pit(dims, "left finger", pl - half - 2.4, ty0 - free, s.min.X - PIT_WALL, ty0 + under_bar, base, plate),
+           _pit(dims, "right finger", s.max.X + PIT_WALL, ry0 - free, pr + half + 3.3, ry0 + under_bar, base, plate))  # its right end in the TrackPoint's room
     feet = tuple(box(f"foot {k}", x0, y0, x1, y1, foot, base + 0.1) for k, (x0, y0, x1, y1) in enumerate(  # where the board is bare
         ((dx - 116.0, front + 0.5, dx - 107.0, -69.0), (dx - 96.0, front + 0.5, dx - 86.0, -68.0), (dx - 70.0, front + 0.5, lx0 - 0.6, -62.0),
          (dx - 100.0, -58.0, dx - 97.0, rear - 0.5), (dx - 73.0, -57.0, dx - 60.0, -52.0), (dx - 49.0, -64.5, dx - 44.0, -58.0)), 1))  # fmt: skip
@@ -221,6 +259,7 @@ def board_cover(dims: Dims, kb, ab, logo: tuple[float, float, float, float], hoo
         cuts=tuple(cuts),
         snaps=((pl, (ty0 + ty1) / 2, base), (pr, (ry0 + ry1) / 2, base)),
         over=(_open_over(dims, "over its left tab", pl - half, ty0, left, ty1, plate, plate), _open_over(dims, "over its right tab", right, ry0, pr + half, ry1, plate, plate)),
+        pry=pry,
         snap=dims.bar_snap,
         arms=(0.0, 1.0, 0.0),
         socket="case",

@@ -265,7 +265,12 @@ def test_coupon():
 def test_leg_with_tpu_cap():
     """User, Dec 17: until the silicone comes, the cap printed in TPU with the leg: two bodies, touching."""
     bodies = LEG.printed(cap=True)
-    assert set(LEG.printed()) == {"part", "supports"}  # the silicone's leg: an enforcer under its tenon
+    parts = LEG.printed()
+    assert set(parts) == {"part", "supports"}  # the silicone's leg: enforcers under its tenon and its pegs (user, Dec 28, 2026)
+    found = [s.bounding_box() for s in parts["supports"].solids()]
+    assert len(found) == 3 and all(b.min.Z == pytest.approx(0) for b in found)
+    for b in (b for b in found if b.size.X < 3.0):  # a peg's: from the bed into it, from the arm to its end
+        assert abs(b.center().X) > LEG.width / 2 and b.max.Z > LEG.thick / 2 - LEG.peg / 2 + LEG.peg_flat + 0.4
     assert set(bodies) == {"part", "cap"} and all(_one_valid_solid(b) for b in bodies.values())
     both = bodies["part"] & bodies["cap"]
     assert both is None or both.volume < 1e-6

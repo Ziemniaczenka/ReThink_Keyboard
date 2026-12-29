@@ -31,7 +31,7 @@ REPO = LIB.parents[1]
 if str(LIB) not in sys.path:
     sys.path.insert(0, str(LIB))
 
-VERSION = "v0.1.0"  # the tag on GitHub
+VERSION = "v0.1.0-alpha"  # the tag on GitHub (user, Dec 29, 2026: alpha, the cases' fixes aren't printed yet)
 ZIPS = ("T420", "E480", "common", "adapter")  # leave one out while trying: ZIPS = ("common",)
 
 # %% The files
@@ -65,7 +65,8 @@ FILES: dict[str, dict[str, tuple[tuple[str, ...], str]]] = {
     "E480": _named("E480", {**CASE, **E480_ONLY}),
     "common": {
         "folding_leg": (CAD, "print 2 for a case"),
-        "folding_leg_cap_mold_x6": (CAD, "mold: the folding legs' silicone caps, 6 at once (a case needs 2)"),
+        "folding_leg_cap_mold_x2": (CAD, "mold: the folding legs' silicone caps, 2 at once: one case"),
+        "folding_leg_cap_mold_x6": (CAD, "the same, 6 at once: three cases. Print this one or the one before"),
         "strip_mold_x7": (CAD, "mold: the silicone strips under the case, 7 at once (a case needs 7)"),
         "socket_tool": (CAD, "opens the snap fit sockets before the first pin: end 1 in and out, then end 2"),
         "ffc_guide": (("step", "stl"), "guides the 12-pin cable into the adapter board: only for keyboards on FFC2"),
@@ -86,9 +87,11 @@ FILES: dict[str, dict[str, tuple[tuple[str, ...], str]]] = {
 }
 ADAPTER = ("circuit", "circuit/ReThink_adapter", "circuit/ReThink_adapter/bom")  # where the adapter's files are
 
+ALPHA = """ALPHA: this case was printed once in full, and it works. These files have fixes from that print (listed in the release
+notes) that are not printed yet: expect small things to sand or to report."""
 ABOUT = {
-    "T420": "The case for the T420 keyboard. You also need the common zip.",
-    "E480": "The case for the E480 keyboard. You also need the common zip.",
+    "T420": "The case for the T420 keyboard. You also need the common zip.\n\n" + ALPHA,
+    "E480": "The case for the E480 keyboard. You also need the common zip.\n\n" + ALPHA,
     "common": "Parts and molds for every ReThink case.",
     "adapter": "Files to order and assemble the ReThink adapter board V1.0.",
 }
@@ -126,11 +129,12 @@ def build_case(label: str, to: Path) -> None:
 def build_common(to: Path) -> None:
     from cad_tools import export
     from ReThink_adapter.ffc_guide import FfcGuide
-    from rethink_case.legs import FOLDING_LEG, LEGS_IN_MOLD, STRIP, STRIPS_IN_MOLD, _export
+    from rethink_case.legs import FOLDING_LEG, LEGS_IN_MOLDS, STRIP, STRIPS_IN_MOLD, _export
     from rethink_case.socket_tool import SocketTool
 
     _export(FOLDING_LEG.printed(), to, "folding_leg")
-    _export(FOLDING_LEG.mold_printed(LEGS_IN_MOLD), to, f"folding_leg_cap_mold_x{LEGS_IN_MOLD}")
+    for legs in LEGS_IN_MOLDS:
+        _export(FOLDING_LEG.mold_printed(legs), to, f"folding_leg_cap_mold_x{legs}")
     _export(STRIP.mold(STRIPS_IN_MOLD), to, f"strip_mold_x{STRIPS_IN_MOLD}")
     _export(SocketTool(), to, "socket_tool")
     export(FfcGuide(), to / "ffc_guide")

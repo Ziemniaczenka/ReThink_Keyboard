@@ -24,7 +24,7 @@ Connector columns give the keyboard cable pin numbers used in the connector page
 
 |  Pin  | Port  |     Net     | Direction  |      Active      |   Mezzanine   |  FFC1  |     FFC2      |                              Function                               |
 | :---: | :---: | :---------: | :--------: | :--------------: | :-----------: | :----: | :-----------: | :-----------------------------------------------------------------: |
-|   1   | P0_0  |   PUMP_EN   |    Out     |   High = 5V on   |       -       |   -    |       -       |        LM2775 charge pump (TP_5V) enable, R25 100k pull-down        |
+|   1   | P0_0  |   PUMP_EN   |    Out     |   High = 5V on   |       -       |   -    |       -       | LM2775 charge pump (TP_5V) enable, R25 100k pull-down (not on FFC2) |
 |   2   | P0_1  |  BOOST_EN   |    Out     | High = BL_5V on  |       -       |   -    |       -       |                TPS610333 backlight boost (U4) enable                |
 |   3   | P0_2  |   HOTKEY    |     In     |  Low = pressed   |       1       |   -    |  29 (36/40)   |                     Fn key, outside the matrix                      |
 |   4   | P0_3  |  PWRSWITCH  |     In     |  Low = pressed   |      19       |   -    |       -       |                            Power button                             |
@@ -47,7 +47,7 @@ Notes:
 - Pins nothing drives must not float: a floating input draws up to 80 µA (datasheet ΔIDD) from LED_3V3, which stays on in System OFF. The firmware puts every idle pin except the enables on U1's internal pull-up (`idle-gpios`), or on the pull-down where the keyboard grounds the pin. T60-class keyboards return Fn through Mezzanine 36 (LEDMICMUTE), which their mainboard grounds: the firmware drives it low (`gnd-gpios`). TP1/TP2_RST get the pull-down: R14/R22 go to TP1/TP2_PWR, which float while off (TP2_RST drew about 100 µA in System OFF without it). It costs 30-45 µA through R14/R22 only while the pointing stick is powered. The enables have no pull, since JP1/JP2 may tie them to a supply.
 - TP2_RST with R23 (pull-down) instead of R22: reset is asserted by driving P1_1 high (push-pull), and only while TP2_PWR is on, so the pin does not back-power the pointing stick.
 - The LED pins are shared between connectors: LEDPWR drives Mezzanine 23 and FFC2 26 at the same time, and so on.
-- After power-up or reset all pins are inputs, so PUMP_EN (R25) and TP1/TP2_RST (pull-ups) start in their safe states. BOOST_EN has no pull resistor on the adapter.
+- After power-up or reset all pins are inputs, so PUMP_EN (R25) and TP1/TP2_RST (pull-ups) start in their safe states. The FFC2 variant has neither the pump nor R25: the firmware drives PUMP_EN low at boot, so it doesn't float. BOOST_EN has no pull resistor on the adapter.
 
 ## Use per keyboard
 
@@ -76,6 +76,7 @@ Firmware options are set in `config/rethink.conf` of the ZMK configuration.
 |   JP8, JP9   |         1-2 TP2 direct          |   2-3 TP2 via level shifter (with JP7 2-3)   |             follows JP7             |
 |  R22 / R23   |       R22 pull-up fitted        |            R23 pull-down instead             |  `CONFIG_RETHINK_TP2_RESET_PULL_*`  |
 |      U4      |       fitted (Full, FFC2)       |        not fitted (Mezz_no_BL, FFC1)         |    `CONFIG_RETHINK_BOOST_FITTED`    |
+| U2, U3, R25  | fitted (Full, Mezz_no_BL, FFC1) |   not fitted (FFC2): JP7-JP9 stay 1-2, JP1 open   |   `CONFIG_RETHINK_TP2_SUPPLY_3V3`   |
 | CB R62 / R59 | R62: VLED_BL from BUCK1 (3.3 V) | R59: VLED_BL from VBAT; VSYS (next revision) | `CONFIG_RETHINK_BACKLIGHT_SUPPLY_*` |
 
 > Warning: with JP1 or JP2 closed, the matching expander pin must stay an input, otherwise it drives against the supply. Set the firmware option before closing the jumper.

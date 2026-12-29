@@ -58,7 +58,7 @@ from rethink_case.features.channels import channels, drains  # noqa: E402
 from rethink_case.features.common import _ffc_way, _lip_front, _placed  # noqa: E402
 from rethink_case.features.dims import Dims  # noqa: E402
 from rethink_case.features.profile import front_profile  # noqa: E402
-from rethink_case.features.under_plate import lips  # noqa: E402
+from rethink_case.features.under_plate import lips, under_lips  # noqa: E402
 from rethink_case.frames import Frames  # noqa: E402
 from rethink_case.keyboard import Prism, box  # noqa: E402
 from rethink_case.keyboards.t420_keyboard import BRACKET_X, CABLES_X, CORNER as KB_CORNER, DRAINS, INNER, MARGIN, PLATE_CORNER, SLOPE, WIDTH, t420  # noqa: E402
@@ -174,7 +174,8 @@ PROFILE = dict(palm=2.0, front=-3.0, steep=80.0, ease=10.0, chamfer=1.0, round=0
 # the rear lip and round the top bar's notch, the 1.0 x 1.5 of case left beside the keys' way out at the lip's ends
 # (x ±143..±144, y -2.85..-1.35) gone; the edge where the palm rest meets the opening rounded 0.5 all along (it was
 # the inside rounds' where they reached: here and there)
-LOGO_BOTTOM = Logo(-1.1, -67.2, 121.0, up=(1.0, 1.0, 0.0))  # grooved 0.4 into the underside (user, Dec 11: a big
+AB_LIP_RIGHT = 8.7  # the lip over the adapter board's front right corner starts this far right of the FFC guide's room (under_plate.lips())
+LOGO_BOTTOM = Logo(-1.1, -67.2, 121.0, up=(1.0, 1.0, 0.0), depth=0.2)  # grooved 0.2 (user, Dec 28, 2026: one layer looks more even; 0.4 till then) into the underside (user, Dec 11: a big
 # one, "stealth": the groove's ceiling prints as a bridge, a texture unlike the bed's; Dec 13: bigger, as the
 # prototype's). Its middle (x, y) and width; up: its top as you look at the underside. The prototype's, measured on
 # its STEP: as big, 45° across the middle, post 1's screw hole between two letters (3.3 from the groove); the AB
@@ -235,11 +236,11 @@ def t420_case(kb_angle: float = KB_ANGLE, on: str = PRINTED_ON, walls: Walls = W
     ffc = _ffc_way(ab_bay, "FH34SRJ")
     cb_bar = control_board_bar(DIMS, kb, cb_bay, (pin_x, left_y), flat_bay, deep, tunnel)
     bars = (cb_bar, envelope, battery_bar, adapter_board_bar(DIMS, kb, ab_bay, ffc[1], up), *panels)
-    cuts = channels(DIMS, kb, cb_bay, ab_bay, battery_bay, base, bottom, up, flat_bay, way, deep[0]) + envelope_hold(DIMS, kb, home, up) + drains(DIMS, kb, tuple((x0 - WIDTH / 2, x1 - WIDTH / 2, y) for x0, x1, y in DRAINS))
+    cuts = channels(DIMS, kb, cb_bay, ab_bay, battery_bay, base, bottom, up, flat_bay, way, deep[0]) + envelope_hold(DIMS, kb, home, up) + drains(DIMS, kb, tuple((x0 - WIDTH / 2, x1 - WIDTH / 2, y) for x0, x1, y in DRAINS)) + under_lips(ab_bay, AB_LIP_RIGHT)
     out, into = INNER, PLATE_CORNER  # the opening's front edge's corners, left of the arrows where the case stands out, and where it doesn't: as its room's
     profile = front_profile(kb, KB_CORNER, steps=((KB_CORNER, into), (into, KB_CORNER), (out, into)), front_corner=into, **PROFILE) if PROFILE else None
     flat = tuple(Frames.printed_on(0.0, on).print_up)  # the pins are placed for the flat case: the same at every angle
-    return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, LEGS, profile, logo=LOGO_BOTTOM, pin_up=flat, sharp=SHARP, fills=lips(kb, ab_bay, right=8.7, up=up, front=ab_bay.keepout(up).bounding_box().min.Y - 0.05)))
+    return Case(CaseSpec("ThinkPad T420 case", kb, (cb_bay, battery_bay, ab_bay), walls, Frames.printed_on(kb_angle, on), bars, cuts, LEGS, profile, logo=LOGO_BOTTOM, pin_up=flat, sharp=SHARP, fills=lips(kb, ab_bay, right=AB_LIP_RIGHT, up=up, front=ab_bay.keepout(up).bounding_box().min.Y - 0.05)))
 
 
 def envelope_for(cell: Battery):

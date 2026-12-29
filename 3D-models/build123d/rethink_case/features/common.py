@@ -86,6 +86,12 @@ def _finger(dims: Dims, name: str, x: float, y: float, z0: float, z1: float) -> 
     return rounded(name, x - dims.finger / 2, y - dims.finger / 2, x + dims.finger / 2, y + dims.finger / 2, z0, z1 + 0.1, dims.finger_round)
 
 
+def _pit(dims: Dims, name: str, x0: float, y0: float, x1: float, y1: float, base: float, z1: float) -> Prism:
+    """A big pit to lift a bar by its pin's end (dims.big_pit): x0..x1, y0..y1, from under the bar's underside `base` up into the
+    keyboard's room."""
+    return rounded(name, x0, y0, x1, y1, base - dims.big_pit[1], z1 + 0.1, dims.finger_round)
+
+
 def _ffc_way(bay, label: str) -> tuple[float, float]:
     """x0, x1 of the FFC cables at a board: its FFC sockets (the label's start), 0.35 more each side."""
     sockets = [_placed(bay, c.shape) for c in bay.part.components if c.label.startswith(label)]

@@ -69,6 +69,7 @@ class Movie:
         self.pieces: dict[str, Piece] = {}
         self.keys: dict[str, list[tuple[float, Pose | None]]] = {}  # None: away
         self.steps: list[tuple[float, str]] = []
+        self.moves: list[dict[str, list[Pose]]] = []  # each step's, for the pictures (guide.py)
         self.time = 0.0
 
     def add(self, *pieces: Piece) -> None:
@@ -93,6 +94,7 @@ class Movie:
             for k, pose in enumerate(poses[1:], 1):
                 keys.append((start + span * k / (len(poses) - 1), pose))
         self.steps.append((start, title))
+        self.moves.append(moves)
         self.time = start + span + pause
 
     def compound(self) -> Compound:
