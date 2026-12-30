@@ -1,9 +1,10 @@
 """A tool for the snap fits' sockets that open up (beta 90): opens each one gently before its first pin (user, Dec 27, 2026).
 
-Pushed straight in, the first pin can crush an arm there; opened with the tool first none broke (0 of 6 against 5 of 10,
-SnapShroom's strips 83 and 84). Like a set of taps: end 1 in and out, then end 2 in and out, then the real pin.
+Optional since SnapShroom 1.1 (Dec 30, 2026), whose sockets survive a straight push. For cases printed with 1.0's: there the
+first pin could crush an arm; opened with the tool first none broke (0 of 6 against 5 of 10, SnapShroom's strips 83 and 84).
+Like a set of taps: end 1 in and out, then end 2 in and out, then the real pin.
 
-    End 1   a slim wedge without a head: bends the arms half the way, breaks their bridges off the wall
+    End 1   a slim wedge without a head: bends the arms half the way, breaks them off their posts (1.0: off the wall)
     End 2   the pin itself, for the first click
 
 Hold it with its wide side along the way the arms bend. SnapShroom has the same body as a test tool (`SnapTestTool` in its

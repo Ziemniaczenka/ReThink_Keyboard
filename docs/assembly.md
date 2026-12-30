@@ -9,7 +9,7 @@ What you need: [Parts](parts.md). How to print and cast it: [Printing the parts]
 - **Test the electronics on the table first**: [flash the firmware](https://github.com/Ziemniaczenka/rethink-zmk-config/blob/main/docs/flashing.md), connect everything, press every key. For a newly soldered adapter board: [Adapter bring-up](adapter_bringup.md).
 - **Unplug USB and the battery** before you connect or disconnect a cable.
 - **Battery plug**: check that its polarity matches the Control Board. Batteries with the same plug can be wired the other way round.
-- **Open the snap fit sockets** that face up with the socket tool, once each: [Snap fits](printing.md#snap-fits). Without it a pin can break an arm in the socket.
+- **Snap fits:** the first push is harder than later ones. Push parts with two pins straight in, both at once. Optional: open the sockets with the socket tool first, see [Snap fits](printing.md#snap-fits).
 - **E480:** press the two inserts into the holes under the TrackPoint buttons with a soldering iron, straight, flush with the plastic round them.
 - Snap fits click. If a part doesn't go in, take it out and look for leftover supports: don't force it.
 

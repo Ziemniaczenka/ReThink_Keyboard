@@ -13,7 +13,7 @@ In `3D-models/build123d/`:
 | `rethink_case/keyboards/` | one file per keyboard: its measurements, pocket and fit gauge |
 | `rethink_case/cases/` | one file per case: layout, walls, bars, panels, export |
 | `rethink_case/legs.py` | silicone strips, folding legs and their molds |
-| `rethink_case/socket_tool.py` | tool that opens the snap fit sockets before the first pin |
+| `rethink_case/socket_tool.py` | optional tool that opens the snap fit sockets before the first pin |
 | `rethink_case/case.py` | builds the case from the files above |
 | `rethink_case/features/` | shared features: bars, battery, panels, channels, hooks. Dimensions are in `dims.py` |
 | `rethink_case/parts/` | parts that go into the case: boards, batteries, screws |

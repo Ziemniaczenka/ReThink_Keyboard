@@ -68,7 +68,7 @@ FILES: dict[str, dict[str, tuple[tuple[str, ...], str]]] = {
         "folding_leg_cap_mold_x2": (CAD, "mold: the folding legs' silicone caps, 2 at once: one case"),
         "folding_leg_cap_mold_x6": (CAD, "the same, 6 at once: three cases. Print this one or the one before"),
         "strip_mold_x7": (CAD, "mold: the silicone strips under the case, 7 at once (a case needs 7)"),
-        "socket_tool": (CAD, "opens the snap fit sockets before the first pin: end 1 in and out, then end 2"),
+        "socket_tool": (CAD, "optional, opens the snap fit sockets gently before the first pin: end 1 in and out, then end 2"),
         "ffc_guide": (("step", "stl"), "guides the 12-pin cable into the adapter board: only for keyboards on FFC2"),
     },
     "adapter": {

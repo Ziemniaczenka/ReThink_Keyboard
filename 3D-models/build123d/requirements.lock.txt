@@ -59,7 +59,7 @@ questionary==2.1.1
 requests==2.34.2
 scikit-learn==1.9.1
 scipy==1.18.1
-snapshroom @ git+https://github.com/Ziemniaczenka/SnapShroom@7e6aeb3d5ed026f88f24db021d665583b48de569   # = tag v1.0.0
+snapshroom @ git+https://github.com/Ziemniaczenka/SnapShroom@cf6c10d2f720ba1f188e14f644a4895c0d250b59   # = tag v1.1.0
 solidsweep @ git+https://github.com/Ziemniaczenka/solidsweep@ca11b3b7c0c269761faad20885a5020180a06841   # = tag v0.2.0
 stack-data==0.6.3
 svgelements==1.9.6

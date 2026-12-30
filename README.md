@@ -1,11 +1,16 @@
  ![ReThink Keyboard logo](docs/assets/ReThink_keyboard_logo.svg)
 
 ### Adapting older ThinkPad laptop keyboard modules into standalone BT+wired keyboards using Framework Control Board.
+
+<img src="docs/assets/photos/ReThink-41.jpg" width="100%" alt="Two ReThink keyboards side by side: E480 and T420">
+
 **Keeping full functionality of keyboards:**
 - **All keys**, including most Fn combinations
 - **Pointing Stick** with its buttons, middle-button scrolling and press-to-select
 - **Backlight** with two brightness levels on Fn+Space
 - **Status LEDs**
+
+<img src="docs/assets/photos/ReThink-51.jpg" width="70%" alt="E480 keyboard in its case with the backlight on">
 
 
 ## Hardware overview
@@ -56,9 +61,13 @@ Files:
 - `3D-models/build123d/rethink_case/`: the generator
 - [3D-models/release/universal](3D-models/release/universal/): exported STEP and STL files of the FFC guide
 
-First case prototype (T420), 3D printed:
+Printed cases, E480 and T420:
 
-<img src="docs/assets/photos/ReThink-5.jpg" width="50%" alt="T420 keyboard in the first ReThink case prototype"> <img src="docs/assets/photos/ReThink-20.jpg" width="45%" align="right" alt="T420 keyboard lifted out of the case: battery, Framework Control Board, FFC cables and adapter board inside">
+<img src="docs/assets/photos/ReThink-22.jpg" width="49%" alt="E480 keyboard in its printed case"> <img src="docs/assets/photos/ReThink-25.jpg" width="49%" alt="T420 keyboard in its printed case">
+
+USB-C and the wired/wireless switch at the rear, silicone strips and folding legs underneath:
+
+<img src="docs/assets/photos/ReThink-44.jpg" width="49%" alt="Rear of the E480 case: USB-C port, switch and an open folding leg with a silicone cap"> <img src="docs/assets/photos/ReThink-47.jpg" width="49%" alt="Underside of the case: ReThink logo, seven silicone strips and two open folding legs">
 
 
 ##  <img src="docs/assets/ReThink_adapter_logo.svg" width="50%" alt="ReThink adapter">
@@ -68,12 +77,12 @@ Adapter board connects to Control Board using FFC cables, has connectors for dif
 <img src="docs/assets/photos/ReThink-19.jpg" width="50%" alt="Assembled ReThink adapter board v1.0">
 
 Variants:
-| Variant        | Connectors       | Backlight |        Pointing stick voltage         |
-| -------------- | ---------------- | :-------: | :-----------------------------------: |
-| Full (Default) | Mezz, FFC1, FFC2 |     ✅     |               3V3 or 5V               |
-| Mezz_no_BL     | Mezz             |     ❌     |               3V3 or 5V               |
-| FFC1           | FFC1             |     ❌     |               3V3 or 5V               |
-| FFC2           | FFC2             |     ✅     |                  3V3                  |
+| Variant        | Connectors       | Backlight | Pointing stick voltage |
+| -------------- | ---------------- | :-------: | :--------------------: |
+| Full (Default) | Mezz, FFC1, FFC2 |     ✅     |       3V3 or 5V        |
+| Mezz_no_BL     | Mezz             |     ❌     |       3V3 or 5V        |
+| FFC1           | FFC1             |     ❌     |       3V3 or 5V        |
+| FFC2           | FFC2             |     ✅     |          3V3           |
 
 Solder jumpers change the defaults if needed:
 - Pointing Stick supply 5V or 3V3, separately for Mezzanine/FFC1 and FFC2 (with level shifter bypass).
@@ -116,20 +125,20 @@ Defaults, jumper positions and the matching firmware options are in [IO expander
 
 ## Compatibility Table
 
-| Keyboards                                                                                               | Connector | Backlight <br> (optional) | Pointing Stick supply <br> (**default**) | Board support (tested) | Firmware config | Case |
-| ------------------------------------------------------------------------------------------------------- | --------- | ------------------------- | ---------------------------------------- | ---------------------- | --------------- | ---- |
-| T60, T61, T400, R60, R61, R400, R500, W500, W700                                                        | Mezzanine | ❌                         | 5V                                       | ✅                      | rethink_t60     |      |
+| Keyboards                                                                                               | Connector | Backlight <br> (optional) | Pointing Stick supply <br> (**default**) | Board support (tested) | Firmware config | Case  |
+| ------------------------------------------------------------------------------------------------------- | --------- | ------------------------- | ---------------------------------------- | ---------------------- | --------------- | ----- |
+| T60, T61, T400, R60, R61, R400, R500, W500, W700                                                        | Mezzanine | ❌                         | 5V                                       | ✅                      | rethink_t60     |       |
 | T410, T420, T510, T520, W510, W520, X220                                                                | Mezzanine | ❌                         | 5V                                       | ✅                      | rethink_t420    | alpha |
-| T430, T530, W530, X230                                                                                  | Mezzanine | ✅                         | 5V                                       | ✅                      | rethink_t430    |      |
-| L410, L412, L420, L421, L510, L512,<br>L520, SL300, SL410, SL510                                        | FFC1      | ❌                         | 5V                                       | ✅                      | rethink_l420    |      |
-| T470, T480, A475, A485                                                                                  | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_t480    |      |
-| T570, T580, P51s, P52s                                                                                  | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
-| L14g1, L14g2                                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
-| L15g1, L15g2                                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
-| E480, E485, E490, E495, L380, L390, L480, L490, T480s,<br>T490, T14g1, T14g2, P43, P43s, P14sG1, P14sG2 | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_e480    | alpha (E480) |
-| E580, E585, E590, E595, L580, L590,<br>T590, P52, P53, P53s, P72, P73                                   | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_e580    |      |
-| T15g1, T15g2, P15sG1, P15sG2                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
-| P15g1, P15g2, P17g1, P17g2                                                                              | FFC2      | ✅                         | 3V3                                      |                        |                 |      |
+| T430, T530, W530, X230                                                                                  | Mezzanine | ✅                         | 5V                                       | ✅                      | rethink_t430    |       |
+| L410, L412, L420, L421, L510, L512,<br>L520, SL300, SL410, SL510                                        | FFC1      | ❌                         | 5V                                       | ✅                      | rethink_l420    |       |
+| T470, T480, A475, A485                                                                                  | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_t480    |       |
+| T570, T580, P51s, P52s                                                                                  | FFC2      | ✅                         | 3V3                                      |                        |                 |       |
+| L14g1, L14g2                                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |       |
+| L15g1, L15g2                                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |       |
+| E480, E485, E490, E495, L380, L390, L480, L490, T480s,<br>T490, T14g1, T14g2, P43, P43s, P14sG1, P14sG2 | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_e480    | alpha |
+| E580, E585, E590, E595, L580, L590,<br>T590, P52, P53, P53s, P72, P73                                   | FFC2      | ✅                         | 3V3                                      | ✅                      | rethink_e580    |       |
+| T15g1, T15g2, P15sG1, P15sG2                                                                            | FFC2      | ✅                         | 3V3                                      |                        |                 |       |
+| P15g1, P15g2, P17g1, P17g2                                                                              | FFC2      | ✅                         | 3V3                                      |                        |                 |       |
 
 
 Full lists in the connector pinouts.
@@ -150,6 +159,8 @@ The Framework Control Board and battery 3D models are not part of this repositor
 > Framework Control Board was provided pre-release by Framework Computer Inc. through Control Board Developer Program.
 
 > ThinkPad and TrackPoint are registered trademarks of Lenovo. ReThink is an independent open-source project and is not affiliated with, endorsed by, or certified by Lenovo Group Limited.
+
+> Logo made in collaboration with [gowomb](https://www.instagram.com/gowomb/).
 
 ## References
 1. https://github.com/FrameworkComputer/Framework-Wireless-Touchpad-Keyboard

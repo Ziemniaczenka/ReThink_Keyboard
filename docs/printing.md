@@ -2,7 +2,7 @@
 
 What else you need: [Parts](parts.md). Putting it together: [Assembly](assembly.md).
 
-Download the zips from [releases](https://github.com/Ziemniaczenka/ReThink_keyboard/releases): the one for your keyboard and `common`. The README in each zip lists the parts and how many to print.
+Download the zips from [releases](https://github.com/Ziemniaczenka/ReThink_keyboard/releases): the one for your keyboard and `common`. How many to print of each: [Printed parts](parts.md#printed-parts), also in the README of each zip.
 
 Tested on a Bambu Lab H2D: 0.4 mm nozzle, 0.2 mm layers, PETG.
 
@@ -33,14 +33,16 @@ Two materials: the windows over the LEDs are translucent. They are a separate pa
 
 ## Snap fits
 
-Pushed straight in, the first pin can break an arm in a socket that opens upwards. Open each of these once with `socket_tool` from `common`, before any pin:
+The sockets that face up hold the bars of the battery, Control Board and adapter board (T420), the top panel and the adapter board cover (E480).
+
+The first push is harder than later ones: it breaks the arms in the socket off the small posts they were printed on.
+
+Optional: `socket_tool` from `common` opens these sockets more gently, once each before any pin. On test plates they also survived without it.
 
 1. End 1 in up to the shoulder, and out.
 2. End 2 in up to the shoulder, and out.
 
 The wide side of the tool goes along the slots of the socket. If it touches a wall, turn it by 180°.
-
-They hold the bars of the battery, Control Board and adapter board (T420), the top panel and the adapter board cover (E480).
 
 ## Folding legs
 
@@ -61,9 +63,8 @@ Recommended: two-part casting silicone, hardness **Shore 50A**.
 
 Mix about 30 % more, some stays in the cup: 9.5 ml (11.5 g) for one case, 11 ml (13 g) with the mold for 6 caps. Weights are for 1.2 g/ml; silicones differ (about 1.1 to 1.25), see the datasheet of yours.
 
-1. Try a drop on a piece of the same PETG first. Some platinum-cure silicones stay sticky on it.
-2. Put release agent on the molds, not on the foot of the legs: the cap has to hold there.
-3. Press each leg into the cap mold, its outer face up, until it clicks. The foot points into the cavity.
-4. Strips: pour slowly from one end of each cavity, up to the brim. Caps: fill the slot in the foot first, then round it.
-5. Draw a blade over the top of the mold and let it cure.
-6. Pull the strips out. Push each leg out through the hole under it.
+1. You can try a drop on a piece of the same PETG first. Some platinum-cure silicones stay sticky on it.
+2. Press each leg into the cap mold, its outer face up, until it clicks. The foot points into the cavity.
+3. Strips: pour slowly from one end of each cavity, up to the brim. Caps: fill the slot in the foot first, then round it.
+4. Draw a blade over the top of the mold and let it cure.
+5. Pull the strips out. Push each leg out through the hole under it.
