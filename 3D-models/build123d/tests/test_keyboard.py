@@ -100,7 +100,7 @@ def test_t420_body(kb):
     fit = WIDTH / 2 - SIDE_FIT  # drawn that much narrower: the pocket as wide as the prototype's (user, Dec 23, 2026)
     assert (bb.min.X, bb.max.X) == pytest.approx((-fit, fit))
     assert (bb.min.Y, bb.max.Y) == pytest.approx((-146.3, 1.6))  # the middle front tab .. the rear tab
-    assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0, 7.1))  # under the plate (TrackPoint, posts) .. the keys
+    assert (bb.min.Z, bb.max.Z) == pytest.approx((-3.0, 7.1))  # under the plate (pointing stick, posts) .. the keys
     assert outside(body, (-52, 0.4, 4.6)) and inside(body, (-52, 0.4, 6.0))  # the slot under the top bar's overhang
 
 
@@ -153,7 +153,7 @@ def test_t420_pocket_is_open_over_the_rim_with_a_lip_over_the_tabs(pocket):
 
 
 def test_t420_cable_room(pocket):
-    assert inside(pocket, (133.85 + LEFT, -50, -0.5))  # under the plate, around the TrackPoint
+    assert inside(pocket, (133.85 + LEFT, -50, -0.5))  # under the plate, around the pointing stick
     assert inside(pocket, (120 + LEFT, -5, 1.5), (120 + LEFT, -0.1, 1.5))  # the bracket under the rear strip
 
 

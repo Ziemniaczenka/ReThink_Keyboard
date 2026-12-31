@@ -9,7 +9,7 @@ To measure (what the E580's own file needs; the E480's list: reference/ReThink_E
     tabs, ledge    their places on the longer front edge (here none is added under the numpad)
     side notches   from the rear, both sides
     underneath     hook holes (more under the numpad?), the cables: where the 40-pin's leaves, from the left edge
-    screws         the TrackPoint buttons' (as the E480's?), any under the numpad
+    screws         the pointing stick buttons' (as the E480's?), any under the numpad
 
 Cells: Setup → The keyboard → Preview.
 """

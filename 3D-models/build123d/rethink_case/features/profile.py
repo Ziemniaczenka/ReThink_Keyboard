@@ -8,7 +8,7 @@ from rethink_case.moves import Slide
 
 def front_profile(kb, corner: float, palm: float, front: float, steep: float, ease: float, chamfer: float, round: float, edge: float, steps: tuple = (), front_corner: float | None = None) -> Profile:
     """The palm rest from the keyboard opening's front edge (its room's: KEYBOARD.side out), stretch by stretch
-    (the left keys, the TrackPoint buttons, the right keys, the arrows); the sides and their chamfer from the
+    (the left keys, the pointing stick buttons, the right keys, the arrows); the sides and their chamfer from the
     stretches to halfway to the rear lip; from there the rim: the opening's outline at the case's top, where the
     keyboard's way out (back 1.5 first) leaves the case: the sides up to the rear lip (where the keys' room ends,
     their rear 1.5 back), the lip, the top bar's notch (its overhang's room, 1.5 back). Its corners round as the

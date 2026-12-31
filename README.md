@@ -17,10 +17,8 @@
 - **Framework Control Board** - nRF54LM20A, Bluetooth/dongle/USB-C connection, nPM1300 power management IC.
 - **ReThink Adapter Board** - bridge between Control Board and ThinkPad keyboards.
 - **3D-Printed case** - housing for components, different for each keyboard type.
-- **ThinkPad keyboard modules** - 6- and 7-row, classic and chiclet, with or without backlight, with integrated Pointing Stick (nub) and navigation keys. Full list TBD.
-- **ZMK Firmware** - based on Zephyr RTOS, provides customizability. Each keyboard type type is its own shield. See [rethink-zmk-config](https://github.com/Ziemniaczenka/rethink-zmk-config).
-
-> Note: This is preliminary information. Everything is subject to change and more information will follow.
+- **ThinkPad keyboard modules** - 6- and 7-row, classic and chiclet, with or without backlight, with integrated Pointing Stick (nub) and navigation keys. See [Compatibility Table](#Compatibility-Table).
+- **ZMK Firmware** - based on Zephyr RTOS, provides customizability. Each keyboard type is its own shield. See [rethink-zmk-config](https://github.com/Ziemniaczenka/rethink-zmk-config).
 
 > [!IMPORTANT]
 > While there is a human behind this project, a lot of files were made with use of AI:

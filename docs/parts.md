@@ -5,7 +5,7 @@ What to buy or make for one keyboard. How it goes together: [Assembly](assembly.
 | Part | E480 | T420 | Notes |
 | --- | :---: | :---: | --- |
 | ThinkPad T420 keyboard module |  | 1 | The case was tried with a T420 one. Others with the same connector: the table in the README |
-| ThinkPad E480 keyboard module | 1 |  | Its two captive screws under the TrackPoint buttons are used |
+| ThinkPad E480 keyboard module | 1 |  | Its two captive screws under the pointing stick buttons are used |
 | [Framework Control Board](https://github.com/FrameworkComputer/Framework-Wireless-Touchpad-Keyboard) | 1 | 1 |  |
 | ReThink adapter board, Mezz_no_BL variant |  | 1 | The Full variant works too |
 | ReThink adapter board, FFC2 variant | 1 |  | For pointing sticks on 3.3 V, the default on this connector. The Full variant works too |

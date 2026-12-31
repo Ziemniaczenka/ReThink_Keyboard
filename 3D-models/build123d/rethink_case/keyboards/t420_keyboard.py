@@ -11,14 +11,14 @@ TO CHECK on the real keyboard with the fit gauge.
     keys        up to 7.1, 1 mm in from the plate's edges, to 3 mm from the rear edge
     top bar     the buttons' bar behind the keys, on the left: it overhangs the rear edge by 0.75 over a slot
                 (2 high) that the case's tongue goes into
-    underneath  the TrackPoint (30.7 x 32.2, 3 deep), the connector (the adapter board plugs in from below),
+    underneath  the pointing stick (30.7 x 32.2, 3 deep), the connector (the adapter board plugs in from below),
                 two posts (4.5): an M2 x 5 from below into each, 3 deep (the prototype: 2, with a 3 mm boss)
     extras      the prototype's: 0.2 over the case's tongue in the slot (the gaps give 0.05), 1.5 round
-                the TrackPoint's shield (its legs), Ø7 round the posts (in case they're a bit off)
+                the pointing stick's shield (its legs), Ø7 round the posts (in case they're a bit off)
     room        open over the rim and the keys (the case covers the tabs, the rear strip and, HIDE deep, the plate's front
                 edge between the tabs); the
                 keyboard's cables underneath (CABLES_*, SLOPE, BRACKET_*: measured by the user, Dec 17, with
-                margins): under the plate round the TrackPoint and the connector, up the step to the rear strip
+                margins): under the plate round the pointing stick and the connector, up the step to the rear strip
                 at a slope (stairs), the bracket at their end under the rear strip
     drains      DRAINS: where the plate's rim is cut away at its front edge (the case's drain slots)
     way in      the rear first, tilted, the top bar's slot onto the case's tongue and the rear strip under the
@@ -85,7 +85,7 @@ KEYS = _x((  # the keys, 1 mm in from the edges, 3 mm from the rear edge
     (92, -145), (92, -123.6), (1, -123.6),
 ))  # fmt: skip
 HIDE = 0.8  # the case's second lip (user, Dec 23, 2026): this far over the plate's front edge, which shows about 1.2 wide in front of the
-# keys (1.0 here: 0.2 is left to the keys). Not at the TrackPoint buttons (they reach the plate's edge). Less than BACK: the plate
+# keys (1.0 here: 0.2 is left to the keys). Not at the stick buttons (they reach the plate's edge). Less than BACK: the plate
 # drops in behind it and slides under. The tabs reach 1.3 further forward: a notch over each (NOTCH), else BACK would have to be 2.1,
 # with as much more gap behind the top bar
 _LIP = HIDE + KEYBOARD.side  # its edge as a room's outline (which grows by the gap)
@@ -94,7 +94,7 @@ OPEN_OVER_KEYS = _x((  # the plate's outline without its tabs, from the keys' re
     (0, -3), (18, -3), (18, 0), (164.7, 0), (164.7, -3), (287.7, -3), (287.7, -131.6 + _LIP), (233.5, -131.6 + _LIP),
     (233.5, -124.6 + _LIP), (167, -124.6 + _LIP), (167, -145), (92, -145), (92, -124.6 + _LIP), (0, -124.6 + _LIP),
 ))  # fmt: skip
-# The keyboard's cables underneath (user, Dec 10: from the TrackPoint and the connector to the keyboard's rear; one
+# The keyboard's cables underneath (user, Dec 10: from the pointing stick and the connector to the keyboard's rear; one
 # FPC thick under the plate; at an angle up the step from the plate to the rear strip; a bracket 1.5 thick at their
 # end, under the rear strip). Measured by the user, Dec 17 (a photo of the underside; x from the plate's left edge, y
 # from its rear edge, as above). Rough, and they differ between keyboards: the rooms MARGIN bigger all round than
@@ -102,7 +102,7 @@ OPEN_OVER_KEYS = _x((  # the plate's outline without its tabs, from the keys' re
 MARGIN = 1.0  # round the measured outlines
 DEPTH_MARGIN = 0.0  # under the measured thicknesses (user, Dec 18: none, the measured ones have it; Dec 17: 0.3)
 CABLE = 0.5  # the cables' thickness, everywhere ("at most")
-CABLES_UNDER_PLATE = (  # their outline under the plate (the prototype's, round the TrackPoint and the connector: it
+CABLES_UNDER_PLATE = (  # their outline under the plate (the prototype's, round the pointing stick and the connector: it
     (107.5, -117.8), (175.7, -117.8), (175.7, -24.8), (107.5, -24.8),  # covers the measured cables with room)
 )  # fmt: skip
 CABLES_DEPTH = CABLE + DEPTH_MARGIN  # the room under the plate and under the rear strip
@@ -148,7 +148,7 @@ PLATE_CORNER = 0.5  # the pocket's corners round the plate, as the prototype's (
 # that met the pocket's round first and stopped the slide)
 INNER = 2.5  # the case's corner that stands out into the keyboard's outline left of the arrows, seen from above: the plate's own inside
 # corner there is rounder than 1.0 and stopped its slide (user, Dec 23, 2026: one of the causes for certain, 2 or more between the right
-# Ctrl and the left arrow; without the envelope it stopped too). The two beside the TrackPoint buttons stay CORNER: the plate's are sharp
+# Ctrl and the left arrow; without the envelope it stopped too). The two beside the stick buttons stay CORNER: the plate's are sharp
 # there (user)
 ARROWS = 233.5 - WIDTH / 2  # its x (the plate's; the keys' 1.0 further right)
 CORNER = 1.0  # the corners of the plate's front part seen from above (user, Dec 18: the keyboard has them, about 1;
@@ -191,7 +191,7 @@ def _notches() -> tuple[Prism, ...]:
     r = 0.5 - KEYBOARD.side
     found = []
     for k, (a, _, _, d) in enumerate(TABS, 1):
-        if a[1] > -140.0:  # not at the TrackPoint buttons': no lip there
+        if a[1] > -140.0:  # not at the pointing stick buttons': no lip there
             x, w, y = (a[0] + d[0]) / 2, NOTCH - KEYBOARD.side, a[1]
             found.append(filleted(f"tab {k}: over it", ((x - w, y), (x + w, y), (x + w, y + HIDE + 1.0), (x - w, y + HIDE + 1.0)), 2.3, OPEN, (r, r, 0.0, 0.0)))
     return tuple(found)
@@ -221,19 +221,19 @@ T420 = KeyboardSpec(
     blocks=(
         filleted("plate", PLATE, 0.0, 2.3, _front_corners(PLATE, PLATE_CORNER)),
         Prism("rear strip", REAR, 2.1, 3.6),
-        filleted("keys", KEYS, 2.3, 7.1, _front_corners(KEYS)),  # the TrackPoint buttons reach the plate's front edge
+        filleted("keys", KEYS, 2.3, 7.1, _front_corners(KEYS)),  # the stick buttons reach the plate's front edge
         _box("top bar", 18, -3, 164.7, 0, 3.6, 7.1),
         _box("top bar: overhang", 18, 0, 164.7, 0.75, SLOT[1], 7.1),
         _box("top bar: slot's left end", 18, 0, 21, 0.75, *SLOT),
         _box("top bar: slot's right end", 161.7, 0, 164.7, 0.75, *SLOT),
-        _box("TrackPoint", 112.5, -107.8, 143.2, -75.6, -3.0, 0.0),
+        _box("pointing stick", 112.5, -107.8, 143.2, -75.6, -3.0, 0.0),
         _box("connector", 161.93, -105.17, 164.47, -92.42, -3.0, 0.0),
         *(Post(f"post {k}", x, y, 4.5, -3.0, 0.0) for k, (x, y) in enumerate(POSTS, 1)),
     ),
     lip_top=6.0,  # the prototype case's top around the keyboard
     extras=(  # the prototype's room that moves with it
         _box("play over the tongue", 21, 0, 161.7, 0.75, SLOT[1] - 0.15, SLOT[1]),  # 0.2 over it, not 0.05
-        _box("TrackPoint shield's legs", 111.0, -109.3, 144.7, -74.1, -3.0, 0.0),  # 1.5 round the shield
+        _box("pointing stick shield's legs", 111.0, -109.3, 144.7, -74.1, -3.0, 0.0),  # 1.5 round the shield
         *(Post(f"post {k}: room", x, y, 7.0, -3.0, 0.0) for k, (x, y) in enumerate(POSTS, 1)),  # if they're off
     ),
     room=(

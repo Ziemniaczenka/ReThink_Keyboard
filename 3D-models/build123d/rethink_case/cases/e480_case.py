@@ -136,7 +136,7 @@ def ffc_paths() -> dict[str, FoldedCable]:
 KB_ANGLE = 0.0
 PRINTED_ON = "bottom"
 CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whole height there)
-    "island": (-73.0, 45.0, -152.0, -108.0),  # the TrackPoint buttons' island: the inserts, the lip beside it, the palm rest
+    "island": (-73.0, 45.0, -152.0, -108.0),  # the stick buttons' island: the inserts, the lip beside it, the palm rest
     "adapter board": (-128.0, -38.0, -119.0, -12.0),  # its lips, its way in, the bar's left socket, the cables' room
     "control board": (-14.0, 120.0, -54.0, 23.0),  # its way in, both panels, the bars' right sockets, the FFC cables' turns
     "hooks": (50.0, 123.0, -61.0, -43.0),  # holes 1, 4 and 5 in one row: a strip to try under the keyboard

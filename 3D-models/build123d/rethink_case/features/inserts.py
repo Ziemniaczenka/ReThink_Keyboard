@@ -1,4 +1,4 @@
-"""Heat-set inserts in the case (the E480's two under its TrackPoint buttons, Dec 21, 2026): a coupon to choose the
+"""Heat-set inserts in the case (the E480's two under its pointing stick buttons, Dec 21, 2026): a coupon to choose the
 hole, before the inserts go into a gauge or a case.
 
 The user's inserts: M2, D 3.5 over the knurls, d 3.0 the smooth guide, L 3 and 4 (parts/screws.py: M2_INSERT_3,
@@ -10,7 +10,7 @@ coupon()  a block, one row per insert length, one column per hole diameter (HOLE
           ("3", "4"). Printed as it lies (the holes upright, as in the case printed on its bottom).
 
 spacing_bar()  a bar with two such bosses SPACING apart, as the E480's screws (user, Dec 22): with the inserts in, held
-          under the TrackPoint buttons' island, its top against the island's underside, both screws should start by hand
+          under the stick buttons' island, its top against the island's underside, both screws should start by hand
           and pull the island down flat. SPACING_INSERT: its inserts; its hole the coupon's best first.
 
 What to look at: the guide goes into the hole by hand and stands upright; pressed in with the iron, the insert ends

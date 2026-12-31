@@ -16,8 +16,8 @@ fit_gauge()  a quick print to check the pocket on the real keyboard, put in as i
              wall is as thick everywhere: its outline is grown along the slides of the way out too.
 screws()     the screws in place, from below into the posts; screw_negatives(): their holes.
 inserts()    heat-set inserts in the case's bosses, flush with their tops: a screw comes down into them through
-             the keyboard (the E480's TrackPoint buttons); insert_negatives(): their holes.
-flex         blocks that bend over what's in their way and spring back where they sit (the E480's TrackPoint
+             the keyboard (the E480's pointing stick buttons); insert_negatives(): their holes.
+flex         blocks that bend over what's in their way and spring back where they sit (the E480's pointing stick
              buttons' plate rides over the inserts' bosses): their room is where they sit only, not swept.
 notches      cut from the body (to show it, to check the way in), not from the pocket (the E480's side notches, its
              plate's rear corners' rounds). The case in them (fills: the side hooks) is added back after the pocket

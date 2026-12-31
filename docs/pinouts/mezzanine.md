@@ -62,7 +62,7 @@ Slight differences between generations
 |   34   |    GND     |      GND       |       GND       |          HOTKEY/PWRSWITCH GND          |     GND      |
 | **35** |   **NC**   |   **VCC3M**    |    **VCC3M**    |                                        |   LED_3V3    |
 | **36** |**GND (Fn)**| **LEDMICMUTE** | **LEDMICMUTE**  |          3.9k series resistor          |  LEDMICMUTE  |
-|   37   |  TP4DATA   |    TP4DATA     |     TP4DATA     |  TrackPoint Data line, pullup 4.7k@5V  |   TP1_DAT    |
-|   38   |   VCC5B    |     VCC5B      |      VCC5B      |  TrackPoint Power 5V, 10nF decoupling  |   TP1_PWR    |
-|   39   |   TP4CLK   |     TP4CLK     |     TP4CLK      | TrackPoint Clock line, pullup 4.7k@5V  |   TP1_CLK    |
-|   40   | TP4_RESET  |   TP4_RESET    |    TP4_RESET    |  TrackPoint Reset line, pullup 10k@5V  |   TP1_RST    |
+|   37   |  TP4DATA   |    TP4DATA     |     TP4DATA     |  Pointing stick data, pullup 4.7k@5V   |   TP1_DAT    |
+|   38   |   VCC5B    |     VCC5B      |      VCC5B      |  Pointing stick 5V, 10nF decoupling    |   TP1_PWR    |
+|   39   |   TP4CLK   |     TP4CLK     |     TP4CLK      | Pointing stick clock, pullup 4.7k@5V   |   TP1_CLK    |
+|   40   | TP4_RESET  |   TP4_RESET    |    TP4_RESET    |  Pointing stick reset, pullup 10k@5V   |   TP1_RST    |

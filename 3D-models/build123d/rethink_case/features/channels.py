@@ -132,8 +132,8 @@ def channels(dims: Dims, kb, cb, ab, battery, base: float, bottom: float, up, fl
              ("battery cable: its floor's edge", edge), ("over the adapter board's front", front), ("under the keyboard over the adapter board's front", under)]
     # beside the AB's room (and its way back to the bar's pocket): where one of the keyboard's blocks goes down beside
     # it (under the board's top) with less than dims.min_block of case between their rooms, that case goes, down to the
-    # block's room's floor (user, Dec 19: a wall 1.1 thick at x 1.0..2.1, y -109.45..-81.05, between the TrackPoint
-    # shield's legs' room and the AB's). Only the nearest block where several are (the TrackPoint inside its shield's
+    # block's room's floor (user, Dec 19: a wall 1.1 thick at x 1.0..2.1, y -109.45..-81.05, between the pointing stick
+    # shield's legs' room and the AB's). Only the nearest block where several are (the stick inside its shield's
     # legs' room: two cuts on each other made the case take 10 minutes)
     rear = k.max.Y + dims.ab_out_back  # its room's rear: its way's end
     near = {-1: [], 1: []}  # side -> (gap, x from, x to, y0, y1, floor, name)

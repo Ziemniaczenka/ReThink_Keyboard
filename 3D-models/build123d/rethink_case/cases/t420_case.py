@@ -91,7 +91,7 @@ CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whol
     # pocket, the PicoBlade's ceiling
     "CB ceiling": (45.0, 138.0, -3.0, 21.0, 1.95),
     # the palm rest (user, Dec 18): the front left corner (the left keys' slope, the side and its chamfer beside the
-    # keyboard and over the palm rest, fading out to the front face, the corner's round), the middle (the TrackPoint
+    # keyboard and over the palm rest, fading out to the front face, the corner's round), the middle (the pointing stick
     # buttons' short slope, the keys' starts eased to it beside them, the rounded corners at the opening)
     "palm left": (-150.0, -105.0, -166.0, -112.0),  # (Dec 18: the palm rest 10 longer, the crops too)
     "palm middle": (-70.0, 40.0, -166.0, -120.0),
@@ -100,7 +100,7 @@ CROPS = {  # x0, x1, y0, y1 in K: test prints of one place each (the case's whol
     "rim left": (-150.0, -110.0, -12.0, 8.0),
     # the AB (user, Dec 19: from the palm rest to its bar): its room and ceiling, the lip over its front edge open
     # up to the plate, the bar's pocket, sockets and finger cutouts, post 1's slot, the FFC cables' cutout, the
-    # TrackPoint shield's legs' room beside it, the middle front strip's slot
+    # pointing stick shield's legs' room beside it, the middle front strip's slot
     "adapter board": (-9.0, 94.0, -166.0, -66.0),
 }
 CONTROL_BOARD_AT = Pos(87.45, 4.25, 0.0)  # the board frame's origin: the middle of the board, on its top face. 6 further
@@ -148,7 +148,7 @@ LEGS = Legs(  # into the case (H2, user Dec 18; the places: Dec 21)
 )
 WALLS = Walls(side=3.0, front=18.2, rear=1.65, floor=1.6, edge=1.0, round=0.0, rim=0.0)  # the front: the palm rest 10 longer
 # than the default's 8.55 (0.35 less since Dec 23, 2026: the tabs' room is that much deeper; the sides 0.15 more for the pocket's 0.15 less: the
-# case as big as before) (user, Dec 18: 0.5 to 1 cm; 1 cm: every slope 10 longer, the TrackPoint buttons' 19.85, the
+# case as big as before) (user, Dec 18: 0.5 to 1 cm; 1 cm: every slope 10 longer, the pointing stick buttons' 19.85, the
 # front face at y -165). The rear: from the USB-C's room (the
 # receptacle's mouth 1.8 behind the rear face; user, Dec 15: 0.4 less than 2.05, no overmold recess: it doesn't
 # print well), all of it the rear panel's recess there. The floor 0.65 thicker (user, Dec 10): the AB bar's M sockets (4.6) under its
@@ -161,7 +161,7 @@ WALLS = Walls(side=3.0, front=18.2, rear=1.65, floor=1.6, edge=1.0, round=0.0, r
 PROFILE = dict(palm=2.0, front=-3.0, steep=80.0, ease=10.0, chamfer=1.0, round=0.5, edge=1.0)  # M7 second try
 # (user, Dec 18; the first try, Dec 10, a surface dropping 2.5 with a dip at the arrows, dropped). The palm rest 2.0
 # under the case's top (4.0 over the plate's underside, the top 6.0 over it) along the opening's front edge, each
-# stretch from its own edge (the TrackPoint buttons' only 9.85 from the front face, the keys' 30.25, the arrows'
+# stretch from its own edge (the pointing stick buttons' only 9.85 from the front face, the keys' 30.25, the arrows'
 # 23.25: the one further back eased to its neighbour over 10, beside the step), then a quarter ellipse down to -3.0
 # at the front face (user: lower than -1.5, a thinner edge; 4.55 of front face over the underside), 80° there,
 # the 1.0 round of the outer top edges turning it vertical. The sides drop to the same -3.0 from where their

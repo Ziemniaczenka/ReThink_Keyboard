@@ -760,7 +760,7 @@ def test_t420_small_spots_gone(case):
 def test_t420_small_spots_gone_dec19(case):
     """User, Dec 19: the top panel's holes one box round every angle it tilts in by (the turned copies left steps at
     x 123.97, y 9.6); the AB's ceiling cut from the board's top + 0.05 and over its front edge (slivers at y -141.045;
-    its port's ledges at x 36.95 and 61.75 stay: the room's own, 0.05 under the cut); no wall between the TrackPoint shield's legs' room and the AB's (x 1.0
+    its port's ledges at x 36.95 and 61.75 stay: the room's own, 0.05 under the cut); no wall between the stick shield's legs' room and the AB's (x 1.0
     ..2.1, y -109.45..-81.05); the legs' lead-ins gone (x ±130.6, ±144.5)."""
     from rethink_case.checks import small_faces
 
@@ -1256,7 +1256,7 @@ def test_t420_adapter_board_lips(case):
 
 def test_t420_front_lip(case):
     """User, Dec 23, 2026: a second lip hides the plate's front edge, HIDE over it, 0.3 over the plate; open over the tabs (they reach
-    further forward than the keyboard is pushed back) and at the TrackPoint buttons; its underside slopes up to its edge: no
+    further forward than the keyboard is pushed back) and at the stick buttons; its underside slopes up to its edge: no
     supports, nothing sags onto the plate. The case's corner
     left of the arrows R2.5: the plate's own round there met it."""
     from rethink_case.keyboards.t420_keyboard import HIDE, INNER, LIP_RISE, NOTCH, TABS
@@ -1279,7 +1279,7 @@ def test_t420_front_lip(case):
         c = Vector(89.5 - INNER, y - INNER, z)
         d = math.sqrt(0.5)
         assert body.is_inside(c + Vector(d, d, 0) * (INNER - 0.03)) and not body.is_inside(c + Vector(d, d, 0) * (INNER + 0.03)), z
-    # the underside's slope on round every corner (user, the same day: it broke off beside the rounds), at mid height: beside the TrackPoint
+    # the underside's slope on round every corner (user, the same day: it broke off beside the rounds), at mid height: beside the stick
     # buttons (R1.0, the case stands out), left of the arrows, and at the ends (R0.5, the room's corner)
     z, up = 2.6 + LIP_RISE / 2, (HIDE + 0.15) / 2
     for x, y, r, sx in ((-52.0, -124.75, 1.0, 1), (23.3, -124.75, 1.0, -1), (89.5, -124.75, INNER, 1)):
@@ -1738,7 +1738,7 @@ def test_t420_profile(case):
         assert top(x, y) == pytest.approx(curve(x, y), abs=0.01) and curve(x, y) > palm - 0.02, (x, y)  # past its edge's round
     for x, y in ((-100.0, y0 + 15.0), (-100.0, y0 + 5.0), (0.0, y0 + 5.0), (120.0, y0 + 8.0)):
         assert top(x, y) == pytest.approx(curve(x, y), abs=0.05), (x, y)
-    assert top(-57.0, -140.0) > curve(-80.0, -140.0) + 0.3  # eased towards the TrackPoint buttons' start
+    assert top(-57.0, -140.0) > curve(-80.0, -140.0) + 0.3  # eased towards the pointing stick buttons' start
     side = p.sides + p.chamfer
     assert top(side + 0.4, -100.0) == pytest.approx(case.top, abs=0.01)  # the sides' level strip
     assert top(p.sides + 0.5, -100.0) == pytest.approx(case.top - 0.5, abs=0.02)  # the chamfer beside the keyboard

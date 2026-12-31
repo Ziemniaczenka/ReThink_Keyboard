@@ -238,7 +238,7 @@ def board_cover(dims: Dims, kb, ab, logo: tuple[float, float, float, float], hoo
     foot = b.max.Z + COVER_FEET
     under_bar, _, free = dims.big_pit  # a pit in front of each tab (user, Dec 28, 2026), PIT_WALL of case to the board's room
     pry = (_pit(dims, "left finger", pl - half - 2.4, ty0 - free, s.min.X - PIT_WALL, ty0 + under_bar, base, plate),
-           _pit(dims, "right finger", s.max.X + PIT_WALL, ry0 - free, pr + half + 3.3, ry0 + under_bar, base, plate))  # its right end in the TrackPoint's room
+           _pit(dims, "right finger", s.max.X + PIT_WALL, ry0 - free, pr + half + 3.3, ry0 + under_bar, base, plate))  # its right end in the stick's room
     feet = tuple(box(f"foot {k}", x0, y0, x1, y1, foot, base + 0.1) for k, (x0, y0, x1, y1) in enumerate(  # where the board is bare
         ((dx - 116.0, front + 0.5, dx - 107.0, -69.0), (dx - 96.0, front + 0.5, dx - 86.0, -68.0), (dx - 70.0, front + 0.5, lx0 - 0.6, -62.0),
          (dx - 100.0, -58.0, dx - 97.0, rear - 0.5), (dx - 73.0, -57.0, dx - 60.0, -52.0), (dx - 49.0, -64.5, dx - 44.0, -58.0)), 1))  # fmt: skip

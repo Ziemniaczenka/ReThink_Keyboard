@@ -55,7 +55,7 @@ Details: [Pointing stick switch-on surge](https://github.com/Ziemniaczenka/rethi
 | HOTKEY, PWRSWITCH, DRV15-17 dead or acting together | U1 pins 3-7: bridges or opens at the HVQFN24 (bring-up 4.4, 4.5, 4.12, 4.15) |
 | A whole SENSE row missing on every keyboard of one connector | An open joint on that connector's SENSE pin: see bring-up 5.7 |
 | Board resets when the stick switches on (boot loop, or at Fn+F8) | Worn cell, or a multimeter or bench supply in the way: [Pointing stick switch-on](#pointing-stick-switch-on) |
-| Pointing stick doesn't start | TP_3V3 is off from boot; PUMP_EN only with TP_3V3 on; TP1/TP2_RST rest on pull-downs until the TrackPoint support drives them |
+| Pointing stick doesn't start | TP_3V3 is off from boot; PUMP_EN only with TP_3V3 on; TP1/TP2_RST rest on pull-downs until the pointing stick driver drives them |
 
 ## For a next revision
 

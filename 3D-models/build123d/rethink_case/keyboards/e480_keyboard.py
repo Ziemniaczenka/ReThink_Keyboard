@@ -3,9 +3,9 @@
 Measured by the user, Dec 21, 2026 (reference/ReThink_E480.txt, photos of the top and the underside), put into the
 keyboard frame K (keyboard.py): x from the plate's left edge here, moved to the middle below; y from its rear edge.
 
-    plate       287.5 wide (79.5 left part, 100 TrackPoint buttons, 54, 54 arrows), 3.0 thick, flat underneath (no
+    plate       287.5 wide (79.5 left part, 100 pointing stick buttons, 54, 54 arrows), 3.0 thick, flat underneath (no
                 rear strip): its front edge at 115 from the rear on the left and in the middle, 122 under the arrows.
-                Its corners rounded 2 seen from above, but not at the TrackPoint buttons' island (CORNER)
+                Its corners rounded 2 seen from above, but not at the pointing stick buttons' island (CORNER)
     keys        1.5 over the plate (to 4.5: the case's top round it is as high), 3.3 from the rear edge (the case's
                 rear lip over it), KEYS_IN from the other edges
     front       a ledge (0.6 out, 0.6 thick, its top 1.3 under the plate's top) along the left part, the middle and the
@@ -19,17 +19,17 @@ keyboard frame K (keyboard.py): x from the plate's left edge here, moved to the 
                 less the gaps (_hooks(); added after the pocket). It drops in through the 3.5 opening, then SLIDE takes
                 its arm over the plate's step: 1.65 of it with the 1.8 slide (stem 1.4 x 0.75, arm 0.55 thick, 3.2
                 long). Small: it only keeps the sides from lifting
-    island      the TrackPoint buttons' plate, 17 deep under the plate's front edge, x 79.5..179.5: 1.0 thinner (its
+    island      the pointing stick buttons' plate, 17 deep under the plate's front edge, x 79.5..179.5: 1.0 thinner (its
                 underside at 1.0); round each of its 2 screws (82 apart, 9 in from its sides, 7.5 from its front) a
                 recess Ø5.6 0.6 deep (its underside at 1.6). The screws (M2, captive) come down from the top through
                 the buttons into a heat-set insert flush with the top of the case's boss in each recess. The island is
                 thin and springy: it rides up 0.55 over the bosses on the way in and drops over them (the user,
                 Dec 21): its underside is a flex block (room where it sits only, not swept). Flat under its screws it
                 reaches further forward: ISLAND_PLAY more room in front of it
-    underneath  the TrackPoint (two steps, 1.0 deep, the cables over it in that): 32 wide from 60 to 86 from the
+    underneath  the pointing stick (two steps, 1.0 deep, the cables over it in that): 32 wide from 60 to 86 from the
                 rear, 45 wide from 86 to the island (user, Dec 22: 86 is right), both with their right edge 142 from the plate's right edge;
                 the cables (0.5, MARGIN round them): a strip 102..116 from the right edge (4..110 from the rear),
-                across from 82 from the right edge to the TrackPoint (89..104), and to the left of the TrackPoint from
+                across from 82 from the right edge to the stick (89..104), and to the left of the stick from
                 13 from the left edge (77 from the rear to the front edge: a bounding box). Their tails go to the
                 adapter board, which lies on the case's floor under the keyboard: the case's (cases/e480_case.py)
     way in      the rear first, tilted, under the case's rear lip, pushed back as far as it goes; dropped flat; slid
@@ -68,7 +68,7 @@ from rethink_case.parts.screws import M2_INSERT_4  # noqa: E402
 # %% The keyboard
 # x from the plate's left edge, y from its rear edge (negative: forward), z from its underside
 WIDTH = 287.5  # the plate: 79.5 + 100 + 54 + 54 (the user: 287 to 288 in all)
-ISLAND_X = (79.5, 179.5)  # the TrackPoint buttons' island
+ISLAND_X = (79.5, 179.5)  # the pointing stick buttons' island
 ARROWS_X = 233.5  # the arrows' part of the plate starts here
 FRONT = -115.0  # the plate's front edge: left part and middle
 ISLAND_FRONT = -132.0
@@ -89,19 +89,19 @@ TABS = (14.0, 59.0, WIDTH - 92.0, WIDTH - 60.0, WIDTH - 14.0)  # their middles, 
 ISLAND_UNDER = 1.0  # the island's underside
 SCREWS = ((ISLAND_X[0] + 9.0, ISLAND_FRONT + 7.5), (ISLAND_X[1] - 9.0, ISLAND_FRONT + 7.5))  # 82 apart
 RECESS = (5.6, 1.6)  # round each screw under the island: Ø, its underside (0.6 over the island's)
-TRACKPOINT = ((32.0, -60.0, -86.0), (45.0, -86.0, FRONT))  # its steps: wide, from y, to y; right edge 142 from the right
-TRACKPOINT_RIGHT = WIDTH - 142.0
-TRACKPOINT_DEPTH = 1.0
-CABLE = 0.5  # the cables under the plate (where they're over the TrackPoint, its 1.0 has them)
+STICK = ((32.0, -60.0, -86.0), (45.0, -86.0, FRONT))  # its steps: wide, from y, to y; right edge 142 from the right
+STICK_RIGHT = WIDTH - 142.0
+STICK_DEPTH = 1.0
+CABLE = 0.5  # the cables under the plate (where they're over the pointing stick, its 1.0 has them)
 MARGIN = 1.0  # round the cables' measured outlines (as the T420's), not past the plate's edges
 EDGE_BARE = 2.0  # the plate's front edge left of the island: bare metal and thin film (the photo), no room for cables under it: it rests
 # on the case's ledge there (user, Dec 25, 2026; features/under_plate.py: cables_room()). The cables' room ends where the ledge does
 CABLES = (  # x0, x1, y0, y1 as measured
     ("the strip down the middle", WIDTH - 116.0, WIDTH - 102.0, -110.0, -4.0),  # a sticker, under 0.1 thick, no cable (user, Dec 23):
     # the control board's bar goes up to the plate under it (features/bars.py); the case keeps its room
-    ("across to the TrackPoint", TRACKPOINT_RIGHT, WIDTH - 82.0, -104.0, -89.0),
-    ("to the left edge", 13.0, TRACKPOINT_RIGHT - TRACKPOINT[1][0] - MARGIN, FRONT + EDGE_BARE + MARGIN, -77.0),  # a bounding box (user); to the
-    # TrackPoint's side, its margin not past it (user, Dec 23: a ledge 0.5 wide beside the adapter board's room, x -42.1, y -74.05)
+    ("across to the pointing stick", STICK_RIGHT, WIDTH - 82.0, -104.0, -89.0),
+    ("to the left edge", 13.0, STICK_RIGHT - STICK[1][0] - MARGIN, FRONT + EDGE_BARE + MARGIN, -77.0),  # a bounding box (user); to the
+    # stick's side, its margin not past it (user, Dec 23: a ledge 0.5 wide beside the adapter board's room, x -42.1, y -74.05)
 )
 # The hook holes: x, y in K of each opening's middle and its front end, numbered as on the user's photo (reference/e480/
 # bottom_circles.jpg; seen from below, so its left is +X). Measured by the user (Dec 23); each is in a gap between two keys of
@@ -238,12 +238,12 @@ def _open_over_keys() -> Prism:
     return filleted("open over the keys", _x([p for p, _ in pts]), PLATE, OPEN, tuple(r for _, r in pts))
 
 
-KEY_OUTLINE = (  # the keys and the TrackPoint buttons
+KEY_OUTLINE = (  # the keys and the pointing stick buttons
     (KEYS_IN, -KEYS_REAR), (WIDTH - KEYS_IN, -KEYS_REAR), (WIDTH - KEYS_IN, ARROWS_FRONT + KEYS_IN), (ARROWS_X + 1, ARROWS_FRONT + KEYS_IN),
     (ARROWS_X + 1, FRONT + KEYS_IN), (ISLAND_X[1] - 0.5, FRONT + KEYS_IN), (ISLAND_X[1] - 0.5, ISLAND_FRONT + 0.5),
     (ISLAND_X[0] + 0.5, ISLAND_FRONT + 0.5), (ISLAND_X[0] + 0.5, FRONT + KEYS_IN), (KEYS_IN, FRONT + KEYS_IN),
 )  # fmt: skip
-TP = TRACKPOINT_RIGHT
+TP = STICK_RIGHT
 
 E480 = KeyboardSpec(
     name="ThinkPad E480",
@@ -252,7 +252,7 @@ E480 = KeyboardSpec(
         *_front(),
         _box("island", ISLAND_X[0], ISLAND_FRONT, ISLAND_X[1], FRONT + 0.5, RECESS[1], PLATE),
         Prism("keys", _x(KEY_OUTLINE), PLATE, KEYS),
-        *(_box(f"TrackPoint {k}", TP - w, y1, TP, y0, -TRACKPOINT_DEPTH, 0.0) for k, (w, y0, y1) in enumerate(TRACKPOINT, 1)),
+        *(_box(f"pointing stick {k}", TP - w, y1, TP, y0, -STICK_DEPTH, 0.0) for k, (w, y0, y1) in enumerate(STICK, 1)),
     ),
     flex=(_island_underside(),),
     lip_top=KEYS,

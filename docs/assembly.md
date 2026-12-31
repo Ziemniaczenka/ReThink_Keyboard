@@ -10,7 +10,7 @@ What you need: [Parts](parts.md). How to print and cast it: [Printing the parts]
 - **Unplug USB and the battery** before you connect or disconnect a cable.
 - **Battery plug**: check that its polarity matches the Control Board. Batteries with the same plug can be wired the other way round.
 - **Snap fits:** the first push is harder than later ones. Push parts with two pins straight in, both at once. Optional: open the sockets with the socket tool first, see [Snap fits](printing.md#snap-fits).
-- **E480:** press the two inserts into the holes under the TrackPoint buttons with a soldering iron, straight, flush with the plastic round them.
+- **E480:** press the two inserts into the holes under the pointing stick buttons with a soldering iron, straight, flush with the plastic round them.
 - Snap fits click. If a part doesn't go in, take it out and look for leftover supports: don't force it.
 
 ## 1. Control Board and its panels
@@ -94,7 +94,7 @@ Continue with [the keyboard](#4-keyboard-t420).
 1. Plug the two cables of the keyboard into the adapter board, the 12-pin one through the guide. They fold back in front of the board.
 2. Plug in the battery.
 3. Check that no cable is pinched, then put the keyboard in: tilted, its rear edge under the rear edge of the case, down flat, then slide it forward onto the hooks.
-4. Tighten the two screws under the TrackPoint buttons, lightly: too tight pulls the inserts out.
+4. Tighten the two screws under the pointing stick buttons, lightly: too tight pulls the inserts out.
 
 <img src="assets/assembly/E480_keyboard.png" width="600" alt="E480: keyboard going in tilted, then flat and forward">
 
